@@ -912,6 +912,7 @@ body{background:linear-gradient(165deg,#e9eefb 0%,#f3f0e8 48%,#e8f3ee 100%) fixe
 .ak-reports{--g1:#eee1ff;--g2:#c39bf5;--gs:rgba(175,82,222,.42)}
 .ak-analytics{--g1:#ffe0ea;--g2:#ff9db8;--gs:rgba(255,45,85,.38)}
 .ak-dups{--g1:#e3e2ff;--g2:#a7a4f7;--gs:rgba(88,86,214,.42)}
+.ak-recon{--g1:#dff7f1;--g2:#7fd8c3;--gs:rgba(20,150,120,.38)}
 .ak-tasks{--g1:#d7ecff;--g2:#7fb2ff;--gs:rgba(0,90,220,.42)}
 .ak-settings{--g1:#f1f2f5;--g2:#c3c7d0;--gs:rgba(90,96,110,.4)}
 .ak-logout{--g1:#ffe1de;--g2:#ff9e96;--gs:rgba(255,59,48,.4)}
@@ -1410,7 +1411,7 @@ const IC = {
 const icon = (n, s = 20, w = 1.8) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n] || ''}"/></svg>`;
 
 /* ====== أيقونات إيموجي بأسلوب أيقونات الآيفون (مربع بزوايا ناعمة وتدرّج لوني) ====== */
-const EMO = { balq: '🔍', calendar: '📅', work: '📂', formation: '🏗️', crm: '🗂️', taxes: '🏛️', hr: '🧑‍💼', home: '🏠', tasks: '📋', journal: '📒', clients: '👥', collect: '💰', deliver: '📦', accounts: '🏦', account: '🏦', review: '✅', reports: '📊', analytics: '📈', dups: '🧩', settings: '⚙️', gen: '🛠️', logout: '🚪', entry: '➕', more: '🧰',
+const EMO = { balq: '🔍', calendar: '📅', work: '📂', formation: '🏗️', crm: '🗂️', taxes: '🏛️', hr: '🧑‍💼', home: '🏠', tasks: '📋', journal: '📒', clients: '👥', collect: '💰', deliver: '📦', accounts: '🏦', account: '🏦', review: '✅', reports: '📊', analytics: '📈', dups: '🧩', recon: '🧮', settings: '⚙️', gen: '🛠️', logout: '🚪', entry: '➕', more: '🧰',
   acct: '👤', conn: '🔗', team: '🧑‍🤝‍🧑', lists: '🗂️', rem: '🔔', sec: '🔐', xl: '📥', bk: '💾', look: '🎨' };
 const appic = (k, s = 40, em) => `<span class="appic ak-${k}" style="--s:${s}px" aria-hidden="true">${em || EMO[k] || '•'}</span>`;
 const txEm = t => (TYPES[t] || {}).em || '•';
@@ -1651,23 +1652,23 @@ function calc() {
   const ca = id => cli[id] || (cli[id] = { opening: 0, paid: 0, refund: 0, fees: 0, ops: 0, chg: 0, absorbed: 0, n: 0, last: '' });
   const A_ = id => acc[id] || (acc[id] = { bal: 0, inM: 0, outM: 0, n: 0, last: '' });
   for (const t of activeTx()) {
-    const a = +t.amount || 0;
+    const a = +t.amount || 0, cid = t.clientId ? resCid(t.clientId) : '';   // العميل المدموج يتحسب على العميل الأساسي
     const inA = (id) => { if (!id) return; const x = A_(id); x.bal += a; if (isPend(t)) x.pend = (x.pend || 0) + a; x.n++; if (t.date >= ms) x.inM += a; if (t.date > x.last) x.last = t.date; };
     const outA = (id) => { if (!id) return; const x = A_(id); x.bal -= a; if (isPend(t)) x.pend = (x.pend || 0) - a; x.n++; if (t.date >= ms) x.outM += a; if (t.date > x.last) x.last = t.date; };
     const cx = (isXL(t) && !xlInBal(t)) ? () => ({}) : ca;   // حركات الإكسيل لا تدخل في رصيد العميل (المدفوعات القديمة لم تكن مربوطة بالعملاء)
     switch (t.type) {
-      case 'IN_CLIENT': inA(t.toAcc); if (t.clientId) cx(t.clientId).paid += a; break;
+      case 'IN_CLIENT': inA(t.toAcc); if (cid) cx(cid).paid += a; break;
       case 'IN_OWNER': if (ownSrc(t)) outA(t.fromAcc); inA(t.toAcc); break;   // الوارد من أ. محمود يُخصم من الخزينة التي سُحب منها
       case 'TRANSFER': outA(t.fromAcc); inA(t.toAcc); break;
-      case 'GOV_FEE': outA(t.fromAcc); if (t.clientId) { if (isExcl(t)) ca(t.clientId).absorbed += a; else cx(t.clientId).fees += a; } break;
-      case 'OP_EXP': outA(t.fromAcc); if (t.clientId) { if (isExcl(t)) ca(t.clientId).absorbed += a; else cx(t.clientId).ops += a; } break;
+      case 'GOV_FEE': outA(t.fromAcc); if (cid) { if (isExcl(t)) ca(cid).absorbed += a; else cx(cid).fees += a; } break;
+      case 'OP_EXP': outA(t.fromAcc); if (cid) { if (isExcl(t)) ca(cid).absorbed += a; else cx(cid).ops += a; } break;
       case 'OFFICE_EXP': case 'OUT_OWNER': case 'PERSONAL': outA(t.fromAcc); break;
-      case 'FEE': if (t.clientId) cx(t.clientId).chg += a; break;
+      case 'FEE': if (cid) cx(cid).chg += a; break;
       case 'TAXC': break;   // مطالبة ضرائب: تظهر في كشف الحساب وتُتابَع من التحصيل، ولا تغيّر الرصيد
-      case 'CLIENT_REFUND': outA(t.fromAcc); if (t.clientId) cx(t.clientId).refund += a; break;
-      case 'OPENING': if (t.toAcc) { const x = A_(t.toAcc); x.bal += a; x.n++; if (t.date > x.last) x.last = t.date; } if (t.clientId) ca(t.clientId).opening += a; break;
+      case 'CLIENT_REFUND': outA(t.fromAcc); if (cid) cx(cid).refund += a; break;
+      case 'OPENING': if (t.toAcc) { const x = A_(t.toAcc); x.bal += a; x.n++; if (t.date > x.last) x.last = t.date; } if (cid) ca(cid).opening += a; break;
     }
-    if (t.clientId) { const c = ca(t.clientId); c.n++; if (t.date > c.last) c.last = t.date; }
+    if (cid) { const c = ca(cid); c.n++; if (t.date > c.last) c.last = t.date; }
     if (t.category) { const k = t.type + '|' + t.category; usage[k] = (usage[k] || 0) + 1; }
     if (t.place) usage['P|' + t.place] = (usage['P|' + t.place] || 0) + 1;
   }
@@ -1677,8 +1678,8 @@ function calc() {
   Object.values(cli).forEach(c => { c.appBal = r2(c.opening + c.paid - c.refund - c.fees - c.ops - c.chg); c.post = 0; });
   if (Object.keys(sab).length) for (const t of activeTx()) {
     if (!t.clientId || t.date <= SA_CUTOFF || (isXL(t) && !xlInBal(t)) || isExcl(t)) continue;
-    const a = +t.amount || 0, d = (t.type === 'IN_CLIENT' || t.type === 'OPENING') ? a : (['GOV_FEE', 'OP_EXP', 'FEE', 'CLIENT_REFUND'].includes(t.type) ? -a : 0);
-    if (d && cli[t.clientId]) cli[t.clientId].post += d;
+    const a = +t.amount || 0, d = (t.type === 'IN_CLIENT' || t.type === 'OPENING') ? a : (['GOV_FEE', 'OP_EXP', 'FEE', 'CLIENT_REFUND'].includes(t.type) ? -a : 0), cid = resCid(t.clientId);
+    if (d && cli[cid]) cli[cid].post += d;
   }
   Object.entries(cli).forEach(([id, c]) => c.bal = Object.keys(sab).length ? r2((sab[id] || 0) + c.post) : c.appBal);
   _calc = { acc, cli, usage };
@@ -1710,13 +1711,13 @@ const owingMsg = list => list.map(o => `• ${clientName(o.id)}: مستحق عل
 const cliStat = id => calc().cli[id] || { opening: 0, paid: 0, refund: 0, fees: 0, ops: 0, chg: 0, absorbed: 0, n: 0, last: '', bal: 0 };
 
 /* ====== الأرشيف ====== */
-let _arch = null, _archVer = null;
+let _arch = null, _archVer = null, _archV = -1;
 function archIndex() {
-  if (_arch && _archVer === A) return _arch;
+  if (_arch && _archVer === A && _archV === VER) return _arch;
   const ci = ARCH_COLS.reduce((o, k, i) => (o[k] = i, o), {});
   const by = {}, st = {}, usage = {};
   A.rows.forEach((r, i) => {
-    const cid = r[ci.clientId];
+    const cid = r[ci.clientId] ? resCid(r[ci.clientId]) : '';
     if (cid) {
       (by[cid] = by[cid] || []).push(i);
       const s = st[cid] || (st[cid] = { n: 0, fee: 0, misc: 0, inc: 0, last: '' });
@@ -1733,7 +1734,7 @@ function archIndex() {
     const pl = r[ci.place]; if (pl) usage['P|' + pl] = (usage['P|' + pl] || 0) + 1;
   });
   _arch = { ci, by, st, usage };
-  _archVer = A;
+  _archVer = A; _archV = VER;
   return _arch;
 }
 const archObj = r => { const o = {}; ARCH_COLS.forEach((k, i) => o[k] = r[i]); return o; };
@@ -1827,7 +1828,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261126-221500';
+const BUILD = '20261130-173000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2245,7 +2246,7 @@ function render() {
   paintNav();
   const r = route();
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
-    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, settings: vSettings, more: vMore, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
+    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, settings: vSettings, more: vMore, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
   if (((r.name === 'analytics' && !isFull()) || r.name === 'reports' || r.name === 'review' || r.name === 'dups' || r.name === 'clients' || r.name === 'client') && !isPriv()) return go('home');
   if ((r.name === 'collect' || r.name === 'deliver' || r.name === 'tasks') && !canTab(r.name)) return go('home');
@@ -3388,12 +3389,14 @@ function vClients(r, el) {
     owing1: x => (c[x.id] || {}).bal < -0.004 && pa(x.id) >= d1
   };
   arr = arr.filter(filt[CJ.f] || filt.all);
+  const hidN = CJ.q && CJ.f !== 'all' && !sup ? clientSearch(CJ.q, 500).filter(x => !(filt[CJ.f] || filt.all)(x)).length : 0;   // نتائج البحث اللي خارج الفلتر الحالي
+  if (CJ.q && !sup) { const qk = nkey(CJ.q); if (qk) Object.values(D.clients).filter(x => +x.active === 0 && !x.mergedInto && nkey(x.name).includes(qk)).forEach(x => arr.push(x)); }
   const counts = Object.fromEntries(Object.entries(filt).map(([k, f]) => [k, activeClients().filter(f).length]));
   const per = CJ.f === 'month' || CJ.f === 'quarter', from = CJ.f === 'month' ? mStart : qStart;
   let rep = '';
   if (per && isPriv()) {
     const ps = {};
-    activeTx().filter(t => t.clientId && t.date >= from).forEach(t => { const o = ps[t.clientId] || (ps[t.clientId] = { n: 0, inc: 0, exp: 0, fee: 0 }); const a = +t.amount || 0; o.n++; if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'GOV_FEE' || t.type === 'OP_EXP') o.exp += a; else if (t.type === 'FEE') o.fee += a; });
+    activeTx().filter(t => t.clientId && t.date >= from).forEach(t => { const k = resCid(t.clientId), o = ps[k] || (ps[k] = { n: 0, inc: 0, exp: 0, fee: 0 }); const a = +t.amount || 0; o.n++; if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'GOV_FEE' || t.type === 'OP_EXP') o.exp += a; else if (t.type === 'FEE') o.fee += a; });
     const rows = arr.map(x => ({ x, p: ps[x.id] || { n: 0, inc: 0, exp: 0, fee: 0 }, bal: (c[x.id] || {}).bal || 0 }));
     const sm = k => r2(rows.reduce((s, r) => s + r.p[k], 0)), cr = r2(rows.filter(r => r.bal > 0).reduce((s, r) => s + r.bal, 0)), db = r2(rows.filter(r => r.bal < 0).reduce((s, r) => s - r.bal, 0));
     _clRep = { name: CJ.f === 'month' ? 'عملاء_الشهر' : 'عملاء_الربع', from, to: td, rows };
@@ -3406,17 +3409,18 @@ function vClients(r, el) {
   const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', month: 'تعاملنا معهم هذا الشهر', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
   _pdClients = () => printClients(arr, _lbl + (CJ.q ? ' · بحث: ' + CJ.q : ''));
   el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? (CJ.f === 'month' ? 'تقرير عملاء الشهر' : 'تقرير عملاء الربع') + ' — من ' + from + ' إلى ' + td : 'العملاء'}</div></div></div>
-    <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
+    <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
     <div class="filters card pad">
       <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل"></div>
       <div class="chips scroll">${[['all', 'الكل'], ['fu', '📊 المتابعة'], ['month', 'تعاملنا معهم هذا الشهر'], ['quarter', 'تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['month', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<button class="chip ${CJ.f === k ? 'on' : ''}" data-act="cj-f" data-v="${k}">${l} <span class="muted">${counts[k]}</span></button>`).join('')}</div>
     </div>
     ${rep}
+    ${hidN ? `<div class="note info no-print" style="margin-top:10px">${icon('search', 18)}<div>فيه <b>${hidN}</b> عميل تاني بنفس البحث خارج الفلتر الحالي. <button class="btn sm" data-act="cj-f" data-v="all">البحث في كل العملاء</button></div></div>` : ''}
     ${['owing', 'owing1', 'debt'].includes(CJ.f) && isPriv() ? `<div class="card sumrow" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>👥 عدد العملاء</small><b>${arr.length}</b></div><div class="bal neg"><small>⚠️ إجمالي المستحق عليهم</small><b class="neg">${fmt(r2(arr.reduce((t, x) => t - Math.min((c[x.id] || {}).bal || 0, 0), 0)))}</b></div></div>` : ''}
     <div class="card ${per && isPriv() ? 'no-print' : ''}" style="margin-top:12px">${arr.slice(0, CJ.limit).map(x => {
       const s = c[x.id], a = ast[x.id];
       return `<div class="lrow" data-act="go" data-h="client/${x.id}"><div class="av">${esc(initials(x.name))}</div>
-        <div class="grow"><b>${esc(x.name)}</b><div class="small muted">${x.phone ? `<span class="num">${esc(x.phone)}</span>` : '<span class="badge warn">بدون رقم</span>'}
+        <div class="grow"><b>${esc(x.name)}</b>${+x.active === 0 ? ' <span class="badge warn">محذوف</span>' : ''}<div class="small muted">${x.phone ? `<span class="num">${esc(x.phone)}</span>` : '<span class="badge warn">بدون رقم</span>'}
         ${a ? ` · ${a.n} حركة في الإكسيل` : ''}${act(x.id) ? ` · آخر نشاط ${dShort(act(x.id))}` : ''}</div>${(b => b ? `<div class="small">${b}</div>` : '')(fuBadge(x.id))}${ccGet(x.id) ? `<div class="small ${ccGet(x.id) === 'rev' ? 'neg' : 'pos'}">${CC_L[ccGet(x.id)]}</div>` : ''}</div>
         ${s && s.n ? `<b class="${s.bal < 0 ? 'neg' : 'pos'}">${money(s.bal)}</b>` : (SAB[x.id] != null ? `<b class="${SAB[x.id] < 0 ? 'neg' : 'pos'}" title="رصيد المحاسب الذكي">${money(SAB[x.id])}</b>` : '')}</div>`;
     }).join('') || '<div class="empty">لا يوجد عملاء مطابقون.</div>'}
@@ -3424,7 +3428,7 @@ function vClients(r, el) {
 }
 
 function clientStatement(id, incl) {
-  const txs = activeTx().filter(t => t.clientId === id && !(t.type === 'TAXC' && (t.stage === TAX_OFF || !taxSeen(t)))).sort(byOld);
+  const txs = activeTx().filter(t => t.clientId && resCid(t.clientId) === id && !(t.type === 'TAXC' && (t.stage === TAX_OFF || !taxSeen(t)))).sort(byOld);
   let bal = 0;
   return txs.map(t => {
     const a = +t.amount || 0;
@@ -4243,7 +4247,7 @@ function openMergeModal(id) {
 }
 async function deleteClient(id) {
   const c = D.clients[id]; if (!c) return;
-  const n = activeTx().filter(t => t.clientId === id).length, ar = (archIndex().by[id] || []).length;
+  const n = activeTx().filter(t => t.clientId && resCid(t.clientId) === id).length, ar = (archIndex().by[id] || []).length;
   if (n || ar) { await ask(`لا يمكن حذف <b>«${esc(c.name)}»</b> لأن عليه ${n + ar} حركة. لو هو مكرر استخدمي «دمج» داخل العميل الصحيح، وسيُنقل كل شيء إليه.`, 'حسنًا'); return; }
   if (!(await ask(`سيتم حذف العميل <b>«${esc(c.name)}»</b> (لا توجد له حركات). هل تريد المتابعة؟`, 'حذف'))) return;
   c.active = 0; c.updatedAt = nowIso();
@@ -4452,6 +4456,179 @@ function vReports(r, el) {
     </div>
     <h2 class="sec">مستحقات على العملاء (من حركات التطبيق)</h2>
     <div class="card">${debt.length ? debt.slice(0, 30).map(([id, v]) => `<div class="lrow" data-act="go" data-h="client/${id}"><b class="grow">${esc(clientName(id))}</b><span class="small muted">${esc((D.clients[id] || {}).phone || '')}</span><b class="neg">${money(-v.bal)}</b></div>`).join('') : '<div class="empty">لا توجد مستحقات.</div>'}</div>`;
+}
+
+/* ====== مطابقة اليومية مع حسابات العملاء ====== */
+const RC = { open: { owner: 1, nocli: 1, gone: 1, merged: 1, manual: 1, xldiff: 1, split: 1, inactive: 0, office: 0, xlmiss: 0, ownerUnk: 0, excl: 0 }, ok: 0, lim: {} };
+const RC_CT = ['IN_CLIENT', 'GOV_FEE', 'OP_EXP', 'CLIENT_REFUND', 'FEE', 'TAXC'];
+const RC_SKIP = ['ساره', 'محمدمصطفي', 'ممصطفي', 'عماد', 'الاء', 'محمدعلي', 'اسامه', 'امحمود', 'امحمودسالم', 'محمودسالم', 'استاذمحمود', 'محمود', 'فودافون', 'الفودافون', 'فيزا', 'انستا', 'نقدي', 'نقدى', 'فلوس', 'الخزنه', 'الخزينه', 'سحب', 'عهده', 'البنك', 'بنك', 'المكتب', 'مصروفات', 'وارد', 'كاش'];
+const RC_LBL = { owner: 'وارد من عميل متسجّل «وارد من أ. محمود»', nocli: 'حركات عملاء من غير اسم عميل', gone: 'حركات على عميل مش موجود', merged: 'حركات على عميل اتدمج في عميل تاني', manual: 'حركات اتسجلت يدويًا من غير العميل اللي في الإكسيل', xldiff: 'ربط مختلف عن يومية الإكسيل', split: 'حساب العميل متقسم على أكتر من اسم', inactive: 'حركات على عميل محذوف أو مخفي', office: 'مصروف عمومي مكتوب فيه اسم عميل', xlmiss: 'صفوف في يومية الإكسيل مش موجودة في اليومية', ownerUnk: 'وارد من أسماء مش موجودة في العملاء', excl: 'مستبعدة من كشف الحساب بقرار' };
+const RC_HOW = { xl: 'حسب يومية الإكسيل', exact: 'نفس الاسم', near: 'اسم قريب', from: 'اسم الدافع في نفس الصف' };
+const rcSure = x => x.sug && (x.how === 'xl' || x.how === 'exact') && !x.dup;   // يتصحح مع «تصحيح الكل»
+let _rcIdx = null, _rcIdxV = -1;
+function rcIdx() {
+  if (_rcIdx && _rcIdxV === VER) return _rcIdx;
+  const m = new Map();
+  activeClients().forEach(c => [c.name, ...String(c.aliases || '').split('|')].forEach(n => { const k = nkey(n); if (k.length >= 3) { const a = m.get(k) || []; if (!a.includes(c.id)) a.push(c.id); m.set(k, a); } }));
+  const team = [...new Set(RC_SKIP.concat(D.users.map(u => nkey(String(u.name).replace(/^أ\.\s*/, '')))).filter(x => x && x.length >= 3))];
+  _rcIdx = { m, keys: [...m.keys()], team }; _rcIdxV = VER; return _rcIdx;
+}
+const rcTeam = s => { const k = nkey(s); return !k || rcIdx().team.some(t => k.startsWith(t)); };
+function rcMatch(s) {
+  const k = nkey(s); if (k.length < 3 || rcTeam(s)) return null;
+  const { m, keys } = rcIdx(), ex = m.get(k);
+  if (ex) return ex.length === 1 ? { id: ex[0], exact: 1 } : { ids: ex };
+  if (k.length < 4) return null;
+  const ids = [...new Set(keys.filter(x => x.length >= 4 && (x.startsWith(k) || k.startsWith(x))).flatMap(x => m.get(x)))];
+  return ids.length === 1 ? { id: ids[0], exact: 0 } : ids.length ? { ids } : null;
+}
+function rcMention(s) {
+  const txt = nkey(s); if (txt.length < 5) return '';
+  const { m, keys, team } = rcIdx(); let best = '';
+  keys.forEach(k => { if (k.length >= 5 && k.length > best.length && txt.includes(k) && !team.some(t => k.includes(t))) best = k; });
+  const ids = best ? m.get(best) : []; return ids.length === 1 ? ids[0] : '';
+}
+const rcFrom = d => { const mm = /^\s*من\s+(.+?)\s*$/.exec(String(d || '').split(' — ').pop()); return mm ? mm[1] : ''; };
+const rcHead = d => String(d || '').split(' — ')[0].trim();
+const rcRowOf = t => String(t.batchId || '').replace(/^XL-/, '').replace(/\+C$/, '');
+const rcAcc = t => { const a = accById(t.fromAcc || t.toAcc); return a ? String(a.name).replace(/^عهدة\s+/, '') : ''; };
+let _rc = null, _rcV = -1, _rcA = null;
+function rcScan() {
+  if (_rc && _rcV === VER && _rcA === A) return _rc;
+  const ign = new Set(((D.lists || {}).reconIgn || [])), ig = (k, id) => ign.has(k + '|' + id), { ci } = archIndex();
+  const rowMap = {}; A.rows.concat(SEED.xlUpdate || []).forEach(r => { rowMap[String(r[ci.row])] = r; });
+  const O = { owner: [], ownerUnk: [], nocli: [], gone: [], merged: [], inactive: [], xldiff: [], manual: [], office: [], xlmiss: [], excl: [] };
+  const all = Object.values(D.txs), day = d => Date.parse(String(d || '').slice(0, 10)) / 864e5 || 0, paid = {};
+  all.forEach(t => { if (!+t.deleted && t.type === 'IN_CLIENT' && t.clientId) (paid[resCid(t.clientId)] = paid[resCid(t.clientId)] || []).push(t); });
+  /* وارد بنفس المبلغ في حساب نفس العميل خلال 10 أيام: ممكن يكون متسجّل مرتين، فما يتصححش مع الكل */
+  const dupOf = (cid, t) => (paid[cid] || []).find(x => x.id !== t.id && Math.abs(+x.amount - +t.amount) < 0.01 && Math.abs(day(x.date) - day(t.date)) <= 10) || null;
+  all.forEach(t => {
+    if (+t.deleted || t.type === 'OPENING') return;
+    const cid = t.clientId || '', c = cid ? D.clients[cid] : null;
+    if (isExcl(t)) O.excl.push({ t });
+    if (cid && !c) { if (!ig('gone', t.id)) { const s = (SEED.clients || []).find(x => x.id === cid) || null, mm = s ? null : rcMatch(t.type === 'IN_CLIENT' ? rcFrom(t.description) : rcHead(t.description)); O.gone.push({ t, seed: s, sug: (mm && mm.id) || '' }); } return; }
+    if (c && c.mergedInto) O.merged.push({ t, to: resCid(cid) });
+    else if (c && +c.active === 0 && !ig('inactive', t.id)) O.inactive.push({ t });
+    if (RC_CT.includes(t.type) && !cid && !ig('nocli', t.id)) {
+      const r = isXL(t) ? rowMap[rcRowOf(t)] : null; let sug = r && r[ci.clientId] ? resCid(r[ci.clientId]) : '', how = sug ? 'xl' : '';
+      if (sug && !D.clients[sug]) { sug = ''; how = ''; }
+      if (!sug) {
+        const d = t.description, f = rcFrom(d); let mm = rcMatch(t.type === 'IN_CLIENT' ? (f || rcHead(d)) : rcHead(d));
+        if (mm && mm.id) { sug = mm.id; how = mm.exact ? 'exact' : 'near'; }
+        else if (t.type !== 'IN_CLIENT' && f && (mm = rcMatch(f)) && mm.id) { sug = mm.id; how = 'from'; }
+      }
+      O.nocli.push({ t, sug, how, dup: sug && t.type === 'IN_CLIENT' ? dupOf(sug, t) : null });
+    }
+    if (isXL(t) && c && !c.mergedInto && RC_CT.includes(t.type) && !ig('xldiff', t.id)) {
+      const r = rowMap[rcRowOf(t)], rc = r && r[ci.clientId] ? resCid(r[ci.clientId]) : '';
+      if (rc && D.clients[rc] && rc !== resCid(cid)) O.xldiff.push({ t, xl: rc });
+    }
+    if (t.type === 'IN_OWNER' && !t.fromAcc && !cid && !ig('owner', t.id)) {
+      const f = rcFrom(t.description);
+      if (f && !rcTeam(f)) { const mm = rcMatch(f); if (mm && mm.id) O.owner.push({ t, f, sug: mm.id, how: mm.exact ? 'exact' : 'near', dup: dupOf(mm.id, t) }); else if (!ig('ownerUnk', t.id)) O.ownerUnk.push({ t, f, ids: (mm && mm.ids) || [] }); }
+    }
+    if (t.type === 'OFFICE_EXP' && !ig('office', t.id)) { const id = rcMention([t.description, t.category].join(' ')); if (id) O.office.push({ t, sug: id }); }
+  });
+  if (xlDone()) {
+    const have = new Set(all.filter(isXL).map(t => 'XL-' + rcRowOf(t)));
+    const exp = buildLegacyTxs(A.rows, sarahMerged()).txs, by = {};
+    exp.forEach(t => { if (!have.has(t.batchId)) (by[t.batchId] = by[t.batchId] || []).push(t); });
+    Object.entries(by).forEach(([b, txs]) => { if (!ig('xlmiss', b)) O.xlmiss.push({ b, r: rowMap[b.slice(3)], txs }); });
+    if ((SEED.xlUpdate || []).length) {
+      const up = buildLegacyTxs(SEED.xlUpdate, true).txs.filter(t => !D.txs[t.id] && t.clientId);
+      const nrm = a => a === 'A-U03' ? 'TRS' : a, accOf = t => nrm(t.fromAcc || t.toAcc), used = new Set();
+      const pool = all.filter(e => !+e.deleted && !/^XL/.test(String(e.id)));
+      up.forEach(t => { const e = pool.find(x => !used.has(x.id) && x.date === t.date && x.type === t.type && Math.abs(+x.amount - +t.amount) < 0.005 && accOf(x) === accOf(t)); if (!e) return; used.add(e.id); const want = resCid(t.clientId); if (D.clients[want] && resCid(e.clientId || '') !== want && !ig('manual', e.id)) O.manual.push({ t: e, xl: want }); });
+    }
+  }
+  _rc = O; _rcV = VER; _rcA = A; return O;
+}
+/* أسماء متشابهة لنفس العميل وعليها حركات (تقيلة شوية، فبتتحسب في صفحة المطابقة بس) */
+function rcSplit() {
+  DV.ast = archIndex().st; DV.cs = calc().cli;
+  const nTx = id => ((DV.ast[id] || {}).n || 0) + ((DV.cs[id] || {}).n || 0);
+  const liveC = id => D.clients[id] && +D.clients[id].active !== 0 && !D.clients[id].mergedInto;
+  return dvPairs('a').filter(d => liveC(d.a) && liveC(d.b) && nTx(d.a) && nTx(d.b));
+}
+const RC_FIX = ['owner', 'nocli', 'gone', 'merged', 'manual', 'xldiff', 'inactive', 'xlmiss'];   // الأسماء المتشابهة (split) بتتعد لوحدها
+const rcCount = O => RC_FIX.reduce((n, k) => n + (O[k] || []).length, 0);
+function rcGate() {
+  if (!editCodeSet() || (RC.ok && Date.now() - RC.ok < 15 * 60000)) return Promise.resolve(true);
+  return new Promise(res => {
+    const m = modal(`<h3>${icon('key', 20)} كود التعديل</h3><p>التصحيح بيعدّل حركات بتواريخ قديمة، فمحتاج كود التعديل مرة واحدة لمدة ربع ساعة.</p>
+      ${fld('كود التعديل', `<input id="rc-c" class="inp ltr" type="password" inputmode="numeric" autocomplete="off">`, { req: 1 })}
+      <div class="acts"><button class="btn pri" id="rc-okb">متابعة</button><button class="btn" id="rc-no">إلغاء</button></div>`);
+    let done = false; const fin = v => { if (done) return; done = true; closeModal(); res(v); };
+    m.querySelector('#rc-okb').onclick = () => { if (!editCodeOk($('#rc-c').value)) return toast('كود التعديل غير صحيح', 'err'); RC.ok = Date.now(); fin(true); };
+    m.querySelector('#rc-no').onclick = () => fin(false);
+    setTimeout(() => { const i = $('#rc-c'); i && i.focus(); }, 50);
+  });
+}
+function rcPatch(k, t, cid) {
+  if (k === 'toOffice') return { type: 'OFFICE_EXP', clientId: '', category: list('officeExp').includes(t.category) ? t.category : 'مصروفات متنوعة' };
+  if (k === 'owner' || k === 'ownerUnk') return { type: 'IN_CLIENT', clientId: cid, category: '' };   // نفس الحساب اللي دخلته الفلوس، فرصيد العهدة والخزينة ما يتغيرش
+  if (k === 'office') return { type: 'OP_EXP', clientId: cid };
+  return { clientId: cid };
+}
+async function rcFix(items, sure) {
+  items = items.filter(x => x.t && (x.k === 'toOffice' || (x.c && D.clients[x.c]))); if (!items.length) return;
+  const one = items.length === 1 ? items[0] : null;
+  if (!sure && !(await ask(one && one.k === 'toOffice' ? `تحويل الحركة (${money(one.t.amount)} ج.م) لمصروف عمومي على المكتب؟` : `تصحيح ${items.length} حركة${one ? ` وربطها بـ <b>«${esc(clientName(one.c))}»</b>` : ''}؟`, 'تصحيح'))) return;
+  if (!(await rcGate())) return;
+  const now = nowIso(), out = [];
+  items.forEach(({ k, t, c }) => { const base = t.updatedAt || ''; Object.assign(t, rcPatch(k, t, c), { updatedAt: now, updatedBy: ME.id }); out.push({ ...t, __base: base }); });
+  for (let i = 0; i < out.length; i += 100) queue('saveTx', { txs: out.slice(i, i + 100) });
+  changed(); toast(`تم تصحيح ${out.length} حركة`); render();
+}
+function rcIgnore(keys) {
+  D.lists = D.lists || {}; const L = (D.lists.reconIgn || []).slice(); keys.forEach(k => { if (!L.includes(k)) L.push(k); });
+  D.lists.reconIgn = L; queue('saveLists', { lists: { reconIgn: L } }); changed(); render();
+}
+function rcPick(k, id) {
+  const t = D.txs[id]; if (!t) return;
+  const hint = k === 'owner' || k === 'ownerUnk' ? rcFrom(t.description) : (t.type === 'IN_CLIENT' ? rcFrom(t.description) || rcHead(t.description) : rcHead(t.description));
+  const m = modal(`<h3>${icon('user', 20)} اختيار العميل</h3><p>${tBadge(t.type)} ${esc(t.description || '')} — <b>${money(t.amount)}</b> ج.م</p>
+    <div class="search">${icon('search', 18)}<input id="rp-q" class="inp" placeholder="ابحثي عن العميل" value="${esc(hint)}"></div>
+    <div id="rp-l" class="card" style="margin-top:8px;max-height:260px;overflow:auto"></div>
+    <div class="acts"><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const paint = () => { m.querySelector('#rp-l').innerHTML = clientSearch(m.querySelector('#rp-q').value, 12).map(x => `<div class="lrow" data-rp="${x.id}" style="cursor:pointer"><b class="grow">${esc(x.name)}</b><span class="small muted num">${esc(x.phone || '')}</span></div>`).join('') || '<div class="empty">لا نتائج</div>'; };
+  paint(); m.querySelector('#rp-q').addEventListener('input', paint);
+  m.addEventListener('click', e => { const b = e.target.closest('[data-rp]'); if (!b) return; closeModal(); rcFix([{ k, t, c: b.dataset.rp }]); });
+}
+function vRecon(r, el) {
+  if (!isFull()) return go('home');
+  const pend = !DV.pairs.a;   // أول مرة: الأسماء المتشابهة بتتحسب بعد ما الصفحة تظهر
+  if (pend) setTimeout(() => { rcSplit(); if (document.getElementById('rc-pend')) render(); }, 40);
+  const O = { ...rcScan(), split: pend ? [] : rcSplit() }, cl = id => `<a href="#client/${esc(id)}">${esc(clientName(id))}</a>`;
+  const amt = L => r2(L.reduce((s, x) => s + (x.t ? +x.t.amount || 0 : (x.txs || []).reduce((a, y) => a + (+y.amount || 0), 0)), 0));
+  const line = (t, more) => `<div class="grow" style="min-width:210px"><div class="small muted">${esc(dA(t.date))} · ${tBadge(t.type)}${rcAcc(t) ? ' · ' + esc(rcAcc(t)) : ''}</div><b class="num">${money(t.amount)}</b> ج.م <span class="small">${esc(String(t.description || '').slice(0, 110))}</span>${more || ''}</div>`;
+  const ign = (k, id) => `<button class="btn sm ghost" data-act="rc-ign" data-k="${k}" data-id="${esc(id)}" title="الحركة صح كده">تجاهل</button>`;
+  const pick = (k, id, l) => `<button class="btn sm" data-act="rc-pick" data-k="${k}" data-id="${esc(id)}">${l || 'اختيار عميل'}</button>`;
+  const fix = (k, id, c, l) => `<button class="btn sm pri" data-act="rc-fix" data-k="${k}" data-id="${esc(id)}" data-c="${esc(c)}">${l || 'ربط بـ «' + esc(clientName(c)) + '»'}</button>`;
+  const dupW = x => x.dup ? ` <div class="small" style="color:#b45309">⚠️ فيه وارد بنفس المبلغ في حساب العميل يوم ${esc(dA(x.dup.date))} — اتأكدي إنه مش نفس الدفعة قبل التصحيح</div>` : '';
+  const R = (body, btns) => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px;align-items:center">${body}<div class="row wrap" style="gap:6px">${btns}</div></div>`;
+  const cap = (k, L, f) => { const n = RC.lim[k] || 40; return L.slice(0, n).map(f).join('') + (L.length > n ? `<div class="totbar"><button class="btn sm" data-act="rc-more" data-k="${k}">عرض المزيد (${L.length - n})</button></div>` : ''); };
+  const sec = (k, help, body, bulk) => { const L = O[k]; if (!L.length) return ''; const op = RC.open[k]; return `<div class="card" id="rc-${k}" style="margin-top:12px">
+    <div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="rc-tog" data-k="${k}"><b class="grow">${RC_LBL[k]} <span class="cnt">${L.length}</span></b>${k !== 'split' ? `<span class="small muted num">${money(amt(L))} ج.م</span>` : ''}<span class="gls"><i>${op ? '🔼' : '🔽'}</i></span></div>
+    ${op ? `<div class="small muted" style="padding:0 14px 8px">${help}</div>${bulk || ''}${body}` : ''}</div>`; };
+  const bulkBtn = (k, n, l) => n ? `<div class="row wrap" style="padding:0 14px 10px;gap:8px"><button class="btn sm pri" data-act="rc-bulk" data-k="${k}">${l} (${n})</button></div>` : '';
+  const total = rcCount(O), nS = O.split.length;
+  el.innerHTML = `<h1 class="pg">مطابقة اليومية مع حسابات العملاء</h1>
+    <div class="note ${total || nS ? 'warn' : 'ok'}">${icon(total || nS ? 'alert' : 'check', 18)}<div>${total ? `فيه <b>${total}</b> حركة محتاجة مراجعة علشان تظهر في حساب العميل الصح` : 'كل حركات اليومية مربوطة بحسابات العملاء صح ✅'}${nS ? `${total ? '، و' : ' — بس فيه '}<b>${nS}</b> عميل متسجّل بأكتر من اسم` : ''}.${total || nS ? ' كل حالة ليها زرار تصحيح، و«تجاهل» لو هي صح كده.' : ''}</div></div>
+    ${pend ? '<div id="rc-pend" class="small muted" style="margin:8px 2px">⏳ بيدوّر على العملاء المتسجلين بأكتر من اسم…</div>' : ''}
+    <div class="chips" style="margin:10px 0;flex-wrap:wrap;gap:6px">${Object.keys(RC_LBL).filter(k => (O[k] || []).length).map(k => `<button class="chip" data-act="rc-go" data-k="${k}">${RC_LBL[k]} <small>${O[k].length}</small></button>`).join('')}</div>
+    ${sec('owner', 'الفلوس دخلت العهدة أو الخزينة لكن اتسجلت كأنها من أ. محمود، فمش محسوبة في حساب العميل. التصحيح يخليها «وارد من عميل» على نفس الحساب، فأرصدة العهد والخزينة ما بتتغيرش.', cap('owner', O.owner, x => R(line(x.t, ` <span class="small">← ${cl(x.sug)} <span class="muted">(${RC_HOW[x.how]})</span></span>${dupW(x)}`), fix('owner', x.t.id, x.sug, 'حسابه لـ «' + esc(clientName(x.sug)) + '»') + pick('owner', x.t.id, 'عميل تاني') + ign('owner', x.t.id))), bulkBtn('owner', O.owner.filter(rcSure).length, 'تصحيح كل اللي اسمه مطابق تمامًا'))}
+    ${sec('nocli', 'حركة على عميل (رسوم أو مصروف أو وارد) لكن من غير ما تتربط بعميل، فمش ظاهرة في أي حساب.', cap('nocli', O.nocli, x => R(line(x.t, (x.sug ? ` <span class="small">← ${cl(x.sug)} <span class="muted">(${RC_HOW[x.how]})</span></span>` : ' <span class="small muted">مفيش اقتراح</span>') + dupW(x)), (x.sug ? fix('nocli', x.t.id, x.sug) : '') + pick('nocli', x.t.id) + (x.t.type === 'OP_EXP' || x.t.type === 'GOV_FEE' ? `<button class="btn sm" data-act="rc-office" data-id="${esc(x.t.id)}">مصروف مكتب</button>` : '') + ign('nocli', x.t.id))), bulkBtn('nocli', O.nocli.filter(rcSure).length, 'ربط كل اللي ليها اقتراح أكيد'))}
+    ${sec('gone', 'الحركة مربوطة برقم عميل مش موجود في قائمة العملاء، فمش ظاهرة في أي حساب.', cap('gone', O.gone, x => R(line(x.t, ` <span class="small muted">رقم العميل: ${esc(x.t.clientId)}${x.seed ? ' — في الإكسيل: «' + esc(x.seed.name) + '»' : ''}</span>`), (x.seed ? `<button class="btn sm pri" data-act="rc-restore" data-c="${esc(x.seed.id)}">رجوع العميل «${esc(x.seed.name)}»</button>` : x.sug ? fix('gone', x.t.id, x.sug) : '') + pick('gone', x.t.id) + ign('gone', x.t.id))), '')}
+    ${sec('merged', 'العميل ده اتدمج في عميل تاني، لكن الحركة لسه على الاسم القديم. التصحيح ينقلها للعميل الأساسي.', cap('merged', O.merged, x => R(line(x.t, ` <span class="small">«${esc((D.clients[x.t.clientId] || {}).name || '')}» ← ${cl(x.to)}</span>`), fix('merged', x.t.id, x.to, 'نقل للأساسي'))), bulkBtn('merged', O.merged.length, 'نقل الكل للعميل الأساسي'))}
+    ${sec('manual', 'الحركة اتسجلت في البرنامج يدويًا، ونفس الحركة في يومية الإكسيل مكتوبة على عميل، لكن اللي في البرنامج مش مربوط بنفس العميل.', cap('manual', O.manual, x => R(line(x.t, ` <span class="small">${x.t.clientId ? 'الحالي: ' + cl(resCid(x.t.clientId)) + ' · ' : ''}الإكسيل: ${cl(x.xl)}</span>`), fix('manual', x.t.id, x.xl, 'زي الإكسيل') + ign('manual', x.t.id))), bulkBtn('manual', O.manual.length, 'ربط الكل زي الإكسيل'))}
+    ${sec('xldiff', 'نفس الحركة في يومية الإكسيل مربوطة بعميل غير اللي في البرنامج. لو حد غيّرها عن قصد اختاري «تجاهل».', cap('xldiff', O.xldiff, x => R(line(x.t, ` <span class="small">البرنامج: ${cl(resCid(x.t.clientId))} · الإكسيل: ${cl(x.xl)}</span>`), fix('xldiff', x.t.id, x.xl, 'زي الإكسيل') + ign('xldiff', x.t.id))), '')}
+    ${sec('split', 'نفس العميل متسجّل بأكتر من اسم (زي «سكيب» و«سكيب ليمتس»)، فحركاته متقسمة على حسابين. اختاري الاسم اللي يفضل، والتاني يتدمج فيه بكل حركاته.', cap('split', O.split, d => R(`<div class="grow" style="min-width:210px"><b>${cl(d.a)}</b> <span class="small muted">(${esc(dvInfo('a', d.a).meta)})</span> ↔ <b>${cl(d.b)}</b> <span class="small muted">(${esc(dvInfo('a', d.b).meta)})</span><div class="small muted">${esc(d.why)}</div></div>`, `<button class="btn sm pri" data-act="rc-merge" data-k="${d.a}" data-d="${d.b}">يفضل «${esc(clientName(d.a))}»</button><button class="btn sm pri" data-act="rc-merge" data-k="${d.b}" data-d="${d.a}">يفضل «${esc(clientName(d.b))}»</button><button class="btn sm ghost" data-act="rc-no" data-a="${d.a}" data-b="${d.b}">مختلفين</button>`)), '')}
+    ${sec('inactive', 'العميل محذوف أو مخفي، فحركاته مش ظاهرة في البحث ولا في قائمة العملاء.', cap('inactive', O.inactive, x => R(line(x.t, ` <span class="small">${esc((D.clients[x.t.clientId] || {}).name || '')}</span>`), `<button class="btn sm pri" data-act="rc-act" data-c="${esc(x.t.clientId)}">إظهار العميل</button>` + pick('inactive', x.t.id, 'نقل لعميل تاني') + ign('inactive', x.t.id))), '')}
+    ${sec('xlmiss', 'الصف موجود في يومية الإكسيل لكن ملوش حركة في اليومية. الترحيل بيضيف الحركة بتاريخها، وبيأثر على رصيد العهدة زي ما كان في الإكسيل.', cap('xlmiss', O.xlmiss, x => { const r = x.r || [], { ci } = archIndex(); return R(`<div class="grow" style="min-width:210px"><div class="small muted">${esc(dA(r[ci.date] || ''))} · ${esc(r[ci.member] || '')} · ${esc(r[ci.kind] || '')}</div><b class="num">${money(x.txs.reduce((a, y) => a + (+y.amount || 0), 0))}</b> ج.م <span class="small">${esc([r[ci.name], r[ci.desc]].filter(Boolean).join(' — '))}</span></div>`, `<button class="btn sm pri" data-act="rc-imp" data-b="${esc(x.b)}">ترحيل الصف</button>` + ign('xlmiss', x.b)); }), '')}
+    ${sec('office', 'المصروف متسجّل على المكتب لكن البيان فيه اسم عميل. لو يخص ملف العميل حمّليه عليه، ولو مصروف مكتب اختاري «تجاهل».', cap('office', O.office, x => R(line(x.t, ` <span class="small">← ${cl(x.sug)}</span>`), fix('office', x.t.id, x.sug, 'تحميله على «' + esc(clientName(x.sug)) + '»') + ign('office', x.t.id))), '')}
+    ${sec('ownerUnk', 'وارد مكتوب إنه «من» اسم مش موجود في العملاء. لو ده عميل اختاريه علشان يتحسب له، ولو مش عميل (زميل أو تحويل) اختاري «تجاهل».', cap('ownerUnk', O.ownerUnk, x => R(line(x.t, ` <span class="small muted">الاسم: «${esc(x.f)}»${x.ids.length ? ' — ممكن يكون واحد من دول' : ''}</span>`), x.ids.slice(0, 3).map(c => fix('ownerUnk', x.t.id, c, '«' + esc(clientName(c)) + '»')).join('') + pick('ownerUnk', x.t.id) + ign('ownerUnk', x.t.id))), '')}
+    ${sec('excl', 'حركات اتعلم عليها «استبعاد» فمش بتظهر في كشف حساب العميل ومحسوبة على المكتب. للعلم بس.', cap('excl', O.excl, x => R(line(x.t, x.t.clientId ? ` <span class="small">${cl(resCid(x.t.clientId))}</span>` : ''), `<button class="btn sm" data-act="tx-excl" data-id="${esc(x.t.id)}">رجوعها لحساب العميل</button>`)), '')}`;
 }
 
 /* ====== مراجعة التكرار ====== */
@@ -4973,6 +5150,7 @@ function vSettings(r, el) {
   if (isPriv()) push('lists', `<h2 class="sec">القوائم</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))">${Object.entries(LIST_NAMES).map(([k, l]) => `<div class="card pad">
     <div class="fld"><label>${l}</label><textarea class="inp" id="l-${k}" rows="7">${esc(list(k).join('\n'))}</textarea><small class="help">قيمة في كل سطر — الترتيب يحدد ظهورها</small></div>
     <button class="btn sm" style="margin-top:8px" data-act="list-save" data-k="${k}">حفظ القائمة</button></div>`).join('')}</div>`);
+  if (isFull()) { const rn = rcCount(rcScan()); push('xl', `<h2 class="sec">مطابقة اليومية مع حسابات العملاء</h2><div class="card pad"><p class="small" style="margin:0 0 8px">فحص كل حركات اليومية ويومية الإكسيل: أي حركة مش ظاهرة في حساب عميلها، أو متسجلة على عميل غلط، أو عميل متقسم على أكتر من اسم.</p><div class="row wrap" style="align-items:center;gap:8px">${rn ? `<span class="badge warn">${rn} حركة محتاجة مراجعة</span>` : '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ الحركات مربوطة صح</span>'}<button class="btn pri" data-act="go" data-h="recon">فتح المطابقة</button></div></div>`); }
   if (isFull()) push('xl', xlDone()
     ? `<div class="note ok">${icon('check', 18)}<div>تم ترحيل حركات يومية الإكسيل إلى اليومية بتاريخ ${esc(D.lists.xlImported[0])}. الحركات الناقصة تظهر في «مراجعة الاعتماد ← بيانات ناقصة».</div></div>${xlPending().txs.length ? xlUpdateCard() : ''}`
     : `<div class="card pad"><p>تحويل كل صفوف يومية الإكسيل 2026 (${A.rows.length.toLocaleString('en-US')} صف) إلى حركات عادية في اليومية بتاريخها وتسلسلها، وكأنها أُدخلت من البرنامج.</p>
@@ -5026,7 +5204,7 @@ function vSettings(r, el) {
   if (argK && secs[argK]) { el.innerHTML = `<div class="row" style="margin-bottom:6px"><a href="#settings" class="btn ghost sm"><span class="bkx">↩️</span> الإعدادات</a></div><h1 class="pg">${CATS.find(c => c[0] === argK)[1]}</h1>` + (argK === 'gen' ? secs.gen : secs[argK].replace(/<h2 class="sec">(القوائم|كود الحذف|كود التعديل)<\/h2>/, '')); if (argK === 'gen' && secs.log || argK === 'log') setTimeout(logLoad, 0); return; }
   el.innerHTML = `<h1 class="pg">الإعدادات</h1>${FAILED.length ? `<div class="note err" style="margin-bottom:10px">${icon('alert', 18)}<div>${FAILED.length} عملية لم تُحفظ على الشيت. <a href="#settings/conn">التفاصيل</a></div></div>` : ''}
     <div class="setcats">${CATS.map(([k, l, i, d]) => `<div class="setcat" data-act="go" data-h="settings/${k}">${appic(k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}
-    ${[...(isPriv() ? [['journal', 'اليومية', 'كل الحركات والبحث والتصدير'], ['accounts', 'الخزينة والعهد', 'الأرصدة وحركات العهد'], ['review', 'مراجعة الاعتماد', 'المعتمد وبانتظار الاعتماد']] : []), ...(isPriv() && !isSup() ? [['reports', 'التقارير', 'ملخصات الفترات والفرق']] : []), ...(isFull() ? [['analytics', 'التحليلات المالية', 'الاتجاهات والمقارنات'], ['dups', 'مراجعة تكرار العملاء', 'دمج العملاء المتشابهين']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
+    ${[...(isPriv() ? [['journal', 'اليومية', 'كل الحركات والبحث والتصدير'], ['accounts', 'الخزينة والعهد', 'الأرصدة وحركات العهد'], ['review', 'مراجعة الاعتماد', 'المعتمد وبانتظار الاعتماد']] : []), ...(isPriv() && !isSup() ? [['reports', 'التقارير', 'ملخصات الفترات والفرق']] : []), ...(isFull() ? [['analytics', 'التحليلات المالية', 'الاتجاهات والمقارنات'], ['dups', 'مراجعة تكرار العملاء', 'دمج العملاء المتشابهين'], ['recon', 'مطابقة اليومية مع حسابات العملاء', 'حركات في اليومية مش ظاهرة في حساب عميلها']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
     <div style="text-align:center;margin-top:18px">${canInstallUI() ? `<button class="btn pri sm" data-act="pwa-install" style="margin-inline-end:8px">${icon('download', 15)} تثبيت التطبيق على هذا الجهاز</button>` : ''}<button class="btn sm" data-act="app-update">${icon('sync', 15)} تحديث البرنامج لآخر نسخة</button>
     <p class="small muted" style="margin-top:8px">إصدار التطبيق ${APP_VER} · ${BUILD}</p></div>`;
 }
@@ -8064,6 +8242,39 @@ function aiFabSync() {
 setInterval(aiFabSync, 2000);
 
 /* ====== شرح الأزرار: ضغطة طويلة على الموبايل أو وقوف الماوس عليها ====== */
+Object.assign(ACT, {
+  'rc-tog': el => { RC.open[el.dataset.k] = RC.open[el.dataset.k] ? 0 : 1; render(); },
+  'rc-go': el => { RC.open[el.dataset.k] = 1; render(); setTimeout(() => { const s = document.getElementById('rc-' + el.dataset.k); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); },
+  'rc-more': el => { RC.lim[el.dataset.k] = (RC.lim[el.dataset.k] || 40) + 80; render(); },
+  'rc-fix': el => { const t = D.txs[el.dataset.id]; if (t) rcFix([{ k: el.dataset.k, t, c: el.dataset.c }]); },
+  'rc-pick': el => rcPick(el.dataset.k, el.dataset.id),
+  'rc-office': el => { const t = D.txs[el.dataset.id]; if (t) rcFix([{ k: 'toOffice', t, c: '' }]); },
+  'rc-ign': el => rcIgnore([el.dataset.k + '|' + el.dataset.id]),
+  'rc-bulk': async el => {
+    const k = el.dataset.k, O = rcScan(); let items = [];
+    if (k === 'owner' || k === 'nocli') items = O[k].filter(rcSure).map(x => ({ k, t: x.t, c: x.sug }));
+    else if (k === 'merged') items = O.merged.map(x => ({ k, t: x.t, c: x.to }));
+    else if (k === 'manual') items = O.manual.map(x => ({ k, t: x.t, c: x.xl }));
+    if (!items.length) return;
+    if (!(await ask(`تصحيح <b>${items.length}</b> حركة مرة واحدة (${RC_LBL[k]})؟`, 'تصحيح الكل'))) return;
+    rcFix(items, true);
+  },
+  'rc-merge': el => dvDoMerge('a', el.dataset.k, [el.dataset.d]),
+  'rc-no': el => {
+    const { a, b } = el.dataset, no = dvNoSet(); no.add(dvPk('a', a, b)); LS.set('dupNo2', [...no]);
+    if ((D.dups || []).some(d => !d.status && ((d.a === a && d.b === b) || (d.a === b && d.b === a)))) { (D.dups || []).forEach(d => { if ((d.a === a && d.b === b) || (d.a === b && d.b === a)) d.status = 'dismissed'; }); queue('dismissDup', { a, b }); changed(); }
+    DV.pairs.a = null; _rcV = -1; render();
+  },
+  'rc-restore': el => { const s = (SEED.clients || []).find(x => x.id === el.dataset.c); if (!s || D.clients[s.id]) return; D.clients[s.id] = { ...s, active: 1, createdAt: today() }; queue('saveClient', { client: D.clients[s.id] }); changed(); toast('رجع العميل «' + s.name + '»'); render(); },
+  'rc-act': el => { const c = D.clients[el.dataset.c]; if (!c) return; c.active = 1; c.updatedAt = nowIso(); queue('saveClient', { client: c }); changed(); toast('العميل «' + c.name + '» ظاهر تاني'); render(); },
+  'rc-imp': async el => {
+    const it = rcScan().xlmiss.find(x => x.b === el.dataset.b); if (!it) return;
+    if (!(await ask(`ترحيل ${it.txs.length} حركة من صف الإكسيل بمبلغ ${money(it.txs.reduce((a, y) => a + (+y.amount || 0), 0))} ج.م؟ الحركة بتأثر على رصيد العهدة زي الإكسيل.`, 'ترحيل'))) return;
+    if (!(await rcGate())) return;
+    it.txs.forEach(t => { if (!D.txs[t.id]) D.txs[t.id] = t; });
+    await saveData(); queue('importTx', { ids: it.txs.map(t => t.id) }); changed(); toast('اترحّل الصف'); render();
+  }
+});
 const TIPS = {
   'col-tog': ['طي / فرد', 'يلمّ القسم ده أو يفرده عشان توفري مساحة'],
   'cc-pick': ['تصنيف الحساب', 'تحديد إن حساب العميل مظبوط أو محتاج مراجعة، وتقدري تفلتري بيه في صفحة العملاء'],
@@ -8077,6 +8288,13 @@ const TIPS = {
   'dl-add': ['تسليم الملفات', 'تسجيل مستندات أو ملفات للعميل ومتابعة تسليمها له.'],
   'client-wa': ['واتساب', 'فتح محادثة واتساب مع العميل برسالة جاهزة (ملخص حسابه).'],
   'client-merge': ['دمج العميل', 'دمج عميلين مكرّرين في واحد، وتنتقل كل حركاتهم للعميل المختار.'],
+  'rc-fix': ['ربط بالعميل', 'ربط الحركة بحساب العميل المقترح علشان تظهر في كشف حسابه.'],
+  'rc-pick': ['اختيار عميل', 'اختيار العميل الصحيح للحركة.'],
+  'rc-ign': ['تجاهل', 'الحركة صح كده، ومش هتظهر تاني في المطابقة.'],
+  'rc-bulk': ['تصحيح الكل', 'تصحيح كل الحالات الأكيدة في القسم ده مرة واحدة.'],
+  'rc-merge': ['دمج', 'دمج الاسمين في عميل واحد بكل حركاتهم.'],
+  'rc-imp': ['ترحيل الصف', 'إضافة صف الإكسيل الناقص لليومية بتاريخه.'],
+  'rc-office': ['مصروف مكتب', 'الحركة مصروف عمومي على المكتب مش على عميل: تتحوّل لمصروف عمومي، ورصيد العهدة ما يتغيرش.'],
   'client-del': ['حذف العميل', 'حذف العميل من البرنامج (للمدير فقط). اتأكدي قبلها.'],
   'client-new': ['عميل جديد', 'إضافة عميل جديد بالاسم والموبايل.'],
   'ch-toggle': ['تمديد / تقليل', 'إظهار أو إخفاء أزرار وبيانات العميل الإضافية.'],
