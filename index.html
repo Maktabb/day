@@ -1002,6 +1002,7 @@ html{overscroll-behavior-y:none}
 .sumrow>div{padding:11px 4px;text-align:center;border-inline-start:.5px solid var(--line);min-width:0}
 .sumrow>div:first-child{border-inline-start:0}
 .sumrow small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.cr-sum small{white-space:normal;overflow:visible}
 .sumrow b{display:block;font-size:clamp(12.5px,3.7vw,19px);font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr;letter-spacing:-.2px}
 .co-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}.co-t{min-width:0}.co-top-acts{display:flex;gap:8px;flex-wrap:wrap}
 .sumrow.co-sum{grid-template-columns:repeat(4,minmax(0,1fr))}.sumrow.co3{grid-template-columns:repeat(3,minmax(0,1fr))}.co-sum small{white-space:normal;font-size:11.5px;line-height:1.3}
@@ -1242,7 +1243,7 @@ h2.sec .gls{margin-inline-start:6px}
 .ctl span{font-size:11.5px;font-weight:600;color:var(--muted,#64748b);white-space:nowrap}
 .ctl.t-in i{background:linear-gradient(160deg,#6fe09a,#1f9a58)}.ctl.t-out i{background:linear-gradient(160deg,#ff9a8f,#e0382c)}
 .ctl.t-tk i{background:linear-gradient(160deg,#8fb0ff,#3b5bc4)}.ctl.t-fin i{background:linear-gradient(160deg,#ffd77a,#e0a21b)}.ctl.t-fin.on i{outline:3px solid rgba(224,162,27,.45)}
-.ctl.t-wk i{background:linear-gradient(160deg,#ffcf8a,#e8871e)}.ctl.t-dl i{background:linear-gradient(160deg,#7fd6f0,#1a8fb8)}.ctl.t-pr i{background:linear-gradient(160deg,#c9ccd6,#7c8296)}
+.ctl.t-wk i{background:linear-gradient(160deg,#ffcf8a,#e8871e)}.ctl.t-dl i{background:linear-gradient(160deg,#7fd6f0,#1a8fb8)}.ctl.t-pr i{background:linear-gradient(160deg,#c9ccd6,#7c8296)}.ctl.t-rv i{background:linear-gradient(160deg,#9be7d3,#13967a)}.ctl.t-cl i{background:linear-gradient(160deg,#f3c6a8,#c2571a)}
 .ctl:active{transform:scale(.93)}
 .cmp-i b{direction:ltr;unicode-bidi:embed}
 /* الستة أيقونات في الرئيسية */
@@ -1532,7 +1533,8 @@ async function loadState() {
   if (typeof st === 'string') { try { st = JSON.parse(st); } catch (e) { st = null; } }
   if (!st) { st = LS.get('data', null); fromLS = !!st; }
   D = st ? { ...st, clients: st.clients || {}, txs: st.txs || {} } : seedData();
-  Object.keys(D.txs).forEach(k => { if (/^SA\d/.test(k)) delete D.txs[k]; });   // حركات «المحاسب الذكي» أُلغيت نهائيًا
+  Object.keys(D.txs).forEach(k => { if (/^SA\d/.test(k)) delete D.txs[k]; });   // حركات «المحاسب الذكي» أُلغيت نهائيًا من الحسابات
+  if (USE_IDB) await saxLoad();   // ونسختها المحفوظة للمراجعة بس
   D.users = D.users.map(normUser);
   let a = null, q = LS.get('queue', null);
   if (USE_IDB) {
@@ -1828,7 +1830,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261130-173000';
+const BUILD = '20261201-005000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -1979,9 +1981,10 @@ function mergeServer(res) {
     Object.values(D.txs).forEach(t => { if (pend.has(t.id)) keepT[t.id] = t; });
     Object.values(D.clients).forEach(c => { if (pend.has(c.id)) keepC[c.id] = c; });
     D.txs = keepT; D.clients = keepC; dirty = true;
+    SAX = {}; LS.set('saxAt', today());   // التحميل الكامل فيه كل حركات المحاسب الذكي اللي على الشيت
   }
   (res.transactions || []).forEach(t => {
-    if (/^SA\d/.test(String(t.id))) return;   // تجاهل حركات المحاسب الذكي القادمة من الشيت
+    if (/^SA\d/.test(String(t.id))) { saxPut(t); return; }   // حركات المحاسب الذكي: بتتحفظ لوحدها لمراجعة الرصيد، ومش بتدخل في الحسابات
     if (pend.has(t.id)) return;
     const old = D.txs[t.id];
     if (old && t.updatedAt && String(old.updatedAt) === String(t.updatedAt) && +old.deleted === (+t.deleted || 0)) return;   // نفس النسخة الموجودة
@@ -2246,7 +2249,7 @@ function render() {
   paintNav();
   const r = route();
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
-    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, settings: vSettings, more: vMore, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
+    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, crev: vCrev, settings: vSettings, more: vMore, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
   if (((r.name === 'analytics' && !isFull()) || r.name === 'reports' || r.name === 'review' || r.name === 'dups' || r.name === 'clients' || r.name === 'client') && !isPriv()) return go('home');
   if ((r.name === 'collect' || r.name === 'deliver' || r.name === 'tasks') && !canTab(r.name)) return go('home');
@@ -2355,7 +2358,7 @@ function txRow(t, acc) {
     <div class="ic em" style="--c:${m.c}">${m.em || ''}</div>
     <div class="grow"><div class="t1 ell">${esc(txTitle(t, acc))}</div><div class="t2 ell">${sub.join(' · ') || tBadge(t.type)}</div></div>
     ${isPend(t) ? (+t.approved === 2 ? '<span class="pendb" title="غير معتمدة">❌</span>' : '<span class="pendb" title="لم تُراجع بعد">⏳</span>') : ''}
-    <div class="a ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}" ${t.type === 'FEE' || t.type === 'TAXC' ? `style="color:${m.c}"` : ''}>${s > 0 ? '+' : s < 0 ? '−' : t.type === 'FEE' || t.type === 'TAXC' ? '' : '⇄ '}${money(amt)}</div>
+    <div class="a ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}" ${t.type === 'FEE' || t.type === 'TAXC' ? `style="color:${m.c}"` : ''}>${s > 0 ? '+' : s < 0 ? '−' : t.type === 'FEE' || t.type === 'TAXC' ? (+t.amount < 0 ? '−' : '') : '⇄ '}${money(amt)}</div>
   </div>`;
 }
 function txDetails(id) {
@@ -3436,6 +3439,7 @@ function clientStatement(id, incl) {
     let cr = 0, dr = 0;
     if (t.type === 'IN_CLIENT' || t.type === 'OPENING') cr = a; else if (t.type !== 'TAXC') dr = a;
     if (t.type === 'OPENING' && a < 0) { cr = 0; dr = -a; }
+    if (t.type === 'FEE' && a < 0) { cr = -a; dr = 0; }   // خصم للعميل (إغلاق الحساب)
     if (!isXL(t) || xlInBal(t)) bal = r2(bal + cr - dr);
     return { t, cr, dr, bal };
   }).filter(Boolean);
@@ -4140,7 +4144,7 @@ function vClient(r, el) {
   const showBal = !kindOn && !qk && !mineOnly;
   const before = st.filter(x => CST.from && x.t.date < CST.from), openBal = before.length ? before[before.length - 1].bal : 0;
   const openRow = showBal && !!CST.from && before.length > 0;
-  const P = rows.reduce((o, { t, cr, dr }) => { o.cr += cr; o.dr += dr; const k = stKind(t); if (k === 'pay' || (k === 'open' && cr)) o.paid += cr; else if (k === 'fee') o.fee += dr; else if (k === 'gov') o.gov += dr; else o.exp += dr; return o; }, { cr: 0, dr: 0, paid: 0, fee: 0, gov: 0, exp: 0 });
+  const P = rows.reduce((o, { t, cr, dr }) => { o.cr += cr; o.dr += dr; const k = stKind(t); if (k === 'pay' || (k === 'open' && cr)) o.paid += cr; else if (k === 'fee') o.fee += dr - cr; else if (k === 'gov') o.gov += dr; else o.exp += dr; return o; }, { cr: 0, dr: 0, paid: 0, fee: 0, gov: 0, exp: 0 });
   const endBal = showBal ? (rows.length ? rows[rows.length - 1].bal : openBal) : r2(P.cr - P.dr);
   const filtered = !!(CST.from || CST.to || kindOn || qk);
   const fDesc = [CST.from || CST.to ? `الفترة ${CST.from || 'البداية'} إلى ${CST.to || today()}` : '', kindOn ? 'النوع: ' + ST_KINDS.find(x => x[0] === CST.kind)[1] : '', qk ? 'بحث: ' + CST.q : ''].filter(Boolean).join(' · ');
@@ -4188,6 +4192,7 @@ function vClient(r, el) {
       <div><small>🚗 المصروفات</small><b>${fmt(P.exp)}</b></div>
       <div class="bal ${endBal < -0.004 ? 'neg' : ''}"><small>${showBal ? (endBal < -0.004 ? '⚠️ عليه' : '✅ له') : (endBal < -0.004 ? 'صافي الفلتر (عليه)' : 'صافي الفلتر (له)')}</small><b class="${endBal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(endBal))}</b></div>
     </div>
+    ${isFull() ? `<div class="row wrap no-print" style="gap:8px;margin:0 0 10px"><button class="btn sm" data-act="go" data-h="crev/${esc(c.id)}">🧮 مراجعة الرصيد</button><button class="btn sm" data-act="cl-close" data-id="${esc(c.id)}">🔒 إغلاق الحساب</button></div>` : ''}
     ${exN.length ? `<div class="card sx-sum no-print"><div><small>🟥 مجموع المستبعد (${exN.length} حركة)</small><b class="num">${fmt(exSum)}</b></div><div><small>الرصيد قبل الاستبعاد</small><b class="num ${endBal - exSum < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(r2(endBal - exSum)))}${endBal - exSum < -0.004 ? ' عليه' : ' له'}</b></div><div class="bal"><small>الرصيد بعد الاستبعاد</small><b class="num ${endBal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(endBal))}${endBal < -0.004 ? ' عليه' : ' له'}</b></div><p class="small muted">المستبعد بيتحمّله المكتب: بيتحسب مصروف عمومي على المكتب ويتخصم من الأرباح، ومش بيظهر في كشف العميل ولا الطباعة.</p></div>` : ''}
     ${stAddBar(c, types)}
     ${clientApBlock(c)}
@@ -4571,14 +4576,15 @@ function rcPatch(k, t, cid) {
   return { clientId: cid };
 }
 async function rcFix(items, sure) {
-  items = items.filter(x => x.t && (x.k === 'toOffice' || (x.c && D.clients[x.c]))); if (!items.length) return;
+  items = items.filter(x => x.t && (x.k === 'toOffice' || (x.c && D.clients[x.c]))); if (!items.length) return false;
   const one = items.length === 1 ? items[0] : null;
-  if (!sure && !(await ask(one && one.k === 'toOffice' ? `تحويل الحركة (${money(one.t.amount)} ج.م) لمصروف عمومي على المكتب؟` : `تصحيح ${items.length} حركة${one ? ` وربطها بـ <b>«${esc(clientName(one.c))}»</b>` : ''}؟`, 'تصحيح'))) return;
-  if (!(await rcGate())) return;
-  const now = nowIso(), out = [];
-  items.forEach(({ k, t, c }) => { const base = t.updatedAt || ''; Object.assign(t, rcPatch(k, t, c), { updatedAt: now, updatedBy: ME.id }); out.push({ ...t, __base: base }); });
+  if (!sure && !(await ask(one && one.k === 'toOffice' ? `تحويل الحركة (${money(one.t.amount)} ج.م) لمصروف عمومي على المكتب؟` : `${one && one.k === 'move' ? 'نقل' : 'تصحيح'} ${items.length} حركة${one ? ` ${one.k === 'move' ? 'لحساب' : 'وربطها بـ'} <b>«${esc(clientName(one.c))}»</b>` : ''}؟`, one && one.k === 'move' ? 'نقل' : 'تصحيح'))) return false;
+  if (!(await rcGate())) return false;
+  const now = nowIso(), out = [], ign = [];
+  items.forEach(({ k, t, c }) => { const base = t.updatedAt || ''; if (k === 'move' && isXL(t)) ign.push('xldiff|' + t.id); Object.assign(t, rcPatch(k, t, c), { updatedAt: now, updatedBy: ME.id }); out.push({ ...t, __base: base }); });
   for (let i = 0; i < out.length; i += 100) queue('saveTx', { txs: out.slice(i, i + 100) });
-  changed(); toast(`تم تصحيح ${out.length} حركة`); render();
+  if (ign.length) { D.lists = D.lists || {}; const L = (D.lists.reconIgn || []).concat(ign.filter(k => !(D.lists.reconIgn || []).includes(k))); D.lists.reconIgn = L; queue('saveLists', { lists: { reconIgn: L } }); }   // نقل مقصود: ما يتعلمش «مختلف عن الإكسيل»
+  changed(); toast(`تم ${one && one.k === 'move' ? 'نقل' : 'تصحيح'} ${out.length} حركة`); render(); return true;
 }
 function rcIgnore(keys) {
   D.lists = D.lists || {}; const L = (D.lists.reconIgn || []).slice(); keys.forEach(k => { if (!L.includes(k)) L.push(k); });
@@ -4629,6 +4635,204 @@ function vRecon(r, el) {
     ${sec('office', 'المصروف متسجّل على المكتب لكن البيان فيه اسم عميل. لو يخص ملف العميل حمّليه عليه، ولو مصروف مكتب اختاري «تجاهل».', cap('office', O.office, x => R(line(x.t, ` <span class="small">← ${cl(x.sug)}</span>`), fix('office', x.t.id, x.sug, 'تحميله على «' + esc(clientName(x.sug)) + '»') + ign('office', x.t.id))), '')}
     ${sec('ownerUnk', 'وارد مكتوب إنه «من» اسم مش موجود في العملاء. لو ده عميل اختاريه علشان يتحسب له، ولو مش عميل (زميل أو تحويل) اختاري «تجاهل».', cap('ownerUnk', O.ownerUnk, x => R(line(x.t, ` <span class="small muted">الاسم: «${esc(x.f)}»${x.ids.length ? ' — ممكن يكون واحد من دول' : ''}</span>`), x.ids.slice(0, 3).map(c => fix('ownerUnk', x.t.id, c, '«' + esc(clientName(c)) + '»')).join('') + pick('ownerUnk', x.t.id) + ign('ownerUnk', x.t.id))), '')}
     ${sec('excl', 'حركات اتعلم عليها «استبعاد» فمش بتظهر في كشف حساب العميل ومحسوبة على المكتب. للعلم بس.', cap('excl', O.excl, x => R(line(x.t, x.t.clientId ? ` <span class="small">${cl(resCid(x.t.clientId))}</span>` : ''), `<button class="btn sm" data-act="tx-excl" data-id="${esc(x.t.id)}">رجوعها لحساب العميل</button>`)), '')}`;
+}
+
+/* ====== إغلاق حساب العميل ======
+   الرصيد الباقي له ← يتحسب أتعاب للمكتب، والباقي عليه ← يتحسب خصم للعميل.
+   الإغلاق حركة «أتعاب» موجبة أو سالبة (خصم)، فالحساب يقفل على صفر والخزينة والعهد ما بتتحركش. */
+function clClose(id) {
+  id = resCid(id); const c = D.clients[id]; if (!c || !isFull()) return;
+  const bal = r2(cliStat(id).bal);
+  if (Math.abs(bal) < 0.01) return toast('رصيد العميل صفر، والحساب مقفول بالفعل');
+  const fee = bal > 0, amt = Math.abs(bal);
+  const m = modal(`<h3>🔒 إغلاق حساب العميل</h3><p style="margin:0 0 8px"><b>${esc(c.name)}</b></p>
+    <div class="note ${fee ? 'info' : 'warn'}">${icon(fee ? 'info' : 'alert', 18)}<div>الرصيد الباقي: <b class="num">${fmt(amt)}</b> ج.م ${fee ? 'له (تحت الحساب)' : 'عليه'}.<br>
+      ${fee ? 'عند الإغلاق <b>الرصيد الباقي يتحسب أتعاب للمكتب</b>' : 'عند الإغلاق <b>الرصيد الباقي يتحسب خصم للعميل</b>'}، والحساب يقفل على صفر من غير ما الخزينة أو العهد تتحرك.</div></div>
+    ${fld('تاريخ الإغلاق', `<input id="cc-d" type="date" class="inp" value="${today()}">`)}
+    ${fld('البيان', `<input id="cc-n" class="inp" value="${fee ? 'إغلاق الحساب — الرصيد الباقي أتعاب للمكتب' : 'إغلاق الحساب — خصم الرصيد الباقي للعميل'}">`)}
+    <div class="acts"><button class="btn pri" id="cc-ok">🔒 ${fee ? 'إغلاق والباقي أتعاب' : 'إغلاق والباقي خصم'}</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.querySelector('#cc-ok').onclick = () => {
+    const now = nowIso(), d = m.querySelector('#cc-d').value || today(), n = m.querySelector('#cc-n').value.trim();
+    const x = { id: uid('T'), date: d, type: 'FEE', amount: fee ? amt : -amt, fromAcc: '', toAcc: '', clientId: id, category: fee ? 'أتعاب إغلاق الحساب' : 'خصم للعميل', description: n || (fee ? 'إغلاق الحساب — أتعاب' : 'إغلاق الحساب — خصم'), payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'CLOSE', userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now };
+    D.txs[x.id] = x; queue('saveTx', { txs: [x] }); changed(); closeModal();
+    toast(fee ? `اتقفل الحساب، و${fmt(amt)} اتحسبت أتعاب` : `اتقفل الحساب، و${fmt(amt)} اتحسبت خصم`); render();
+  };
+}
+
+/* ====== مراجعة رصيد عميل: مقارنة بالمحاسب الذكي + الحسابات المشابهة + حركات اليومية ====== */
+/* حركات «المحاسب الذكي» (SA…) اللي على الشيت بتتحفظ هنا لوحدها للمراجعة بس، ومش بتدخل في أي رصيد */
+let SAX = {}, _saxT = 0;
+const saxSave = () => { clearTimeout(_saxT); _saxT = setTimeout(() => { if (USE_IDB) IDB.set('sax', SAX).catch(() => { }); }, 800); };
+function saxPut(t) { const id = String(t.id); if (+t.deleted) delete SAX[id]; else SAX[id] = normTx(t); saxSave(); }
+async function saxLoad() { try { SAX = (USE_IDB && (await IDB.get('sax'))) || {}; } catch (e) { SAX = {}; } }
+const CR = { open: { sa: 1, jr: 1, sim: 1, mv: 1, lo: 1, ok: 0, ig: 0, ext: 0, st: 1 }, busy: false, lim: 40 };
+async function saxFetch() {   // تحميل كامل مرة واحدة لحركات المحاسب الذكي من الشيت
+  if (!cfgOk()) return toast('البرنامج مش متصل بالشيت', 'err');
+  CR.busy = true; render();
+  try {
+    const res = await apiGet('all', {});
+    if (!res.ok) throw new Error(res.error || 'خطأ');
+    SAX = {}; (res.transactions || []).forEach(t => { if (/^SA\d/.test(String(t.id)) && !+t.deleted) SAX[String(t.id)] = normTx(t); });
+    if (USE_IDB) await IDB.set('sax', SAX).catch(() => { });
+    LS.set('saxAt', today()); VER++;
+    const n = Object.keys(SAX).length;
+    toast(n ? `اتحمّل ${n} حركة من المحاسب الذكي` : 'الشيت مفيهوش حركات للمحاسب الذكي', n ? 'ok' : 'err');
+  } catch (e) { toast('تعذّر التحميل: ' + (e.message || e), 'err'); }
+  CR.busy = false; render();
+}
+/* سطور المحاسب الذكي للعميل (والعملاء اللي اتدمجوا فيه): تاريخ، عليه، له، بيان */
+function crSA(id) {
+  const out = [];
+  (SEED.sa || []).forEach((r, i) => { if (resCid(r[1]) === id) out.push({ k: 'S' + i, d: String(r[0] || '').slice(0, 10), dr: r2(+r[2] || 0), cr: r2(+r[3] || 0), det: String(r[4] || '') }); });
+  Object.values(SAX || {}).forEach(t => {
+    if (+t.deleted || !t.clientId || resCid(t.clientId) !== id) return;
+    const a = +t.amount || 0; let cr = 0, dr = 0;
+    if (t.type === 'IN_CLIENT' || t.type === 'OPENING') { if (a >= 0) cr = a; else dr = -a; }
+    else if (t.type !== 'TAXC') { if (a >= 0) dr = a; else cr = -a; }
+    out.push({ k: String(t.id), d: String(t.date || '').slice(0, 10), dr: r2(dr), cr: r2(cr), det: [t.category, t.description].filter(Boolean).join(' — '), typ: t.type });
+  });
+  return out.filter(r => r.dr > 0 || r.cr > 0).sort((a, b) => a.d.localeCompare(b.d));
+}
+/* الحسابات المشابهة: نفس الموبايل، أو اسم قريب، أو اسم جزء من التاني (سكيب / سكيب ليمتس) */
+const CR_STOP = new Set(['للتجاره', 'التجاره', 'تجاره', 'للتجارهالعامه', 'للاستيراد', 'الاستيراد', 'والتصدير', 'التصدير', 'للمقاولات', 'المقاولات', 'والمقاولات', 'للتوريدات', 'التوريدات', 'والتوريدات', 'العموميه', 'جروب', 'group', 'مصر', 'egypt', 'ايجيبت', 'للاستثمار', 'الاستثمار', 'والاستثمار', 'للخدمات', 'الخدمات', 'للصناعات', 'الصناعات', 'والصناعات', 'الهندسيه', 'للاستشارات', 'الاستشارات', 'القابضه', 'الدوليه', 'العالميه', 'الحديثه', 'المتحده', 'للتنميه', 'التنميه', 'العقاري', 'العقاريه', 'للتسويق', 'التسويق', 'ميديا', 'للبرمجيات', 'البرمجيات', 'للدعايه', 'والاعلان', 'الاعلان', 'للتطوير', 'التطوير', 'ش', 'ذم', 'ذمم', 'llc', 'co', 'ltd', 'limited', 'ليمتد', 'ليميتد', 'تعديل', 'تاسيس']);
+function crSim(id) {
+  const c = D.clients[id]; if (!c) return [];
+  const no = dvNoSet(), ph = normPhone(c.phone), tk = dvTok(c.name).filter(w => !CR_STOP.has(w)), out = [], seen = new Set();
+  const add = (x, why) => { if (!x || x.id === id || seen.has(x.id) || +x.active === 0 || x.mergedInto || no.has(dvPk('a', id, x.id))) return; seen.add(x.id); out.push({ id: x.id, why }); };
+  (D.dups || []).forEach(d => { if (d.status) return; if (d.a === id) add(D.clients[d.b], 'تشابه اسم'); else if (d.b === id) add(D.clients[d.a], 'تشابه اسم'); });
+  activeClients().forEach(x => {
+    if (x.id === id) return;
+    if (ph && (normPhone(x.phone) === ph || normPhone(x.phone2) === ph)) return add(x, 'نفس رقم الموبايل');
+    if (similar(c.name, x.name) >= 0.84) return add(x, 'أسماء متشابهة');
+    const tx = dvTok(x.name).filter(w => !CR_STOP.has(w)); if (!tk.length || !tx.length) return;
+    const [s, l] = tk.length <= tx.length ? [tk, tx] : [tx, tk];
+    if (s.join('').length >= 4 && s.every(w => l.includes(w))) add(x, 'اسم جزء من التاني');
+  });
+  return out.slice(0, 8);
+}
+/* المطابقة: كل سطر في المحاسب الذكي يدوّر على حركة بنفس المبلغ ونفس الاتجاه قريبة من تاريخه
+   في حساب العميل ← ولو مش موجود: في حساب مشابه ← أو حركة في اليومية مش مربوطة بعميل ← وإلا «مش نازلة» */
+function crScan(id) {
+  const day = d => Date.parse(String(d || '').slice(0, 10)) / 864e5 || 0;
+  const pool = cid => clientStatement(cid).filter(x => x.t.type !== 'TAXC' && (x.cr > 0 || x.dr > 0)).map(x => ({ t: x.t, dir: x.cr > 0 ? 'cr' : 'dr', a: r2(x.cr || x.dr), u: 0 }));
+  const sim = crSim(id), app = pool(id), simP = {}; sim.forEach(s => { simP[s.id] = pool(s.id); });
+  const mine = new Set([id, ...sim.map(x => x.id)]);
+  const loose = activeTx().filter(t => !t.clientId && (t.type === 'IN_OWNER' || (RC_CT.includes(t.type) && t.type !== 'TAXC'))).map(t => {
+    const inc = t.type === 'IN_CLIENT' || t.type === 'IN_OWNER', nm = inc ? rcFrom(t.description) : (rcHead(t.description) || rcFrom(t.description)), mm = nm && !rcTeam(nm) ? rcMatch(nm) : null, who = mm && mm.id ? resCid(mm.id) : '';
+    return { t, dir: inc ? 'cr' : 'dr', a: r2(+t.amount || 0), u: 0, who, strong: !!who && mine.has(who) };
+  }).filter(x => !x.who || x.strong);   // حركة مكتوب فيها اسم عميل تاني مش بتتحسب هنا
+  const find = (P, r, win) => { let b = null, bd = 1e9; for (const x of P) { if (x.u || x.dir !== r.dir || Math.abs(x.a - r.a) > 0.009) continue; const dd = Math.abs(day(x.t.date) - day(r.d)); if (dd <= win && dd < bd) { b = x; bd = dd; } } return b; };
+  const ign = new Set(((D.lists || {}).saIgn || []).map(String).filter(k => k.startsWith(id + '|')).map(k => k.slice(id.length + 1)));
+  const posted = {}; activeTx().forEach(t => { const m = /^SAP-(.+)$/.exec(String(t.batchId || '')); if (m) posted[m[1]] = t; });
+  const rows = crSA(id).map(r => ({ ...r, dir: r.cr > 0 ? 'cr' : 'dr', a: r.cr || r.dr }));
+  rows.forEach(r => { const p = posted[r.k]; if (p) { const x = app.find(y => y.t.id === p.id); if (x) x.u = 1; r.st = 'ok'; r.m = p; r.pz = 1; } else if (ign.has(r.k)) r.st = 'ign'; });
+  [7, 45].forEach(w => rows.forEach(r => { if (r.st) return; const x = find(app, r, w); if (x) { x.u = 1; r.st = 'ok'; r.m = x.t; } }));
+  rows.forEach(r => {   // سطر واحد في المحاسب الذكي = كذا رسم في البرنامج في نفس الأيام
+    if (r.st || r.dir !== 'dr') return;
+    const C = app.filter(x => !x.u && x.dir === 'dr' && Math.abs(day(x.t.date) - day(r.d)) <= 3).slice(0, 10), n = C.length; if (n < 2) return;
+    for (let mk = 3; mk < (1 << n); mk++) {
+      if (!(mk & (mk - 1))) continue;
+      let s = 0; for (let i = 0; i < n; i++) if (mk & (1 << i)) s += C[i].a;
+      if (Math.abs(s - r.a) < 0.01) { const g = C.filter((_, i) => mk & (1 << i)); g.forEach(x => { x.u = 1; }); r.st = 'ok'; r.g = g.map(x => x.t); return; }
+    }
+  });
+  rows.forEach(r => { if (r.st) return; for (const s of sim) { const x = find(simP[s.id], r, 45); if (x) { x.u = 1; r.st = 'other'; r.m = x.t; r.c = s.id; return; } } });
+  const looseS = loose.filter(x => x.strong), looseW = loose.filter(x => !x.strong);
+  rows.forEach(r => { if (r.st) return; const x = find(looseS, r, 30) || find(looseW, r, 3); if (x) { x.u = 1; r.st = 'loose'; r.m = x.t; r.weak = !x.strong; } });
+  rows.forEach(r => { if (!r.st) r.st = 'miss'; });
+  const last = rows.length ? rows[rows.length - 1].d : '';
+  return { sim, rows, extra: last ? app.filter(x => !x.u && String(x.t.date) <= last && !/^SAP-|^CLOSE$/.test(String(x.t.batchId || ''))) : [] };
+}
+/* حركات في اليومية تخص العميل (أو حساب مشابه له) ومش ظاهرة في حسابه — من صفحة المطابقة */
+function crJr(id, simIds) {
+  const O = rcScan(), S = new Set([id, ...simIds]), out = [], p = (k, x, c) => out.push({ k, x, c });
+  O.owner.forEach(x => { if (S.has(x.sug)) p('owner', x, x.sug); });
+  O.nocli.forEach(x => { if (x.sug && S.has(x.sug)) p('nocli', x, x.sug); });
+  O.office.forEach(x => { if (S.has(x.sug)) p('office', x, x.sug); });
+  O.gone.forEach(x => { if (x.sug && S.has(x.sug)) p('gone', x, x.sug); });
+  O.merged.forEach(x => { if (S.has(x.to)) p('merged', x, x.to); });
+  O.manual.forEach(x => { if (S.has(resCid(x.xl))) p('manual', x, resCid(x.xl)); });
+  O.xldiff.forEach(x => { if (S.has(resCid(x.xl))) p('xldiff', x, resCid(x.xl)); });
+  O.xlmiss.forEach(x => { const t0 = x.txs.find(t => t.clientId && S.has(resCid(t.clientId))); if (t0) p('xlmiss', x, resCid(t0.clientId)); });
+  return out;
+}
+const CR_FEE = /اتعاب|أتعاب|إتعاب|اتعب/;
+const crIsFee = r => r.dir === 'dr' && (!String(r.det || '').trim() || CR_FEE.test(r.det) || r.typ === 'FEE');
+const crKind = r => r.dir === 'cr' ? 'دفعة' : crIsFee(r) ? 'أتعاب' : 'رصيد قديم عليه';
+/* السطر بيتنزل بتاريخه من غير ما الخزينة تتحرك: الأتعاب «أتعاب»، والدفعة أو أي مبلغ تاني «رصيد سابق» */
+function crPostTx(cid, r) {
+  const now = nowIso(), b = { id: uid('T'), date: r.d || today(), fromAcc: '', toAcc: '', clientId: cid, payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'SAP-' + r.k, userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now };
+  if (r.dir === 'cr') return { ...b, type: 'OPENING', amount: r.a, category: 'دفعة سابقة (المحاسب الذكي)', description: r.det || '' };
+  if (crIsFee(r)) return { ...b, type: 'FEE', amount: r.a, category: String(r.det || 'أتعاب').slice(0, 80), description: 'من كشف المحاسب الذكي' };
+  return { ...b, type: 'OPENING', amount: -r.a, category: 'رصيد سابق (المحاسب الذكي)', description: r.det || '' };
+}
+async function crPost(cid, rows, sure) {
+  rows = rows.filter(r => r && r.st === 'miss'); if (!rows.length || !D.clients[cid]) return;
+  if (!sure && !(await ask(rows.length === 1 ? `تنزيل ${crKind(rows[0])} <b>${money(rows[0].a)}</b> ج.م في حساب «${esc(clientName(cid))}» بتاريخ ${esc(dA(rows[0].d))}؟` : `تنزيل <b>${rows.length}</b> حركة في حساب «${esc(clientName(cid))}»، كل حركة بتاريخها؟`, 'تنزيل'))) return;
+  if (!(await rcGate())) return;
+  const txs = rows.map(r => crPostTx(cid, r)); txs.forEach(x => { D.txs[x.id] = x; });
+  for (let i = 0; i < txs.length; i += 100) queue('saveTx', { txs: txs.slice(i, i + 100) });
+  changed(); toast(`اتنزّل ${txs.length} حركة في حساب «${clientName(cid)}»`); render();
+}
+function crIgnore(cid, keys, off) {
+  D.lists = D.lists || {}; let L = (D.lists.saIgn || []).map(String);
+  keys.forEach(k => { const v = cid + '|' + k; L = off ? L.filter(x => x !== v) : (L.includes(v) ? L : L.concat([v])); });
+  D.lists.saIgn = L; queue('saveLists', { lists: { saIgn: L } }); changed(); render();
+}
+/* تنزيل سطر على حساب تاني (توزيع الحركات بين الحسابات المشابهة) */
+function crPostTo(cid, k) {
+  const S = crScan(cid), r = S.rows.find(x => x.k === k); if (!r) return;
+  const m = modal(`<h3>↪️ تنزيل على حساب تاني</h3><p class="small">${esc(dA(r.d))} — ${crKind(r)} <b>${money(r.a)}</b> ج.م ${esc(String(r.det || '').slice(0, 80))}</p>
+    ${S.sim.length ? `<div class="small muted" style="margin:6px 0">الحسابات المشابهة:</div><div class="row wrap" style="gap:6px">${S.sim.map(s => `<button class="btn sm" data-cp="${esc(s.id)}">${esc(clientName(s.id))}</button>`).join('')}</div>` : ''}
+    <div class="search" style="margin-top:10px">${icon('search', 18)}<input id="cp-q" class="inp" placeholder="أو ابحثي عن عميل"></div>
+    <div id="cp-l" class="card" style="margin-top:8px;max-height:220px;overflow:auto"></div>
+    <div class="acts"><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const paint = () => { const q = m.querySelector('#cp-q').value.trim(); m.querySelector('#cp-l').innerHTML = q ? (clientSearch(q, 10).filter(x => x.id !== cid).map(x => `<div class="lrow" data-cp="${x.id}" style="cursor:pointer"><b class="grow">${esc(x.name)}</b><span class="small muted num">${esc(x.phone || '')}</span></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; };
+  m.querySelector('#cp-q').addEventListener('input', paint);
+  m.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (!b) return; closeModal(); crPost(b.dataset.cp, [r]); });
+}
+function vCrev(r, el) {
+  if (!isFull()) return go('home');
+  const id = resCid(r.arg || ''), c = D.clients[id];
+  if (!c) { el.innerHTML = '<div class="empty">العميل غير موجود.</div>'; return; }
+  const s = cliStat(id), S = crScan(id), J = crJr(id, S.sim.map(x => x.id));
+  const by = k => S.rows.filter(x => x.st === k), miss = by('miss'), oth = by('other'), loo = by('loose'), okR = by('ok'), igR = by('ign');
+  const eff = L => r2(L.reduce((a, x) => a + (x.dir === 'cr' ? x.a : -x.a), 0)), saBal = eff(S.rows), proj = r2(s.bal + eff(miss) + eff(oth) + eff(loo));
+  const saN = Object.keys(SAX || {}).length + (SEED.sa || []).length, saAt = LS.get('saxAt', '');
+  const B = (v, l) => `<div><small>${l}</small><b class="num ${v < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(v))}</b><small>${v < -0.004 ? 'عليه' : v > 0.004 ? 'له' : 'صفر'}</small></div>`;
+  const cl = x => `<a href="#client/${esc(x)}">${esc(clientName(x))}</a>`;
+  const R = (body, btns) => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px;align-items:center">${body}<div class="row wrap" style="gap:6px">${btns}</div></div>`;
+  const saL = (x, more) => `<div class="grow" style="min-width:200px"><div class="small muted">${esc(dA(x.d))} · ${x.dir === 'cr' ? '<span class="pos">له (دفعة)</span>' : `<span class="neg">عليه${crIsFee(x) ? ' (أتعاب)' : ''}</span>`}</div><b class="num">${money(x.a)}</b> ج.م <span class="small">${esc(String(x.det || '').slice(0, 110))}</span>${more || ''}</div>`;
+  const txL = (t, more) => `<div class="grow" style="min-width:200px"><div class="small muted">${esc(dA(t.date))} · ${tBadge(t.type)}${rcAcc(t) ? ' · ' + esc(rcAcc(t)) : ''}</div><b class="num">${money(t.amount)}</b> ج.م <span class="small">${esc(String(t.category || t.description || '').slice(0, 110))}</span>${more || ''}</div>`;
+  const ignB = x => `<button class="btn sm ghost" data-act="cr-ign" data-c="${esc(id)}" data-k="${esc(x.k)}">تجاهل</button>`;
+  const cap = L => L.slice(0, CR.lim).join('') + (L.length > CR.lim ? `<div class="totbar"><button class="btn sm" data-act="cr-more">عرض المزيد (${L.length - CR.lim})</button></div>` : '');
+  const sec = (k, title, n, help, body, top) => n ? `<div class="card" id="cr-${k}" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="${k}"><b class="grow">${title} <span class="cnt">${n}</span></b><span class="gls"><i>${CR.open[k] ? '🔼' : '🔽'}</i></span></div>${CR.open[k] ? `${help ? `<div class="small muted" style="padding:0 14px 8px">${help}</div>` : ''}${top || ''}${body}` : ''}</div>` : '';
+  const nFee = miss.filter(crIsFee).length;
+  const bulk = (miss.length ? `<div class="row wrap" style="padding:0 14px 10px;gap:8px">${nFee ? `<button class="btn sm pri" data-act="cr-pall" data-c="${esc(id)}" data-k="fee">تنزيل الأتعاب القديمة في مواعيدها (${nFee})</button>` : ''}${miss.length > nFee || !nFee ? `<button class="btn sm" data-act="cr-pall" data-c="${esc(id)}" data-k="all">تنزيل الكل (${miss.length})</button>` : ''}</div>` : '');
+  /* كشف الحساب الصحيح (بعد التنزيل والتصحيح) */
+  const st = clientStatement(id), stL = st.slice(-CR.lim * 1).reverse();
+  const stTbl = st.length ? `<div class="tblwrap" style="padding:0 6px 8px"><table class="tbl"><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${stL.map(x => `<tr data-act="tx" data-id="${esc(x.t.id)}" style="cursor:pointer"><td class="num">${esc(x.t.date)}</td><td><span class="stk">${esc((TYPES[x.t.type] || {}).s || '')}</span> ${esc(x.t.category || x.t.description || '')}</td><td class="n neg">${x.dr ? fmt(x.dr) : ''}</td><td class="n pos">${x.cr ? fmt(x.cr) : ''}</td><td class="n"><b class="${x.bal < 0 ? 'neg' : ''}">${fmt(x.bal)}</b></td></tr>`).join('')}</tbody></table>${st.length > stL.length ? `<div class="small muted" style="padding:6px 8px">ظاهر آخر ${stL.length} حركة من ${st.length} — الكشف كامل في صفحة العميل.</div>` : ''}</div>` : '<div class="empty">لا توجد حركات بعد.</div>';
+  el.innerHTML = `<h1 class="pg">🧮 مراجعة رصيد العميل</h1>
+    <div class="card pad"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b class="grow" style="font-size:1.12em">${cl(id)}</b>
+      <button class="btn sm" data-act="cl-close" data-id="${esc(id)}">🔒 إغلاق الحساب</button></div>
+      <div class="sumrow cr-sum" style="margin-top:10px;grid-template-columns:repeat(${S.rows.length ? 3 : 1},minmax(0,1fr))">${B(s.bal, 'رصيد البرنامج')}${S.rows.length ? B(saBal, 'المحاسب الذكي') + B(proj, 'بعد التنزيل') : ''}</div>
+      ${S.rows.length ? `<div class="small muted" style="margin-top:6px">في المحاسب الذكي <b>${S.rows.length}</b> حركة للعميل ده: ${okR.length} نازلة صح${miss.length ? ` · <b class="neg">${miss.length}</b> مش نازلة` : ''}${oth.length ? ` · ${oth.length} في حساب مشابه` : ''}${loo.length ? ` · ${loo.length} في اليومية من غير عميل` : ''}${igR.length ? ` · ${igR.length} متجاهلة` : ''}.</div>` : ''}</div>
+    ${!saN ? `<div class="note ${saAt ? 'warn' : 'info'}" style="margin-top:12px">${icon('info', 18)}<div>${saAt ? `اتفحص الشيت يوم ${esc(dA(saAt))} ومفيهوش حركات للمحاسب الذكي. علشان المقارنة لازم كشوف المحاسب الذكي تتحمّل على البرنامج.` : 'حركات «المحاسب الذكي» مش متحمّلة على الجهاز ده. حمّليها من الشيت مرة واحدة علشان المقارنة.'}${cfgOk() ? `<div style="margin-top:8px"><button class="btn sm pri" data-act="cr-sax" ${CR.busy ? 'disabled' : ''}>${CR.busy ? '⏳ بيحمّل…' : '🔄 تحميل المحاسب الذكي من الشيت'}</button></div>` : ''}</div></div>`
+      : !S.rows.length ? `<div class="note info" style="margin-top:12px">${icon('info', 18)}<div>مفيش حركات للعميل ده في المحاسب الذكي.</div></div>` : ''}
+    ${sec('sim', 'حسابات مشابهة للعميل ده', S.sim.length, 'نفس العميل ممكن يكون متسجّل باسم تاني، فحركاته متقسمة. لو هو نفس العميل ادمجيه هنا بكل حركاته، ولو مختلف دوسي «مختلفين».', S.sim.map(x => { const ss = cliStat(x.id); return R(`<div class="grow" style="min-width:200px"><b>${cl(x.id)}</b> <span class="small muted">(${esc(x.why)})</span><div class="small muted">${ss.n || 0} حركة · الرصيد ${fmt(Math.abs(ss.bal))} ${ss.bal < -0.004 ? 'عليه' : 'له'}</div></div>`, `<button class="btn sm pri" data-act="rc-merge" data-k="${esc(id)}" data-d="${esc(x.id)}">دمج هنا</button><button class="btn sm ghost" data-act="rc-no" data-a="${esc(id)}" data-b="${esc(x.id)}">مختلفين</button>`); }).join(''))}
+    ${sec('sa', 'في المحاسب الذكي ومش نازلة في الحساب', miss.length, 'مش لاقيين لها حركة بنفس المبلغ في حساب العميل ولا في الحسابات المشابهة ولا في اليومية. «تنزيل» بيضيفها بتاريخها في حساب العميل من غير ما الخزينة تتحرك: الأتعاب بتنزل «أتعاب»، والدفعات وأي مبلغ تاني «رصيد سابق».', cap(miss.map(x => R(saL(x, ` <span class="small muted">← هتنزل ${crKind(x)}</span>`), `<button class="btn sm pri" data-act="cr-post" data-c="${esc(id)}" data-k="${esc(x.k)}">تنزيل</button><button class="btn sm" data-act="cr-pto" data-c="${esc(id)}" data-k="${esc(x.k)}">حساب تاني</button>${ignB(x)}`))), bulk)}
+    ${sec('mv', 'نازلة في حساب مشابه', oth.length, 'الحركة موجودة بنفس المبلغ، لكن في حساب عميل تاني اسمه قريب. «نقل» بيحوّلها لحساب العميل ده.', cap(oth.map(x => R(saL(x, ` <div class="small">موجودة في ${cl(x.c)}: ${esc(dA(x.m.date))} · ${tBadge(x.m.type)}</div>`), `<button class="btn sm pri" data-act="cr-mv" data-id="${esc(x.m.id)}" data-c="${esc(id)}">نقل لهنا</button>${ignB(x)}`))))}
+    ${sec('lo', 'موجودة في اليومية من غير عميل', loo.length, 'نفس المبلغ في اليومية قريب من التاريخ لكن مش مربوط بأي عميل (زي «وارد من أ. محمود»). «ربط» بيحسبها للعميل ده من غير ما الخزينة تتغير.', cap(loo.map(x => R(saL(x, ` <div class="small">في اليومية: ${esc(dA(x.m.date))} · ${tBadge(x.m.type)} — ${esc(String(x.m.description || '').slice(0, 70))}</div>${x.weak ? '<div class="small" style="color:#b45309">⚠️ مكتوب من غير اسم العميل — اتأكدي إنها نفس الدفعة قبل الربط</div>' : ''}`), `<button class="btn sm pri" data-act="cr-lnk" data-id="${esc(x.m.id)}" data-c="${esc(id)}">ربط بالعميل</button>${ignB(x)}`))))}
+    ${sec('jr', 'حركات في اليومية تخص العميل ومش في حسابه', J.length, 'من مطابقة اليومية: حركات اسم العميل (أو اسم مشابه) مكتوب فيها لكنها مش محسوبة في حسابه.', cap(J.map(({ k, x, c: sc }) => {
+      if (k === 'xlmiss') return R(`<div class="grow" style="min-width:200px"><div class="small muted">صف إكسيل ناقص من اليومية</div><b class="num">${money(x.txs.reduce((a, y) => a + (+y.amount || 0), 0))}</b> ج.م <span class="small">${esc(String((x.txs[0] || {}).description || '').slice(0, 90))}</span></div>`, `<button class="btn sm pri" data-act="rc-imp" data-b="${esc(x.b)}">ترحيل الصف</button><button class="btn sm ghost" data-act="rc-ign" data-k="xlmiss" data-id="${esc(x.b)}">تجاهل</button>`);
+      const lbl = k === 'office' ? 'تحميله على العميل' : k === 'owner' ? 'حسابه وارد للعميل' : 'ربط بالعميل', here = x.t.clientId && resCid(x.t.clientId) === id && k !== 'office' && k !== 'owner';
+      return R(txL(x.t, ` <div class="small muted">${esc(RC_LBL[k] || '')}${sc !== id ? ` — ${here ? 'في الإكسيل' : 'الاقتراح'}: ${cl(sc)}` : ''}</div>`), `${here ? '' : `<button class="btn sm pri" data-act="rc-fix" data-k="${k}" data-id="${esc(x.t.id)}" data-c="${esc(id)}">${lbl}</button>`}${sc !== id ? `<button class="btn sm" data-act="rc-fix" data-k="${k}" data-id="${esc(x.t.id)}" data-c="${esc(sc)}">على «${esc(clientName(sc))}»</button>` : ''}<button class="btn sm ghost" data-act="rc-ign" data-k="${k}" data-id="${esc(x.t.id)}">تجاهل</button>`);
+    })))}
+    ${sec('ext', 'في البرنامج ومش في المحاسب الذكي', S.extra.length, 'حركات في حساب العميل قبل آخر تاريخ في المحاسب الذكي ومش لاقيين لها مقابل فيه. ممكن تكون صح (مصروف اتسجّل بس في اليومية)، أو متكررة، أو على عميل غلط — افتحيها وراجعيها.', cap(S.extra.map(x => R(txL(x.t), `<button class="btn sm" data-act="tx" data-id="${esc(x.t.id)}">فتح</button>`))))}
+    ${sec('ok', 'نازلة صح', okR.length, '', cap(okR.map(x => R(saL(x, ` <span class="small pos">✓ ${x.pz ? 'اتنزّلت من المراجعة' : x.g ? `قصادها ${x.g.length} حركات في البرنامج` : 'نفس الحركة في البرنامج'}${x.m && resCid(x.m.clientId) !== id ? ` في حساب ${cl(resCid(x.m.clientId))}` : ''}</span>`), ''))))}
+    ${sec('ig', 'متجاهلة', igR.length, '', cap(igR.map(x => R(saL(x), `<button class="btn sm ghost" data-act="cr-unign" data-c="${esc(id)}" data-k="${esc(x.k)}">رجّعها</button>`))))}
+    <div class="card" id="cr-st" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="st"><b class="grow">📄 كشف الحساب الصحيح</b><span class="gls"><i>${CR.open.st ? '🔼' : '🔽'}</i></span></div>
+      ${CR.open.st ? `<div class="row wrap" style="gap:8px;padding:0 14px 10px"><button class="btn sm" data-act="cr-st" data-c="${esc(id)}">📄 الكشف كامل</button><button class="btn sm" data-act="cr-print" data-c="${esc(id)}">🖨️ طباعة PDF</button>${waNumber(c.phone) ? `<button class="btn sm" data-act="client-wa" data-id="${esc(id)}">${IC_WA} إرسال واتساب</button>` : ''}</div>${stTbl}` : ''}</div>`;
 }
 
 /* ====== مراجعة التكرار ====== */
@@ -7581,7 +7785,7 @@ function fuServices(c, F) {
   F.work.forEach(x => { const s = wkSec(x.s); add(s.e + ' ' + s.n); });
   if (F.fp.length) add('🏗️ تأسيس شركة', F.fp.length);
   if (F.dl.length) add('📦 تسليم واستلام مستندات', F.dl.length);
-  F.st.forEach(({ t }) => { if (t.type === 'FEE' && t.category) add('💼 ' + t.category); });
+  F.st.forEach(({ t }) => { if (t.type === 'FEE' && t.category && +t.amount > 0 && t.batchId !== 'CLOSE') add('💼 ' + t.category); });   // الإغلاق والخصم مش خدمة
   if (c.service) String(c.service).split(/[،,|]/).map(s => s.trim()).filter(Boolean).forEach(s => add('⭐ ' + s));
   return [...m.entries()];
 }
@@ -7598,7 +7802,7 @@ function fuDone(c, F) {
   return o.sort((a, b) => String(b.d).localeCompare(String(a.d)));
 }
 function fuMoney(c, F) {
-  const P = F.st.reduce((o, { t, cr, dr }) => { const k = stKind(t); if (k === 'pay' || (k === 'open' && cr)) o.paid += cr; else if (k === 'open') o.open += dr; else if (k === 'fee') o.fee += dr; else if (k === 'gov') o.gov += dr; else if (k === 'exp') o.exp += dr; return o; }, { paid: 0, fee: 0, gov: 0, exp: 0, open: 0 });
+  const P = F.st.reduce((o, { t, cr, dr }) => { const k = stKind(t); if (k === 'pay' || (k === 'open' && cr)) o.paid += cr; else if (k === 'open') o.open += dr; else if (k === 'fee') o.fee += dr - cr; else if (k === 'gov') o.gov += dr; else if (k === 'exp') o.exp += dr; return o; }, { paid: 0, fee: 0, gov: 0, exp: 0, open: 0 });
   Object.keys(P).forEach(k => P[k] = r2(P[k]));
   P.bal = cliStat(c.id).bal; P.absorbed = r2(cliStat(c.id).absorbed); P.net = r2(P.fee - P.absorbed); P.chg = r2(P.fee + P.gov + P.exp + P.open);
   P.feeShare = P.chg ? Math.round(P.fee / P.chg * 100) : 0;
@@ -7657,7 +7861,8 @@ function fuHtml(c) {
       ${canAddTask() ? `<button class="ctl t-tk" data-act="tk-add" data-c="${c.id}" title="إضافة مهمة للعميل" aria-label="إضافة مهمة للعميل"><i>📋</i><span>مهمة</span></button>` : ''}
       ${canTab('work') ? `<button class="ctl t-wk" data-act="wk-addc" data-c="${c.id}" title="ملف شغال جديد للعميل" aria-label="ملف شغال جديد للعميل"><i>📂</i><span>ملف شغال</span></button>` : ''}
       ${canTab('deliver') ? `<button class="ctl t-dl" data-act="dl-add" data-id="${c.id}" title="تسليم مستندات للعميل" aria-label="تسليم مستندات للعميل"><i>🛵</i><span>تسليم</span></button>` : ''}
-      <button class="ctl t-pr" data-act="fu-print" data-id="${c.id}" title="طباعة تقرير المتابعة PDF" aria-label="طباعة تقرير المتابعة PDF"><i>🖨️</i><span>تقرير PDF</span></button></div>
+      <button class="ctl t-pr" data-act="fu-print" data-id="${c.id}" title="طباعة تقرير المتابعة PDF" aria-label="طباعة تقرير المتابعة PDF"><i>🖨️</i><span>تقرير PDF</span></button>
+      ${isFull() ? `<button class="ctl t-rv" data-act="go" data-h="crev/${c.id}" title="مراجعة الرصيد" aria-label="مراجعة الرصيد"><i>🧮</i><span>مراجعة</span></button><button class="ctl t-cl" data-act="cl-close" data-id="${c.id}" title="إغلاق الحساب" aria-label="إغلاق الحساب"><i>🔒</i><span>إغلاق</span></button>` : ''}</div>
     ${sv.length ? `<h2 class="sec">🧩 الخدمات المقدمة</h2><div class="card pad"><div class="chips" style="flex-wrap:wrap">${sv.map(([n, k]) => `<span class="chip">${esc(n)}${k > 1 ? ` <b class="num">${k}</b>` : ''}</span>`).join('')}</div>
       ${F.cos.length ? `<div class="small muted" style="margin-top:6px">🗂️ في قاعدة البيانات: ${F.cos.map(x => `<a href="#crm/p/${x.pid}">${esc(x.name)}</a>`).join('، ')}</div>` : (typeof CRM !== 'undefined' && crmCfg() ? '<div class="small muted" style="margin-top:6px">العميل لسه مش متربط بقاعدة البيانات.</div>' : '')}</div>` : ''}
     <h2 class="sec">📥 طلبات العميل <span class="cnt">${req.length}</span></h2>
@@ -8106,6 +8311,7 @@ function aiParse(msg) {
   const td = today(), iso = d => d.toISOString().slice(0, 10), dt0 = new Date(td + 'T12:00:00');
   const wantOpen = /\s(افتح|افتحي|روح|روحي|وريني|وريني|عايز اشوف|عايزه اشوف)\s/.test(t);
   const wantColl = /تحصيل|حصل|حصلي|تحصل/.test(t), wantAp = /موعد|ميعاد|مواعيد|اجتماع|زيارة|زياره|فكرني|فكريني/.test(t);
+  const wantRev = /\s(راجع|راجعي|مراجعه|مراجعة|طابق|طابقي|مطابقه|مطابقة)\s/.test(t) && /(رصيد|حساب|كشف)/.test(t);
   // التاريخ
   let date = '';
   let m;
@@ -8147,15 +8353,15 @@ function aiParse(msg) {
   const agree = /اتفاق|الاتفاق|اتفاقي/.test(t);
   const kind = /تحصيل/.test(t) ? 'collect' : /اجتماع|زيارة|زياره|مقابله|مقابلة/.test(t) ? 'meet' : /تسليم|استلام/.test(t) ? 'deliver' : /ضريب|اقرار/.test(t) ? 'tax' : /تسكير|اقفال/.test(t) ? 'close' : 'other';
   // اسم العميل = اللي فاضل بعد شيل كلمات الأمر
-  const stop = /\s(ضيف|ضيفي|اضف|اضيف|اعمل|اعملي|سجل|سجلي|ابعت|ابعتي|ابعته|حط|حطي|حطه|حطها|افتح|افتحي|روح|روحي|وريني|فكرني|فكريني|موعد|ميعاد|للتحصيل|تحصيل|لتحصيل|حصل|حصلي|تحصل|اجتماع|زيارة|زياره|مقابله|مقابلة|تسليم|ضريبه|ضريبة|اقرار|تسكير|للعميل|لعميل|العميل|عميل|لشركه|لشركة|الشركه|الشركة|مع|عن|عند|ب|بمبلغ|مبلغ|دفعه|دفعة|من|الاتفاق|اتفاق|الرصيد|رصيد|بالرصيد|ل|لـ|ف|في|و|على|علي|الساعه|الساعة|جنيه|ج|يوم|عايز|عايزه|عاوز|محتاج|محتاجه|لو سمحت|بقي|بقى|ده|دي|كمان|ممكن|من فضلك|تكليف|كلف|كلفي|اسند|اسندي|خلي|خليه|خليها|يحصلها)(?=\s)/g;
+  const stop = /\s(ضيف|ضيفي|اضف|اضيف|اعمل|اعملي|سجل|سجلي|ابعت|ابعتي|ابعته|حط|حطي|حطه|حطها|افتح|افتحي|روح|روحي|وريني|فكرني|فكريني|موعد|ميعاد|للتحصيل|تحصيل|لتحصيل|حصل|حصلي|تحصل|اجتماع|زيارة|زياره|مقابله|مقابلة|تسليم|ضريبه|ضريبة|اقرار|تسكير|للعميل|لعميل|العميل|عميل|لشركه|لشركة|الشركه|الشركة|مع|عن|عند|ب|بمبلغ|مبلغ|دفعه|دفعة|من|الاتفاق|اتفاق|الرصيد|رصيد|بالرصيد|ل|لـ|ف|في|و|على|علي|الساعه|الساعة|جنيه|ج|يوم|عايز|عايزه|عاوز|محتاج|محتاجه|لو سمحت|بقي|بقى|ده|دي|كمان|ممكن|من فضلك|تكليف|كلف|كلفي|اسند|اسندي|خلي|خليه|خليها|يحصلها|راجع|راجعي|مراجعه|مراجعة|طابق|طابقي|مطابقه|مطابقة|حساب|الحساب|لحساب|للحساب|لرصيد|للرصيد|كشف|لكشف)(?=\s)/g;
   let q = t; for (let i = 0; i < 4; i++) q = q.replace(stop, ' ');
   q = q.replace(/\s+/g, ' ').trim();
-  const intent = wantOpen ? 'open' : (wantAp && !(wantColl && !/موعد|ميعاد/.test(t) && amt)) ? 'ap' : wantColl ? 'coll' : '';
+  const intent = wantRev ? 'rev' : wantOpen ? 'open' : (wantAp && !(wantColl && !/موعد|ميعاد/.test(t) && amt)) ? 'ap' : wantColl ? 'coll' : '';
   return { intent, q, date, time, who, amb, amt, agree, kind, msg };
 }
 function aiPlan(msg, pickId) {
   const P = aiParse(msg); const say = x => ({ say: x, calls: [] });
-  if (!P.intent) return say('ما فهمتش الطلب. جرّبي مثلًا: «ضيفي موعد لشركة كذا بكرة الساعة 11»، أو «ابعتي كذا للتحصيل 5000 وكلفي سارة»، أو «افتحي كذا».');
+  if (!P.intent) return say('ما فهمتش الطلب. جرّبي مثلًا: «ضيفي موعد لشركة كذا بكرة الساعة 11»، أو «ابعتي كذا للتحصيل 5000 وكلفي سارة»، أو «افتحي كذا»، أو «راجعي رصيد كذا».');
   let cid = pickId || '';
   if (!cid) {
     if (!P.q) return say('أنهي عميل؟ اكتبي اسمه في الأمر.');
@@ -8166,6 +8372,7 @@ function aiPlan(msg, pickId) {
   }
   if (P.amb) return { say: 'تقصدي أنهي واحد من: ' + P.amb.join(' / ') + '؟ اكتبي الاسم بالكامل.', calls: [], keep: 1 };
   if (P.intent === 'open') return { calls: [{ n: 'open_client', a: { client_id: cid } }] };
+  if (P.intent === 'rev') return { calls: [{ n: 'review_balance', a: { client_id: cid } }] };
   if (P.intent === 'ap') {
     if (!P.date) return { say: 'تاريخ الموعد إمتى؟ (مثلًا بكرة أو الأحد أو 25/12)', calls: [], keep: { cid } };
     const nm = clientName(cid);
@@ -8178,11 +8385,13 @@ const aiLbl = c => { const a = c.a || {}, cn = k => clientName(resCid(a[k] || ''
   if (c.n === 'add_appointment') return `📅 موعد «${esc(a.title || '')}» — ${esc(cn('client_id'))} — ${esc(a.date || '')}${a.time ? ' ' + esc(a.time) : ''}${a.assignee_id ? ' — ' + esc(un('assignee_id')) : ''}`;
   if (c.n === 'send_to_collection') return `💰 تحصيل — ${esc(cn('client_id'))} — ${a.mode === 'amt' ? 'دفعة ' + fmt(+a.amount || 0) + ' ج' : a.mode === 'agree' ? 'دفعة من الاتفاق' : 'بالرصيد المستحق'}${a.assignee_id ? ' — يحصّلها ' + esc(un('assignee_id')) : ''}${a.note ? ' — ' + esc(a.note) : ''}`;
   if (c.n === 'open_client') return `📂 فتح ${esc(cn('client_id'))}`;
+  if (c.n === 'review_balance') return `🧮 مراجعة رصيد ${esc(cn('client_id'))}: مقارنة بالمحاسب الذكي والحسابات المشابهة وحركات اليومية`;
   return '';
 };
 function aiRun(c) {
   const a = c.a || {}, cid = a.client_id ? resCid(a.client_id) : '';
   if (c.n === 'open_client') { if (!D.clients[cid]) return 'العميل مش موجود'; go('client/' + cid); return ''; }
+  if (c.n === 'review_balance') { if (!D.clients[cid]) return 'العميل مش موجود'; go('crev/' + cid); return ''; }
   if (!D.clients[cid]) return 'العميل مش موجود';
   if (a.assignee_id && !userById(a.assignee_id)) return 'المحاسب مش موجود';
   if (c.n === 'add_appointment') {
@@ -8200,7 +8409,7 @@ function aiRun(c) {
   return 'أمر غير مدعوم';
 }
 function aiOpen() {
-  const m = modal(`<h3>🤖 المساعد</h3><div class="small muted" style="margin-bottom:8px">اكتبي الأمر بالعامية، وأنا أفهمه وأعرضه عليكي قبل التنفيذ. أمثلة:<br>• ضيفي موعد لشركة كذا بكرة الساعة 11 وكلفي سارة<br>• ابعتي كذا للتحصيل 5000 وكلفي سارة<br>• ابعتي كذا للتحصيل بدفعة من الاتفاق<br>• افتحي كذا</div>
+  const m = modal(`<h3>🤖 المساعد</h3><div class="small muted" style="margin-bottom:8px">اكتبي الأمر بالعامية، وأنا أفهمه وأعرضه عليكي قبل التنفيذ. أمثلة:<br>• ضيفي موعد لشركة كذا بكرة الساعة 11 وكلفي سارة<br>• ابعتي كذا للتحصيل 5000 وكلفي سارة<br>• ابعتي كذا للتحصيل بدفعة من الاتفاق<br>• افتحي كذا<br>• راجعي رصيد كذا</div>
     <div id="ai-log" style="max-height:34vh;overflow:auto"></div>
     <div class="row" style="gap:6px;margin-top:8px"><input id="ai-q" class="inp grow" placeholder="اكتبي الأمر هنا"><button class="btn pri" id="ai-go">إرسال</button></div>
     <div class="acts"><button class="btn" data-act="mclose">إغلاق</button></div>`);
@@ -8218,7 +8427,7 @@ function aiOpen() {
       box.querySelector('[data-ok]').onclick = () => {
         const errs = acts.map(aiRun).filter(Boolean);
         box.querySelector('.row').outerHTML = errs.length ? `<div class="small neg">${esc(errs.join(' · '))}</div>` : '<div class="small pos">✓ اتنفّذ</div>';
-        if (!errs.length) { toast('اتنفّذ'); if (acts.some(c => c.n === 'open_client')) closeModal(); else render(); }
+        if (!errs.length) { toast('اتنفّذ'); if (acts.some(c => c.n === 'open_client' || c.n === 'review_balance')) closeModal(); else render(); }
       };
     }
   };
@@ -8275,6 +8484,25 @@ Object.assign(ACT, {
     await saveData(); queue('importTx', { ids: it.txs.map(t => t.id) }); changed(); toast('اترحّل الصف'); render();
   }
 });
+Object.assign(ACT, {
+  'cl-close': el => clClose(el.dataset.id),
+  'cr-tog': el => { CR.open[el.dataset.k] = CR.open[el.dataset.k] ? 0 : 1; render(); },
+  'cr-more': () => { CR.lim += 80; render(); },
+  'cr-sax': () => saxFetch(),
+  'cr-post': el => { const r = crScan(el.dataset.c).rows.find(x => x.k === el.dataset.k); if (r) crPost(el.dataset.c, [r]); },
+  'cr-pall': async el => {
+    const cid = el.dataset.c, L = crScan(cid).rows.filter(x => x.st === 'miss' && (el.dataset.k !== 'fee' || crIsFee(x))); if (!L.length) return;
+    if (!(await ask(`تنزيل <b>${L.length}</b> ${el.dataset.k === 'fee' ? 'أتعاب قديمة' : 'حركة'} في حساب «${esc(clientName(cid))}»، كل واحدة بتاريخها؟ الإجمالي ${money(L.reduce((a, x) => a + x.a, 0))} ج.م.`, 'تنزيل'))) return;
+    crPost(cid, L, true);
+  },
+  'cr-pto': el => crPostTo(el.dataset.c, el.dataset.k),
+  'cr-mv': el => { const t = D.txs[el.dataset.id]; if (t) rcFix([{ k: 'move', t, c: el.dataset.c }]); },
+  'cr-lnk': el => { const t = D.txs[el.dataset.id]; if (t) rcFix([{ k: t.type === 'IN_OWNER' ? 'owner' : 'nocli', t, c: el.dataset.c }]); },
+  'cr-ign': el => crIgnore(el.dataset.c, [el.dataset.k]),
+  'cr-unign': el => crIgnore(el.dataset.c, [el.dataset.k], 1),
+  'cr-st': el => { FUV.v = 'st'; go('client/' + el.dataset.c); },
+  'cr-print': el => { FUV.v = 'st'; go('client/' + el.dataset.c); setTimeout(() => ACT.print(), 700); }   // الطباعة من عرض «كشف الحساب»
+});
 const TIPS = {
   'col-tog': ['طي / فرد', 'يلمّ القسم ده أو يفرده عشان توفري مساحة'],
   'cc-pick': ['تصنيف الحساب', 'تحديد إن حساب العميل مظبوط أو محتاج مراجعة، وتقدري تفلتري بيه في صفحة العملاء'],
@@ -8294,6 +8522,16 @@ const TIPS = {
   'rc-bulk': ['تصحيح الكل', 'تصحيح كل الحالات الأكيدة في القسم ده مرة واحدة.'],
   'rc-merge': ['دمج', 'دمج الاسمين في عميل واحد بكل حركاتهم.'],
   'rc-imp': ['ترحيل الصف', 'إضافة صف الإكسيل الناقص لليومية بتاريخه.'],
+  'cl-close': ['إغلاق الحساب', 'يقفل حساب العميل على صفر: الرصيد الباقي له يتحسب أتعاب للمكتب، والباقي عليه يتحسب خصم للعميل.'],
+  'cr-post': ['تنزيل الحركة', 'تنزيل سطر المحاسب الذكي في حساب العميل بتاريخه (أتعاب أو رصيد سابق) من غير ما الخزينة تتحرك.'],
+  'cr-pall': ['تنزيل الكل', 'تنزيل كل السطور اللي مش نازلة مرة واحدة، كل سطر بتاريخه.'],
+  'cr-pto': ['حساب تاني', 'تنزيل السطر على حساب عميل تاني (توزيع الحركات بين الحسابات المشابهة).'],
+  'cr-mv': ['نقل لهنا', 'نقل الحركة من الحساب المشابه لحساب العميل ده.'],
+  'cr-lnk': ['ربط بالعميل', 'ربط حركة اليومية اللي من غير عميل بحساب العميل ده.'],
+  'cr-ign': ['تجاهل', 'السطر ده مش محتاج يتنزل، ومش هيظهر تاني في المراجعة.'],
+  'cr-unign': ['رجّعها', 'إرجاع السطر المتجاهل للمراجعة.'],
+  'cr-sax': ['تحميل المحاسب الذكي', 'تحميل حركات المحاسب الذكي المحفوظة على الشيت مرة واحدة علشان المقارنة.'],
+  'cr-print': ['طباعة الكشف', 'فتح كشف حساب العميل وطباعته PDF.'],
   'rc-office': ['مصروف مكتب', 'الحركة مصروف عمومي على المكتب مش على عميل: تتحوّل لمصروف عمومي، ورصيد العهدة ما يتغيرش.'],
   'client-del': ['حذف العميل', 'حذف العميل من البرنامج (للمدير فقط). اتأكدي قبلها.'],
   'client-new': ['عميل جديد', 'إضافة عميل جديد بالاسم والموبايل.'],
