@@ -1312,10 +1312,14 @@ const uid = p => p + Date.now().toString(36).toUpperCase() + Math.random().toStr
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const AR_DIG = v => String(v).replace(/\d/g, c => '٠١٢٣٤٥٦٧٨٩'[c]);
 /* التاريخ للعرض: يوم شهر(بالاسم) سنة بالعربي — مثال ٢٣ نوفمبر ٢٠٢٦ */
-const dA = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? AR_DIG(+m[3] + ' ' + AR_MONTHS[+m[2] - 1] + ' ' + m[1]) : (d || ''); };
-const dLong = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
+const EN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* تنسيق التاريخ الموحد في البرنامج كله: dd-mmm-yyyy — مثال 01-Dec-2026 */
+const dF = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? m[3] + '-' + EN_MON[+m[2] - 1] + '-' + m[1] : (d || ''); };
+const dtF = v => { if (!v) return ''; try { const x = new Date(v); if (isNaN(x)) return String(v); const p = k => String(k).padStart(2, '0'); return p(x.getDate()) + '-' + EN_MON[x.getMonth()] + '-' + x.getFullYear() + ' ' + p(x.getHours()) + ':' + p(x.getMinutes()); } catch (e) { return String(v); } };
+const dA = dF;
+const dLong = d => { try { const w = new Date(d + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long' }); return w + ' ' + dF(d); } catch (e) { return d; } };
 const dShort = d => d ? dA(d) : '';
-const monthName = ym => { const [y, m] = ym.split('-'); return AR_MONTHS[+m - 1] + ' ' + y; };
+const monthName = ym => { const [y, m] = ym.split('-'); return EN_MON[+m - 1] + '-' + y; };
 
 function parseAmount(v) {
   const s = latin(v).replace(/,/g, '').replace(/\s/g, '');
@@ -1832,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261201-072000';
+const BUILD = '20261201-190000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2376,7 +2380,7 @@ function txDetails(id) {
     t.category && ['البند', esc(t.category)], t.receiptNo && ['رقم الإيصال', esc(t.receiptNo)],
     t.type === 'GOV_FEE' && ['صورة الإيصال', t.receiptUrl ? `<a href="${esc(t.receiptUrl)}" target="_blank" rel="noopener">فتح الصورة على Drive</a>` : (receiptPending(t.id) ? 'قيد الرفع على Drive…' : '<span class="muted">لا توجد صورة</span>')], t.place && ['المكان', esc(t.place)],
     t.payMethod && ['طريقة الدفع', esc(payNorm(t.payMethod))], t.stage && ['المرحلة', esc(t.stage)], t.service && ['الخدمة', esc(t.service)],
-    t.description && ['البيان', esc(t.description)], [u0 && isFem(u0) ? 'أدخلتها' : 'أدخلها', esc(u ? u.name : t.userId)], !isXL(t) && t.createdAt && ['وقت التسجيل', `<b>${esc(new Date(t.createdAt).toLocaleString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</b>`],
+    t.description && ['البيان', esc(t.description)], [u0 && isFem(u0) ? 'أدخلتها' : 'أدخلها', esc(u ? u.name : t.userId)], !isXL(t) && t.createdAt && ['وقت التسجيل', `<b>${esc(dtF(t.createdAt))}</b>`],
     !+t.deleted && t.type !== 'OPENING' && ['المراجعة', isPend(t) ? (+t.approved === 2 ? '<b style="color:#b91c1c">❌ غير معتمدة</b>' : '<b style="color:#b45309">⏳ بانتظار الاعتماد</b>') : `<b style="color:#0f766e">✔ معتمدة</b>${t.approvedBy && userById(t.approvedBy) ? ' <span class="muted small">— ' + esc(userById(t.approvedBy).name) + '</span>' : ''}`],
     +t.deleted && ['الحالة', `<span class="neg">محذوفة — ${esc(t.deleteReason || '')}</span>`]
   ].filter(Boolean);
@@ -3190,7 +3194,7 @@ function vJournal(r, el) {
 function exportJournal() {
   const txs = journalTxs();
   const head = ['التاريخ', 'النوع', 'المبلغ', 'من حساب', 'إلى حساب', 'العميل', 'رقم موبايل العميل', 'البند', 'رقم الإيصال', 'المكان', 'طريقة الدفع', 'المرحلة', 'البيان', 'أدخلها', 'وقت التسجيل', 'رقم الحركة', 'رابط الإيصال'];
-  const rows = txs.map(t => { const c = D.clients[t.clientId] || {}; return [t.date, (TYPES[t.type] || {}).n, t.amount, accName(t.fromAcc), t.toAcc ? accName(t.toAcc) : '', c.name || '', c.phone || '', t.category, t.receiptNo, t.place, payNorm(t.payMethod), t.stage, t.description, (userById(t.userId) || {}).name || t.userId, isXL(t) || !t.createdAt ? '' : new Date(t.createdAt).toLocaleString('ar-EG-u-nu-latn'), t.id, t.receiptUrl || '']; });
+  const rows = txs.map(t => { const c = D.clients[t.clientId] || {}; return [t.date, (TYPES[t.type] || {}).n, t.amount, accName(t.fromAcc), t.toAcc ? accName(t.toAcc) : '', c.name || '', c.phone || '', t.category, t.receiptNo, t.place, payNorm(t.payMethod), t.stage, t.description, (userById(t.userId) || {}).name || t.userId, isXL(t) || !t.createdAt ? '' : dtF(t.createdAt), t.id, t.receiptUrl || '']; });
   csvDownload(`اليومية_${today()}.csv`, [head, ...rows]);
 }
 function csvDownload(name, rows) {
@@ -3215,7 +3219,7 @@ function printDoc(o) {
       <tbody>${o.rows.length ? o.rows.map(r => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${(r.v || r).map((v, i) => cell(v, cols[i])).join('')}</tr>`).join('') : `<tr><td colspan="${nc}" class="c">لا توجد بيانات</td></tr>`}</tbody>
       ${o.foot ? `<tfoot><tr>${o.foot.map((v, i) => v === null ? '' : `<td${Array.isArray(v) ? ` colspan="${v[1]}"` : ''} class="${(cols[i] || {}).n ? 'n' : ''}">${Array.isArray(v) ? v[0] : v}</td>`).join('')}</tr></tfoot>` : ''}</table>`}
     ${o.after || ''}
-    <div class="pd-foot">صدر من برنامج «يومية المكتب» — مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات · ${new Date().toLocaleString('ar-EG-u-nu-latn')}${ME ? ' · بواسطة ' + esc(ME.name) : ''}</div></div></td></tr></tbody></table>`;
+    <div class="pd-foot">صدر من برنامج «يومية المكتب» — مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات · ${dtF()}${ME ? ' · بواسطة ' + esc(ME.name) : ''}</div></div></td></tr></tbody></table>`;
   if (o.body) {   // مستند واحد (فاتورة/مطالبة/إيصال): يتظبط على صفحة A4 واحدة
     const pd = pa.querySelector('.pd'), n = pa.querySelectorAll('.pd-t tbody tr').length + (pa.querySelector('.pd-note') ? 2 : 0) + (pa.querySelectorAll('.pd-info tr').length > 4 ? 1 : 0);
     pd.style.zoom = n > 26 ? Math.max(0.5, 27 / n).toFixed(3) : '';
@@ -3247,7 +3251,7 @@ function printReview(list, tabName, who) {
     info: [['القائمة', esc(tabName)], ...(who ? [['العضو', esc(who)]] : [])],
     kpis: [['عدد الحركات', list.length], ['إجمالي المبالغ', fmt(tot)]],
     cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'العضو' }, { h: 'النوع', c: 1 }, { h: 'البيان' }, { h: 'العميل' }, { h: 'المبلغ', n: 1 }, { h: 'الحالة', c: 1 }],
-    rows: list.slice().sort(byOld).map((t, i) => [i + 1, `<span class="num">${t.date}</span>`, esc((userById(t.userId) || {}).name || accName(t.fromAcc || t.toAcc)), esc((TYPES[t.type] || {}).s || ''), esc(pdDesc(t)), esc(t.clientId ? clientName(t.clientId) : ''), fmt(Math.abs(+t.amount || 0)), st(t)]),
+    rows: list.slice().sort(byOld).map((t, i) => [i + 1, `<span class="num">${dF(t.date)}</span>`, esc((userById(t.userId) || {}).name || accName(t.fromAcc || t.toAcc)), esc((TYPES[t.type] || {}).s || ''), esc(pdDesc(t)), esc(t.clientId ? clientName(t.clientId) : ''), fmt(Math.abs(+t.amount || 0)), st(t)]),
     foot: [['الإجمالي (' + list.length + ' حركة)', 6], null, null, null, null, null, fmt(tot), ''] });
 }
 /* بيان أرصدة العملاء */
@@ -3278,7 +3282,7 @@ function printJournal() {
   printDoc({ title: isPriv() ? 'تقرير اليومية' : 'حركاتي', file: 'اليومية_' + today(), land: true, info,
     kpis: [['عدد الحركات', txs.length], ['إجمالي الوارد', fmt(inT)], ['إجمالي الصادر', fmt(outT), 'neg'], ['الصافي', pdNum(r2(inT - outT))]],
     cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'النوع', c: 1 }, { h: 'البيان' }, { h: 'العميل' }, { h: 'من' }, { h: 'إلى' }, { h: 'وارد', n: 1 }, { h: 'صادر', n: 1 }],
-    rows: txs.map((t, i) => { const v = sg(t), amt = Math.abs(+t.amount); return [i + 1, `<span class="num">${t.date}</span>`, esc((TYPES[t.type] || {}).s || ''), esc(pdDesc(t)), esc(t.clientId ? clientName(t.clientId) : ''), esc(t.fromAcc ? accName(t.fromAcc) : ''), esc(t.toAcc ? accName(t.toAcc) : ''), v > 0 ? fmt(amt) : '', v < 0 ? fmt(amt) : (t.type === 'FEE' ? `<span class="muted">${fmt(amt)}</span>` : '')]; }),
+    rows: txs.map((t, i) => { const v = sg(t), amt = Math.abs(+t.amount); return [i + 1, `<span class="num">${dF(t.date)}</span>`, esc((TYPES[t.type] || {}).s || ''), esc(pdDesc(t)), esc(t.clientId ? clientName(t.clientId) : ''), esc(t.fromAcc ? accName(t.fromAcc) : ''), esc(t.toAcc ? accName(t.toAcc) : ''), v > 0 ? fmt(amt) : '', v < 0 ? fmt(amt) : (t.type === 'FEE' ? `<span class="muted">${fmt(amt)}</span>` : '')]; }),
     foot: [['الإجمالي (' + txs.length + ' حركة)', 7], null, null, null, null, null, null, fmt(inT), fmt(outT)] });
 }
 /* كشف خزينة / عهدة */
@@ -3293,7 +3297,7 @@ function printAccount(id) {
     bal = r2(bal + v); rows.push({ t, v, bal });
   });
   const inT = r2(rows.filter(x => x.v > 0).reduce((n, x) => n + x.v, 0)), outT = r2(rows.filter(x => x.v < 0).reduce((n, x) => n - x.v, 0));
-  const out = rows.map(({ t, v, bal }, i) => [i + 1, `<span class="num">${t.date}</span>`, esc((TYPES[t.type] || {}).s || ''), esc(pdDesc(t) + (t.clientId ? ' · ' + clientName(t.clientId) : '')), v > 0 ? fmt(v) : '', v < 0 ? fmt(-v) : '', `<b>${pdNum(bal)}</b>`]);
+  const out = rows.map(({ t, v, bal }, i) => [i + 1, `<span class="num">${dF(t.date)}</span>`, esc((TYPES[t.type] || {}).s || ''), esc(pdDesc(t) + (t.clientId ? ' · ' + clientName(t.clientId) : '')), v > 0 ? fmt(v) : '', v < 0 ? fmt(-v) : '', `<b>${pdNum(bal)}</b>`]);
   if (from !== '0000') out.unshift({ cls: 'pd-open', v: ['—', `<span class="num">${from}</span>`, '', '<b>رصيد أول الفترة</b>', '', '', `<b>${pdNum(opening)}</b>`] });
   printDoc({ title: 'كشف حساب ' + a.name, file: 'كشف حساب ' + a.name,
     info: [['الحساب', esc(a.name)], ['الفترة', pdPer(from, to)]],
@@ -3323,7 +3327,7 @@ function vArchive(r, el) {
       <div class="search grow" style="min-width:200px">${icon('search', 18)}<input class="inp" style="width:100%" data-aj="q" value="${esc(AJ.q)}" placeholder="بحث في الأرشيف…"></div>
     </div></div>
     <div class="card tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>التاريخ</th><th>المحاسب</th><th>العميل / البند</th><th>البيان</th><th>المكان</th><th>التصنيف</th><th class="n">وارد</th><th class="n">العهد</th><th class="n">نثرية</th><th class="n">رسوم</th></tr></thead>
-    <tbody>${rows.slice(0, AJ.limit).map(x => `<tr><td class="num">${x[ci.date]}</td><td>${esc(x[ci.member])}</td>
+    <tbody>${rows.slice(0, AJ.limit).map(x => `<tr><td class="num">${dF(x[ci.date])}</td><td>${esc(x[ci.member])}</td>
       <td>${x[ci.clientId] ? `<a href="#client/${x[ci.clientId]}">${esc(x[ci.name])}</a>` : esc(x[ci.name])}</td><td>${esc(x[ci.desc])}</td><td>${esc(x[ci.place])}</td>
       <td><span class="badge mut">${esc(x[ci.kind])}</span></td><td class="n">${+x[ci.inc] ? fmt(x[ci.inc]) : ''}</td><td class="n">${+x[ci.cust] ? fmt(x[ci.cust]) : ''}</td>
       <td class="n">${+x[ci.misc] ? fmt(x[ci.misc]) : ''}</td><td class="n">${+x[ci.fee] ? fmt(x[ci.fee]) : ''}</td></tr>`).join('')}</tbody>
@@ -3483,7 +3487,7 @@ function logPaint() {
   const q = nkey(LOGV.q), uname = id => (userById(id) || {}).name || id || '—';
   const rows = LOGV.rows.filter(r => !q || nkey([uname(r.userId), LOG_ACT[r.action] || r.action, LOG_ENT[r.entity] || r.entity, r.id, logDesc(r)].join(' ')).includes(q));
   const tb = $('#log-tb'); if (!tb) return;
-  const tm = r => new Date(r.ts).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' });
+  const tm = r => dtF(r.ts);
   if (LOGV.grp) {
     const G = {}; rows.forEach(r => { const k = (r.entity || '') + '|' + (r.id || ''); (G[k] = G[k] || []).push(r); });
     const gl = Object.values(G).map(a => a.sort((x, y) => String(x.ts).localeCompare(String(y.ts)))).sort((a, b) => String(b[b.length - 1].ts).localeCompare(String(a[a.length - 1].ts)));
@@ -3492,7 +3496,7 @@ function logPaint() {
         <td class="small"><details><summary>${esc(logDesc(l))}</summary>${a.slice().reverse().map(r => `<div style="margin-top:4px"><span class="muted num">${esc(tm(r))}</span> · ${esc(uname(r.userId))} · <b>${esc(LOG_ACT[r.action] || r.action || '')}</b> — ${esc(logDesc(r))}</div>`).join('')}</details></td><td class="small muted num" style="direction:ltr">${esc(String(f.id || '').slice(0, 18))}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">لا نتائج</td></tr>';
     $('#log-cnt').textContent = `${gl.length} عنصر (من ${rows.length} عملية) — إجمالي السجل ${LOGV.total}`; return;
   }
-  tb.innerHTML = rows.map(r => `<tr><td class="small num" style="white-space:nowrap">${esc(new Date(r.ts).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(uname(r.userId))}</td><td><span class="badge">${esc(LOG_ACT[r.action] || r.action || '')}</span> ${esc(LOG_ENT[r.entity] || r.entity || '')}</td><td class="small">${esc(logDesc(r))}</td><td class="small muted num" style="direction:ltr">${esc(String(r.id || '').slice(0, 18))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">لا نتائج</td></tr>';
+  tb.innerHTML = rows.map(r => `<tr><td class="small num" style="white-space:nowrap">${esc(dtF(r.ts))}</td><td>${esc(uname(r.userId))}</td><td><span class="badge">${esc(LOG_ACT[r.action] || r.action || '')}</span> ${esc(LOG_ENT[r.entity] || r.entity || '')}</td><td class="small">${esc(logDesc(r))}</td><td class="small muted num" style="direction:ltr">${esc(String(r.id || '').slice(0, 18))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">لا نتائج</td></tr>';
   $('#log-cnt').textContent = `${rows.length} من ${LOGV.rows.length} (إجمالي السجل ${LOGV.total})`;
 }
 async function logLoad() {
@@ -4155,7 +4159,7 @@ function vClient(r, el) {
   const rowsM = stMerge(rows), rowsXM = stMerge(rowsX);
   CST.vis = rowsXM.filter(x => !x.x).flatMap(x => x.mg ? [x.t.id, 'SJF-' + x.t.id] : [x.t.id]);
   const selRows = CST.selOn ? stAll.filter(x => CST.sel.has(x.t.id) && !x.x) : [], selBar = CST.selOn && isPriv() ? `<div class="sel-bar no-print"><div class="grow"><b>${selRows.length}</b> محددة${selRows.length ? ` · عليه <b class="num">${fmt(r2(selRows.reduce((a, x) => a + x.dr, 0)))}</b> · له <b class="num">${fmt(r2(selRows.reduce((a, x) => a + x.cr, 0)))}</b>` : ''}</div><button class="btn sm" data-act="sel-fee" data-id="${c.id}">＋ أتعاب</button><button class="btn sm pri" data-act="sel-doc" data-id="${c.id}" ${selRows.length ? '' : 'disabled'}>📄 إصدار مستند</button><button class="btn sm ghost" data-act="sel-toggle" aria-label="إنهاء">✕</button></div>` : '';
-  const rowH = ({ t, cr, dr, bal, mg }, i) => `<tr data-act="tx" data-id="${t.id}" style="cursor:pointer"><td class="c">${i + 1}</td><td class="num">${t.date}</td>
+  const rowH = ({ t, cr, dr, bal, mg }, i) => `<tr data-act="tx" data-id="${t.id}" style="cursor:pointer"><td class="c">${i + 1}</td><td class="num">${dF(t.date)}</td>
         <td><span class="stk">${esc((TYPES[t.type] || {}).s || '')}</span> ${esc(t.category || t.description || '')}${mg ? `<div class="st-mg"><div>رسوم: <b class="num">${fmt(mg.g)}</b></div><div>أتعاب: <b class="num">${fmt(mg.f)}</b></div><div class="t">إجمالي: <b class="num">${fmt(mg.g + mg.f)}</b></div></div>` : ''}${t.type === 'TAXC' ? ` — <b class="num">${fmt(+t.amount || 0)}</b> <span class="small muted">(مطالبة للمتابعة — لا تؤثر على الرصيد)</span>` : ''}${t.receiptNo ? ` <span class="small muted">إيصال ${esc(t.receiptNo)}</span>` : ''}${(d => d && d !== t.category ? `<div class="small muted">${esc(d)}</div>` : '')(t.category ? stDesc(t, c) : '')}</td>
         <td class="small src">${esc(accName(t.fromAcc || t.toAcc).replace('عهدة ', ''))}</td>
         <td class="n neg">${dr ? fmt(dr) : '<span class="z">—</span>'}</td><td class="n pos">${cr ? fmt(cr) : '<span class="z">—</span>'}</td>${showBal ? `<td class="n"><b class="${bal < 0 ? 'neg' : ''}">${fmt(bal)}</b></td>` : ''}${isPriv() ? `<td class="no-print" style="white-space:nowrap">${t.type !== 'OPENING' ? `<button class="btn sm" data-act="tx-retype" data-id="${t.id}" title="تغيير التصنيف">${icon('edit', 15)}</button>` : ''}</td>` : ''}</tr>`;
@@ -4164,7 +4168,7 @@ function vClient(r, el) {
       <div class="st-top"><div class="st-org">${LOGO ? `<img src="${LOGO}" alt="">` : '<div class="mono">م س</div>'}<div><b>مكتب محمود سالم</b><span>للمحاسبة والمراجعة وتأسيس الشركات</span></div></div>
         <div class="st-title"><b>كشف حساب عميل</b><span>${dLong(today())}</span></div></div>
       <table class="st-info"><tr><th>اسم العميل</th><td><b>${esc(c.name)}</b></td><th>رقم الموبايل</th><td class="num">${esc(c.phone || '—')}</td></tr>
-        <tr><th>تاريخ فتح الحساب</th><td class="num">${st.length ? st[0].t.date : '—'}</td><th>آخر حركة</th><td class="num">${st.length ? st[st.length - 1].t.date : '—'}</td></tr>
+        <tr><th>تاريخ فتح الحساب</th><td class="num">${st.length ? dF(st[0].t.date) : '—'}</td><th>آخر حركة</th><td class="num">${st.length ? dF(st[st.length - 1].t.date) : '—'}</td></tr>
         <tr><th>عدد الحركات</th><td>${rowsM.length}</td><th>${c.address ? 'العنوان' : 'نوع العميل'}</th><td>${esc(c.address || c.kind || '—')}</td></tr>${filtered ? `<tr><th>الفلتر</th><td colspan="3">${esc(fDesc)}</td></tr>` : ''}</table></div>
     <div class="row no-print" style="margin-bottom:8px"><a href="#clients" class="btn ghost sm"><span class="bkx">↩️</span> العملاء</a></div>
     <div class="card pad no-print ch-card">
@@ -4221,7 +4225,7 @@ function vClient(r, el) {
       <div class="note info" style="margin-bottom:10px">${icon('archive', 18)}<div>للاطلاع فقط ولا يدخل في رصيد العميل؛ لأن مدفوعات العملاء في الإكسيل لم تكن مربوطة بالعميل دائمًا (كانت تُسجّل غالبًا «وارد أ. محمود»).
       الإجمالي: رسوم <b>${money(as.fee)}</b> · نثرية <b>${money(as.misc)}</b>${as.inc ? ` · وارد مسجّل باسمه <b>${money(as.inc)}</b>` : ''}</div></div>
       <div class="card tblwrap"><table class="tbl"><thead><tr><th>التاريخ</th><th>المحاسب</th><th>البيان</th><th>المكان</th><th class="n">وارد</th><th class="n">نثرية</th><th class="n">رسوم</th></tr></thead>
-      <tbody>${arch.map(x => `<tr><td class="num">${x[ci.date]}</td><td>${esc(x[ci.member])}</td><td>${esc(x[ci.desc])}</td><td>${esc(x[ci.place])}</td>
+      <tbody>${arch.map(x => `<tr><td class="num">${dF(x[ci.date])}</td><td>${esc(x[ci.member])}</td><td>${esc(x[ci.desc])}</td><td>${esc(x[ci.place])}</td>
         <td class="n">${+x[ci.inc] ? fmt(x[ci.inc]) : ''}</td><td class="n">${+x[ci.misc] ? fmt(x[ci.misc]) : ''}</td><td class="n">${+x[ci.fee] ? fmt(x[ci.fee]) : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
   if (selBar && cliView() !== 'fu') el.insertAdjacentHTML('beforeend', selBar);
   if (cliView() === 'fu') fuApply(el, c);
@@ -4234,7 +4238,7 @@ function clientWhatsApp(id) {
       b < 0 ? `المستحق على حضراتكم: ${fmt(-b)} ج.م` : `الرصيد تحت حسابكم: ${fmt(b)} ج.م`, '', 'مع خالص الشكر.'].join('\n');
     window.open(`https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(m2)}`, '_blank'); return;
   }
-  const lines0 = stMerge(st).slice(-15).map(({ t, cr, dr, mg }) => mg ? `• ${t.date} — ${t.category || (TYPES[t.type] || {}).s}: ${stMgTxt(mg)}` : `• ${t.date} — ${t.category || (TYPES[t.type] || {}).s}${t.description && !t.category ? ' (' + t.description + ')' : ''}: ${t.type === 'TAXC' ? 'مطالبة ضرائب ' + fmt(+t.amount || 0) : cr ? '+' + fmt(cr) : '−' + fmt(dr)}`);
+  const lines0 = stMerge(st).slice(-15).map(({ t, cr, dr, mg }) => mg ? `• ${dF(t.date)} — ${t.category || (TYPES[t.type] || {}).s}: ${stMgTxt(mg)}` : `• ${dF(t.date)} — ${t.category || (TYPES[t.type] || {}).s}${t.description && !t.category ? ' (' + t.description + ')' : ''}: ${t.type === 'TAXC' ? 'مطالبة ضرائب ' + fmt(+t.amount || 0) : cr ? '+' + fmt(cr) : '−' + fmt(dr)}`);
   const lines = CST.pord === 'desc' ? lines0.slice().reverse() : lines0;
   const msg = [`السادة / ${c.name}`, 'تحية طيبة، نرسل لكم ملخص حسابكم لدى مكتب محمود سالم للمحاسبة والمراجعة:', '',
     `إجمالي المدفوع: ${fmt(s.paid + Math.max(s.opening, 0))} ج.م`, `الرسوم الحكومية: ${fmt(s.fees)} ج.م`, `مصروفات العملية: ${fmt(s.ops)} ج.م`,
@@ -4354,7 +4358,7 @@ function vAccount(r, el) {
     <div class="card pad no-print" style="margin-top:12px"><div class="chips scroll">${PERIODS.map(([k, l]) => `<button class="chip ${AS.period === k ? 'on' : ''}" data-act="as-period" data-v="${k}">${l}</button>`).join('')}</div>
       ${AS.period === 'custom' ? `<div class="fbar" style="margin-top:8px"><span class="small">من</span><input type="date" class="inp" data-as="from" value="${AS.from}"><span class="small">إلى</span><input type="date" class="inp" data-as="to" value="${AS.to}"></div>` : ''}</div>
     ${AS.tab === 'ex' && isPriv() && a.type === 'treasury' ? exclTab(from, to) : `<div class="card tblwrap" style="margin-top:12px">${rows.length ? `<table class="tbl"><thead><tr><th>التاريخ</th><th>البيان / العميل</th><th class="n">وارد</th><th class="n">صادر</th><th class="n">الرصيد</th></tr></thead><tbody>
-      ${rows.slice(-AS.limit).reverse().map(({ t, v, bal, op }) => `<tr data-act="tx" data-id="${t.id}" style="cursor:pointer"><td class="num">${t.date}</td><td>${tBadge(t.type, t.type === 'TRANSFER' ? (v > 0 ? 'وارد' : 'صرف') : '')} ${esc(op ? 'مرحّل من يومية الإكسيل' : t.type === 'TRANSFER' ? (v > 0 ? 'من ' + accName(t.fromAcc) : 'إلى ' + accName(t.toAcc)) : t.type === 'IN_OWNER' && v < 0 ? 'سحب أ. محمود إلى ' + accName(t.toAcc) + (t.description ? ' — ' + t.description : '') : (t.category || t.description || ''))}${t.clientId ? `<div class="small"><a href="#client/${t.clientId}">${esc(clientName(t.clientId))}</a></div>` : ''}</td>
+      ${rows.slice(-AS.limit).reverse().map(({ t, v, bal, op }) => `<tr data-act="tx" data-id="${t.id}" style="cursor:pointer"><td class="num">${dF(t.date)}</td><td>${tBadge(t.type, t.type === 'TRANSFER' ? (v > 0 ? 'وارد' : 'صرف') : '')} ${esc(op ? 'مرحّل من يومية الإكسيل' : t.type === 'TRANSFER' ? (v > 0 ? 'من ' + accName(t.fromAcc) : 'إلى ' + accName(t.toAcc)) : t.type === 'IN_OWNER' && v < 0 ? 'سحب أ. محمود إلى ' + accName(t.toAcc) + (t.description ? ' — ' + t.description : '') : (t.category || t.description || ''))}${t.clientId ? `<div class="small"><a href="#client/${t.clientId}">${esc(clientName(t.clientId))}</a></div>` : ''}</td>
         <td class="n pos">${!op && v > 0 ? fmt(v) : ''}</td><td class="n neg">${!op && v < 0 ? fmt(-v) : ''}</td><td class="n"><b class="${bal < 0 ? 'neg' : ''}">${fmt(bal)}</b></td></tr>`).join('')}</tbody></table>
       ${rows.length > AS.limit ? `<div class="totbar no-print"><span class="small muted">يُعرض أحدث ${AS.limit} من ${rows.length.toLocaleString('en-US')} حركة (الطباعة تشمل الكل)</span><span class="sp"></span><button class="btn sm" data-act="as-more">عرض المزيد</button><button class="btn sm" data-act="as-all">عرض الكل</button></div>` : ''}`
       : '<div class="empty">لا توجد حركات في هذه الفترة.</div>'}</div>`}${AS.tab === 'ex' && a.type === 'treasury' ? '' : legacyAccountHtml(a)}`;
@@ -4386,7 +4390,7 @@ function legacyAccountHtml(a) {
   return `<h2 class="sec">حركات يومية الإكسيل 2026 (قبل التشغيل)</h2>
     <div class="note info" style="margin-bottom:10px">${icon('archive', 18)}<div>للاطلاع وكشف الحساب. رصيدها الختامي <b>${money(bal)}</b> ج.م هو الرصيد الافتتاحي المرحّل لهذه العهدة في التطبيق. إجمالي الوارد <b>${money(inT)}</b> · إجمالي الصادر <b>${money(outT)}</b>.</div></div>
     <div class="card tblwrap"><table class="tbl"><thead><tr><th>التاريخ</th><th>البيان / الجهة</th><th class="n">وارد</th><th class="n">صادر</th><th class="n">الرصيد</th></tr></thead>
-    <tbody>${rows.slice().reverse().slice(0, lim).map(({ x, v, o, bal }) => `<tr><td class="num">${x[ci.date]}</td><td>${esc(x[ci.kind])}${x[ci.desc] ? ` <span class="small muted">${esc(x[ci.desc])}</span>` : ''}${x[ci.clientId] ? `<div class="small"><a href="#client/${x[ci.clientId]}">${esc(clientName(x[ci.clientId]))}</a></div>` : x[ci.name] ? `<div class="small muted">${esc(x[ci.name])}</div>` : ''}</td>
+    <tbody>${rows.slice().reverse().slice(0, lim).map(({ x, v, o, bal }) => `<tr><td class="num">${dF(x[ci.date])}</td><td>${esc(x[ci.kind])}${x[ci.desc] ? ` <span class="small muted">${esc(x[ci.desc])}</span>` : ''}${x[ci.clientId] ? `<div class="small"><a href="#client/${x[ci.clientId]}">${esc(clientName(x[ci.clientId]))}</a></div>` : x[ci.name] ? `<div class="small muted">${esc(x[ci.name])}</div>` : ''}</td>
       <td class="n pos">${v ? fmt(v) : ''}</td><td class="n neg">${o ? fmt(o) : ''}</td><td class="n"><b class="${bal < 0 ? 'neg' : ''}">${fmt(bal)}</b></td></tr>`).join('')}</tbody></table>
     ${rows.length > lim ? `<div class="totbar no-print"><span class="small muted">يُعرض أحدث ${lim} من ${rows.length} حركة</span><span class="sp"></span><button class="btn sm" data-act="al-more" data-id="${a.id}">عرض المزيد</button><button class="btn sm" data-act="al-all" data-id="${a.id}">عرض الكل</button></div>` : ''}</div>`;
 }
@@ -5380,14 +5384,14 @@ function vSettings(r, el) {
   if (isPriv()) push('conn', `<h2 class="sec">الاتصال بالشيت (Google Sheets)</h2>
     <div class="card pad form">
       <div class="note ${cfgOk() ? (SYNC.state === 'err' ? 'err' : 'ok') : 'info'}">${icon(cfgOk() ? 'sync' : 'info', 18)}<div>${cfgOk()
-        ? `متصل بالشيت. آخر مزامنة: ${SYNC.last ? new Date(SYNC.last).toLocaleString('ar-EG-u-nu-latn') : '—'} · بانتظار المزامنة: <b>${Q.length}</b>${SYNC.state === 'err' ? ` · <b>${esc(SYNC.msg)}</b>` : ''}`
+        ? `متصل بالشيت. آخر مزامنة: ${SYNC.last ? dtF(SYNC.last) : '—'} · بانتظار المزامنة: <b>${Q.length}</b>${SYNC.state === 'err' ? ` · <b>${esc(SYNC.msg)}</b>` : ''}`
         : `غير متصل — البيانات محفوظة على هذا الجهاز فقط${Q.length ? ` (${Q.length} عملية ستُرفع عند الربط)` : ''}. الصق رابط تطبيق الويب من Apps Script ورمز الربط.`}</div></div>
       ${fld('رابط تطبيق الويب (Web app URL)', `<input id="s-url" class="inp ltr" value="${esc(CFG.url)}" placeholder="https://script.google.com/macros/s/…/exec">`)}
       ${fld('رمز الربط (API_KEY)', `<input id="s-key" class="inp ltr" value="${esc(CFG.key)}" placeholder="نفس القيمة المكتوبة في الكود">`)}
       <div class="row wrap"><button class="btn pri" data-act="set-connect">${icon('check', 17)} حفظ واختبار الاتصال</button>
         ${cfgOk() ? `<button class="btn" data-act="set-sync">${icon('sync', 17)} مزامنة الآن</button><button class="btn" data-act="set-full">إعادة تحميل كامل من الشيت</button>` : ''}</div>
     </div>`);
-  if (FAILED.length) push('conn', `<h2 class="sec">عمليات لم تُحفظ على الشيت</h2><div class="card">${FAILED.map((f, i) => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(f.msg)}</b><div class="small muted">${esc(f.action)} · ${new Date(f.at).toLocaleString('ar-EG-u-nu-latn')}</div></div>
+  if (FAILED.length) push('conn', `<h2 class="sec">عمليات لم تُحفظ على الشيت</h2><div class="card">${FAILED.map((f, i) => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(f.msg)}</b><div class="small muted">${esc(f.action)} · ${dtF(f.at)}</div></div>
     <button class="btn sm" data-act="fail-retry" data-i="${i}">إعادة المحاولة</button><button class="btn sm danger" data-act="fail-drop" data-i="${i}">تجاهل</button></div>`).join('')}</div>`);
   if (isPriv()) { const al = alertsHtml(); push('alerts', `<h2 class="sec">🔔 تنبيهات النظام ${al.n ? `<span class="cnt">${al.n}</span>` : ''}</h2>${al.html}`); }
   push('acct', `<h2 class="sec">حسابي</h2><div class="card pad"><div class="row wrap"><div class="grow" style="flex:1 1 220px"><b>${esc(ME.name)}</b><div class="small muted">${ROLE_NAMES[ME.role]} · ${esc(accName(ME.account))}</div></div>
@@ -6777,7 +6781,7 @@ function ntManage() {
     hrPut({ ['nt_' + id]: { id, by: ME.id, at: nowIso(), text, to: sel.includes('all') ? 'all' : sel } }); toast('تم الإرسال — هيظهر لهم عند فتح البرنامج'); ntManage();
   };
 }
-const ntTs = iso => { try { return new Date(iso).toLocaleString('ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return String(iso).slice(0, 16); } };
+const ntTs = iso => { try { return dtF(iso); } catch (e) { return String(iso).slice(0, 16); } };
 function ntLog() {
   const us = liveUsers().filter(u => +u.active !== 0), L = ntAll().reverse();
   const m = modal(`<h3>📜 سجل الإشعارات المرسلة</h3>
@@ -7712,7 +7716,7 @@ function crmLogAdd(pid, text) {
 const crmDiff = (before, after) => Object.keys(after).filter(k => CRM_LBL[k] && String(before[k] || '') !== String(after[k] || '')).map(k => CRM_LBL[k]);
 const crmLogHtml = pid => {
   const cs = new Set(Object.values(CRM.c).filter(c => c.pid === pid).map(c => c.id)), L = crmLogList().filter(x => x.p === pid).reverse().slice(0, 60);
-  return `<h2 class="sec" style="margin-top:18px">🕘 سجل تعديلات العميل</h2><div class="card">${L.length ? L.map(x => `<div class="lrow" style="cursor:default;gap:8px;flex-wrap:wrap"><span class="small muted num" style="white-space:nowrap">${esc(new Date(x.t).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }))}</span><b class="small">${esc(bareName((userById(x.u) || {}).name || x.u || '—'))}</b><span class="small grow">${esc(x.x)}</span></div>`).join('') : '<div class="empty">لسه مفيش تعديلات متسجلة على العميل ده.</div>'}</div>`;
+  return `<h2 class="sec" style="margin-top:18px">🕘 سجل تعديلات العميل</h2><div class="card">${L.length ? L.map(x => `<div class="lrow" style="cursor:default;gap:8px;flex-wrap:wrap"><span class="small muted num" style="white-space:nowrap">${esc(dtF(x.t))}</span><b class="small">${esc(bareName((userById(x.u) || {}).name || x.u || '—'))}</b><span class="small grow">${esc(x.x)}</span></div>`).join('') : '<div class="empty">لسه مفيش تعديلات متسجلة على العميل ده.</div>'}</div>`;
 };
 
 /* ====== الملفات الشغالة (أقسام الشغل الجاري) ====== */
@@ -8197,7 +8201,7 @@ function docBuild(cid, k, o) {
 }
 function docText(cid, k, o) {
   const c = D.clients[cid], { rows, dr, cr, opn, net } = docData(cid, o.open), t = DOC_T[k][0] + (k === 'rcp' ? (o.rk === 'fee' ? ' أتعاب' : ' سداد') : '');
-  const L = rows.map(r => `• ${r.t.date} — ${docDesc(r)}: ${r.cr ? '+' + fmt(r.cr) : '−' + fmt(r.dr)}`);
+  const L = rows.map(r => `• ${dF(r.t.date)} — ${docDesc(r)}: ${r.cr ? '+' + fmt(r.cr) : '−' + fmt(r.dr)}`);
   return [`السادة / ${c.name}`, `نرسل لكم ${t} رقم ${o.num}:`, '', ...(k === 'rcp' ? [`استلمنا مبلغ ${fmt(o.amt)} جنيه`] : L), '',
     ...(o.open && opn ? [`رصيد مرحّل: ${fmt(Math.abs(opn))} ${opn < 0 ? '(عليكم)' : '(لكم)'}`] : []),
     ...(k === 'rcp' ? [] : [net < -0.004 ? `المستحق على حضراتكم: ${fmt(-net)} ج.م` : net > 0.004 ? `رصيد دائن لكم: ${fmt(net)} ج.م` : 'الحساب مسدَّد'])
