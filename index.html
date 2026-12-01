@@ -1003,6 +1003,8 @@ html{overscroll-behavior-y:none}
 .sumrow>div:first-child{border-inline-start:0}
 .sumrow small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
 .cr-sum small{white-space:normal;overflow:visible}
+.cr-it{cursor:pointer;border-radius:12px}.cr-it.on{background:rgba(20,150,120,.08)}
+.cr-bar{position:sticky;bottom:calc(var(--nav-h) + 10px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:8px;padding:10px 14px;margin-top:10px;box-shadow:0 8px 28px rgba(15,39,71,.16)}
 .sumrow b{display:block;font-size:clamp(12.5px,3.7vw,19px);font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr;letter-spacing:-.2px}
 .co-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}.co-t{min-width:0}.co-top-acts{display:flex;gap:8px;flex-wrap:wrap}
 .sumrow.co-sum{grid-template-columns:repeat(4,minmax(0,1fr))}.sumrow.co3{grid-template-columns:repeat(3,minmax(0,1fr))}.co-sum small{white-space:normal;font-size:11.5px;line-height:1.3}
@@ -1830,7 +1832,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261201-005000';
+const BUILD = '20261201-072000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4665,7 +4667,7 @@ let SAX = {}, _saxT = 0;
 const saxSave = () => { clearTimeout(_saxT); _saxT = setTimeout(() => { if (USE_IDB) IDB.set('sax', SAX).catch(() => { }); }, 800); };
 function saxPut(t) { const id = String(t.id); if (+t.deleted) delete SAX[id]; else SAX[id] = normTx(t); saxSave(); }
 async function saxLoad() { try { SAX = (USE_IDB && (await IDB.get('sax'))) || {}; } catch (e) { SAX = {}; } }
-const CR = { open: { sa: 1, jr: 1, sim: 1, mv: 1, lo: 1, ok: 0, ig: 0, ext: 0, st: 1 }, busy: false, lim: 40 };
+const CR = { open: { ig: 0, st: 0 }, busy: false, lim: 40, sel: new Set(), selFor: '', vals: {}, groups: {} };
 async function saxFetch() {   // تحميل كامل مرة واحدة لحركات المحاسب الذكي من الشيت
   if (!cfgOk()) return toast('البرنامج مش متصل بالشيت', 'err');
   CR.busy = true; render();
@@ -4784,55 +4786,105 @@ function crPostTo(cid, k) {
   const S = crScan(cid), r = S.rows.find(x => x.k === k); if (!r) return;
   const m = modal(`<h3>↪️ تنزيل على حساب تاني</h3><p class="small">${esc(dA(r.d))} — ${crKind(r)} <b>${money(r.a)}</b> ج.م ${esc(String(r.det || '').slice(0, 80))}</p>
     ${S.sim.length ? `<div class="small muted" style="margin:6px 0">الحسابات المشابهة:</div><div class="row wrap" style="gap:6px">${S.sim.map(s => `<button class="btn sm" data-cp="${esc(s.id)}">${esc(clientName(s.id))}</button>`).join('')}</div>` : ''}
-    <div class="search" style="margin-top:10px">${icon('search', 18)}<input id="cp-q" class="inp" placeholder="أو ابحثي عن عميل"></div>
-    <div id="cp-l" class="card" style="margin-top:8px;max-height:220px;overflow:auto"></div>
+    <div class="search" style="margin-top:10px">${icon('search', 18)}<input id="crp-q" class="inp" placeholder="أو ابحثي عن عميل"></div>
+    <div id="crp-l" class="card" style="margin-top:8px;max-height:220px;overflow:auto"></div>
     <div class="acts"><button class="btn" data-act="mclose">إلغاء</button></div>`);
-  const paint = () => { const q = m.querySelector('#cp-q').value.trim(); m.querySelector('#cp-l').innerHTML = q ? (clientSearch(q, 10).filter(x => x.id !== cid).map(x => `<div class="lrow" data-cp="${x.id}" style="cursor:pointer"><b class="grow">${esc(x.name)}</b><span class="small muted num">${esc(x.phone || '')}</span></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; };
-  m.querySelector('#cp-q').addEventListener('input', paint);
+  const paint = () => { const q = m.querySelector('#crp-q').value.trim(); m.querySelector('#crp-l').innerHTML = q ? (clientSearch(q, 10).filter(x => x.id !== cid).map(x => `<div class="lrow" data-cp="${x.id}" style="cursor:pointer"><b class="grow">${esc(x.name)}</b><span class="small muted num">${esc(x.phone || '')}</span></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; };
+  m.querySelector('#crp-q').addEventListener('input', paint);
   m.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (!b) return; closeModal(); crPost(b.dataset.cp, [r]); });
+}
+/* المراجعة: قايمة واحدة بالحركات اللي مش نازلة في حساب العميل، وانتي بتختاري اللي ينزل */
+const crEff = (t, k) => { const ty = k === 'owner' ? 'IN_CLIENT' : k === 'office' ? 'OP_EXP' : t.type, a = +t.amount || 0; return ty === 'TAXC' ? 0 : (ty === 'IN_CLIENT' || ty === 'OPENING') ? a : -a; };
+function crItems(id) {
+  const S = crScan(id), J = crJr(id, S.sim.map(x => x.id)), ign = new Set(((D.lists || {}).saIgn || []).map(String));
+  const saHit = new Map(); S.rows.forEach(r => { if (r.m && (r.st === 'other' || r.st === 'loose')) saHit.set(r.m.id, r); });
+  const out = [], seen = new Set(), add = it => { it.off = !!(it.sk && ign.has(id + '|' + it.sk)); out.push(it); };
+  J.forEach(({ k, x, c }) => {
+    if (k === 'merged') return;   // محسوبة بالفعل في الحساب الأساسي
+    if (k === 'xlmiss') { const tx = x.txs.filter(t => t.clientId && resCid(t.clientId) === c); return add({ key: 'x:' + x.b, src: 'jr', k, b: x.b, d: String((x.txs[0] || {}).date || ''), v: r2(tx.reduce((a, t) => a + crEff(t), 0)), det: String((x.txs[0] || {}).description || ''), lbl: 'صف في الإكسيل مش موجود في اليومية', rk: 'xlmiss|' + x.b }); }
+    const t = x.t; if (seen.has(t.id) || (k === 'xldiff' && resCid(t.clientId) === id)) return; seen.add(t.id);
+    add({ key: 'j:' + t.id, src: 'jr', k, t, d: t.date, v: r2(crEff(t, k)), det: t.description || t.category || '', lbl: RC_LBL[k] || '', rk: k + '|' + t.id, sa: saHit.has(t.id), alt: c !== id ? c : '' });
+  });
+  S.rows.forEach(r => {
+    if (r.st === 'miss') add({ key: 's:' + r.k, src: 'sa', r, d: r.d, v: r.dir === 'cr' ? r.a : -r.a, det: r.det, lbl: 'هتنزل ' + crKind(r) + ' بتاريخها', sk: r.k });
+    else if (r.st === 'loose' && r.m && !seen.has(r.m.id)) { seen.add(r.m.id); const k = r.m.type === 'IN_OWNER' ? 'owner' : 'nocli'; add({ key: 'j:' + r.m.id, src: 'jr', k, t: r.m, d: r.m.date, v: r2(crEff(r.m, k)), det: r.m.description || '', lbl: 'في اليومية من غير عميل', sa: true, weak: r.weak, sk: r.k }); }
+  });
+  S.sim.forEach(s => clientStatement(s.id).forEach(({ t }) => {
+    if (seen.has(t.id) || t.type === 'TAXC') return; seen.add(t.id);
+    add({ key: 'm:' + t.id, src: 'sim', grp: s.id, k: 'move', t, d: t.date, v: r2(crEff(t)), det: t.category || t.description || '', sa: saHit.has(t.id), sk: 'mv:' + t.id });
+  }));
+  return { S, items: out };
+}
+function crBarPaint(id) {
+  const n = [...CR.sel].filter(k => k in CR.vals).length, sum = [...CR.sel].reduce((a, k) => a + (CR.vals[k] || 0), 0), after = r2(cliStat(id).bal + sum);
+  const q = s => document.getElementById(s);
+  if (q('cr-n')) q('cr-n').textContent = n.toLocaleString('ar-EG');
+  if (q('cr-after')) { q('cr-after').textContent = fmt(Math.abs(after)); q('cr-after').className = 'num ' + (after < -0.004 ? 'neg' : 'pos'); }
+  if (q('cr-after-l')) q('cr-after-l').textContent = after < -0.004 ? 'عليه' : after > 0.004 ? 'له' : 'صفر';
+  ['cr-apply', 'cr-ignsel'].forEach(x => { if (q(x)) q(x).disabled = !n; });
+}
+async function crApply(id) {
+  const L = crItems(id).items.filter(x => !x.off && CR.sel.has(x.key)); if (!L.length) return toast('اختاري الحركات اللي عايزاها تنزل الأول');
+  const after = r2(cliStat(id).bal + L.reduce((a, x) => a + x.v, 0));
+  if (!(await ask(`تنزيل <b>${L.length}</b> حركة في حساب «${esc(clientName(id))}»؟<br>الرصيد هيبقى <b>${fmt(Math.abs(after))}</b> ${after < -0.004 ? 'عليه' : 'له'}.`, 'تنزيل'))) return;
+  if (!(await rcGate())) return;
+  const now = nowIso(), save = [], ign = [], imp = [];
+  L.forEach(x => {
+    if (x.src === 'sa') { const t = crPostTx(id, x.r); D.txs[t.id] = t; save.push(t); return; }
+    if (x.k === 'xlmiss') { const it = rcScan().xlmiss.find(y => y.b === x.b); if (it) it.txs.forEach(t => { if (!D.txs[t.id]) { D.txs[t.id] = t; imp.push(t.id); } }); return; }
+    const t = x.t, base = t.updatedAt || ''; if (isXL(t) && (x.k === 'move' || x.k === 'xldiff')) ign.push('xldiff|' + t.id);
+    Object.assign(t, rcPatch(x.k, t, id), { updatedAt: now, updatedBy: ME.id }); save.push({ ...t, __base: base });
+  });
+  for (let i = 0; i < save.length; i += 100) queue('saveTx', { txs: save.slice(i, i + 100) });
+  if (imp.length) { await saveData(); queue('importTx', { ids: imp }); }
+  if (ign.length) { D.lists = D.lists || {}; const R0 = D.lists.reconIgn || [], R1 = R0.concat(ign.filter(k => !R0.includes(k))); D.lists.reconIgn = R1; queue('saveLists', { lists: { reconIgn: R1 } }); }
+  CR.sel.clear(); changed(); toast(`اتنزّل ${L.length} حركة في حساب «${clientName(id)}»`); render();
+}
+function crIgnSel(id) {
+  const L = crItems(id).items.filter(x => !x.off && CR.sel.has(x.key)); if (!L.length) return;
+  const rk = L.filter(x => x.rk).map(x => x.rk), sk = L.filter(x => !x.rk && x.sk).map(x => x.sk);
+  D.lists = D.lists || {};
+  if (rk.length) { const R0 = D.lists.reconIgn || [], R1 = R0.concat(rk.filter(k => !R0.includes(k))); D.lists.reconIgn = R1; queue('saveLists', { lists: { reconIgn: R1 } }); }
+  if (sk.length) { const S0 = (D.lists.saIgn || []).map(String), S1 = S0.concat(sk.map(k => id + '|' + k).filter(k => !S0.includes(k))); D.lists.saIgn = S1; queue('saveLists', { lists: { saIgn: S1 } }); }
+  CR.sel.clear(); changed(); toast(`اتجاهلت ${L.length} حركة`); render();
 }
 function vCrev(r, el) {
   if (!isFull()) return go('home');
   const id = resCid(r.arg || ''), c = D.clients[id];
   if (!c) { el.innerHTML = '<div class="empty">العميل غير موجود.</div>'; return; }
-  const s = cliStat(id), S = crScan(id), J = crJr(id, S.sim.map(x => x.id));
-  const by = k => S.rows.filter(x => x.st === k), miss = by('miss'), oth = by('other'), loo = by('loose'), okR = by('ok'), igR = by('ign');
-  const eff = L => r2(L.reduce((a, x) => a + (x.dir === 'cr' ? x.a : -x.a), 0)), saBal = eff(S.rows), proj = r2(s.bal + eff(miss) + eff(oth) + eff(loo));
+  if (CR.selFor !== id) { CR.sel = new Set(); CR.selFor = id; }
+  const s = cliStat(id), { S, items } = crItems(id), on = items.filter(x => !x.off);
+  CR.vals = {}; on.forEach(x => { CR.vals[x.key] = x.v; });
+  [...CR.sel].forEach(k => { if (!(k in CR.vals)) CR.sel.delete(k); });
   const saN = Object.keys(SAX || {}).length + (SEED.sa || []).length, saAt = LS.get('saxAt', '');
-  const B = (v, l) => `<div><small>${l}</small><b class="num ${v < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(v))}</b><small>${v < -0.004 ? 'عليه' : v > 0.004 ? 'له' : 'صفر'}</small></div>`;
-  const cl = x => `<a href="#client/${esc(x)}">${esc(clientName(x))}</a>`;
-  const R = (body, btns) => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px;align-items:center">${body}<div class="row wrap" style="gap:6px">${btns}</div></div>`;
-  const saL = (x, more) => `<div class="grow" style="min-width:200px"><div class="small muted">${esc(dA(x.d))} · ${x.dir === 'cr' ? '<span class="pos">له (دفعة)</span>' : `<span class="neg">عليه${crIsFee(x) ? ' (أتعاب)' : ''}</span>`}</div><b class="num">${money(x.a)}</b> ج.م <span class="small">${esc(String(x.det || '').slice(0, 110))}</span>${more || ''}</div>`;
-  const txL = (t, more) => `<div class="grow" style="min-width:200px"><div class="small muted">${esc(dA(t.date))} · ${tBadge(t.type)}${rcAcc(t) ? ' · ' + esc(rcAcc(t)) : ''}</div><b class="num">${money(t.amount)}</b> ج.م <span class="small">${esc(String(t.category || t.description || '').slice(0, 110))}</span>${more || ''}</div>`;
-  const ignB = x => `<button class="btn sm ghost" data-act="cr-ign" data-c="${esc(id)}" data-k="${esc(x.k)}">تجاهل</button>`;
-  const cap = L => L.slice(0, CR.lim).join('') + (L.length > CR.lim ? `<div class="totbar"><button class="btn sm" data-act="cr-more">عرض المزيد (${L.length - CR.lim})</button></div>` : '');
-  const sec = (k, title, n, help, body, top) => n ? `<div class="card" id="cr-${k}" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="${k}"><b class="grow">${title} <span class="cnt">${n}</span></b><span class="gls"><i>${CR.open[k] ? '🔼' : '🔽'}</i></span></div>${CR.open[k] ? `${help ? `<div class="small muted" style="padding:0 14px 8px">${help}</div>` : ''}${top || ''}${body}` : ''}</div>` : '';
-  const nFee = miss.filter(crIsFee).length;
-  const bulk = (miss.length ? `<div class="row wrap" style="padding:0 14px 10px;gap:8px">${nFee ? `<button class="btn sm pri" data-act="cr-pall" data-c="${esc(id)}" data-k="fee">تنزيل الأتعاب القديمة في مواعيدها (${nFee})</button>` : ''}${miss.length > nFee || !nFee ? `<button class="btn sm" data-act="cr-pall" data-c="${esc(id)}" data-k="all">تنزيل الكل (${miss.length})</button>` : ''}</div>` : '');
-  /* كشف الحساب الصحيح (بعد التنزيل والتصحيح) */
-  const st = clientStatement(id), stL = st.slice(-CR.lim * 1).reverse();
+  const V = v => `<b class="num ${v < 0 ? 'neg' : 'pos'}">${v < 0 ? '−' : '+'}${fmt(Math.abs(v))}</b> <small class="muted">${v < 0 ? 'عليه' : 'له'}</small>`;
+  const row = x => `<div class="lrow cr-it ${CR.sel.has(x.key) ? 'on' : ''}" data-act="cr-sel" data-key="${esc(x.key)}" data-c="${esc(id)}" style="gap:10px;align-items:flex-start">
+      <input type="checkbox" tabindex="-1" ${CR.sel.has(x.key) ? 'checked' : ''} style="pointer-events:none;width:20px;height:20px;margin-top:3px;flex:none">
+      <div class="grow" style="min-width:0"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><span class="small muted num">${esc(dA(x.d))}</span>${x.t ? tBadge(x.t.type) : ''}<span class="grow"></span>${V(x.v)}</div>
+        <div class="small" style="margin-top:2px">${esc(String(x.det || '').slice(0, 120))}</div>
+        ${x.lbl ? `<div class="small muted">${esc(x.lbl)}${x.alt ? ` — الاسم أقرب لـ «${esc(clientName(x.alt))}»` : ''}</div>` : ''}
+        ${x.sa ? '<div class="small pos">✓ موجودة في المحاسب الذكي للعميل ده</div>' : ''}${x.weak ? '<div class="small" style="color:#b45309">⚠️ مكتوبة من غير اسم العميل — اتأكدي إنها نفس الدفعة</div>' : ''}</div>
+      ${x.src === 'sa' ? `<button class="btn sm ghost" data-act="cr-pto" data-c="${esc(id)}" data-k="${esc(x.r.k)}" title="تنزيل على حساب تاني">↪️</button>` : ''}</div>`;
+  const grp = (g, title, L, extra) => { if (!L.length) return ''; CR.groups[g] = L.map(x => x.key); const all = L.every(x => CR.sel.has(x.key)); return `<div class="row" style="align-items:center;gap:8px;padding:12px 14px 6px;flex-wrap:wrap"><b class="grow">${title} <span class="cnt">${L.length}</span></b><button class="btn sm ghost" data-act="cr-all" data-g="${esc(g)}" data-c="${esc(id)}">${all ? 'إلغاء التحديد' : 'تحديد الكل'}</button></div>${extra || ''}${L.slice().sort((a, b) => String(a.d).localeCompare(String(b.d))).map(row).join('')}`; };
+  CR.groups = {};
+  const jr = on.filter(x => x.src === 'jr'), sa = on.filter(x => x.src === 'sa'), simIds = [...new Set(on.filter(x => x.src === 'sim').map(x => x.grp))];
+  const body = grp('jr', '📒 من اليومية', jr)
+    + simIds.map(g => { const sx = S.sim.find(y => y.id === g) || {}; return grp('sim:' + g, `👥 في حساب «${esc(clientName(g))}»`, on.filter(x => x.grp === g), `<div class="small muted" style="padding:0 14px 6px">${esc(sx.why || 'اسم مشابه')} — لو هو نفس العميل اختاري حركاته علشان تتنقل هنا، أو <button class="btn sm" data-act="rc-merge" data-k="${esc(id)}" data-d="${esc(g)}">دمج الحساب كله هنا</button> <button class="btn sm ghost" data-act="rc-no" data-a="${esc(id)}" data-b="${esc(g)}">مش نفس العميل</button></div>`); }).join('')
+    + grp('sa', '🧾 من المحاسب الذكي', sa);
+  const offL = items.filter(x => x.off), igR = S.rows.filter(x => x.st === 'ign');
+  const st = clientStatement(id), stL = st.slice(-CR.lim).reverse();
   const stTbl = st.length ? `<div class="tblwrap" style="padding:0 6px 8px"><table class="tbl"><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${stL.map(x => `<tr data-act="tx" data-id="${esc(x.t.id)}" style="cursor:pointer"><td class="num">${esc(x.t.date)}</td><td><span class="stk">${esc((TYPES[x.t.type] || {}).s || '')}</span> ${esc(x.t.category || x.t.description || '')}</td><td class="n neg">${x.dr ? fmt(x.dr) : ''}</td><td class="n pos">${x.cr ? fmt(x.cr) : ''}</td><td class="n"><b class="${x.bal < 0 ? 'neg' : ''}">${fmt(x.bal)}</b></td></tr>`).join('')}</tbody></table>${st.length > stL.length ? `<div class="small muted" style="padding:6px 8px">ظاهر آخر ${stL.length} حركة من ${st.length} — الكشف كامل في صفحة العميل.</div>` : ''}</div>` : '<div class="empty">لا توجد حركات بعد.</div>';
   el.innerHTML = `<h1 class="pg">🧮 مراجعة رصيد العميل</h1>
-    <div class="card pad"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b class="grow" style="font-size:1.12em">${cl(id)}</b>
-      <button class="btn sm" data-act="cl-close" data-id="${esc(id)}">🔒 إغلاق الحساب</button></div>
-      <div class="sumrow cr-sum" style="margin-top:10px;grid-template-columns:repeat(${S.rows.length ? 3 : 1},minmax(0,1fr))">${B(s.bal, 'رصيد البرنامج')}${S.rows.length ? B(saBal, 'المحاسب الذكي') + B(proj, 'بعد التنزيل') : ''}</div>
-      ${S.rows.length ? `<div class="small muted" style="margin-top:6px">في المحاسب الذكي <b>${S.rows.length}</b> حركة للعميل ده: ${okR.length} نازلة صح${miss.length ? ` · <b class="neg">${miss.length}</b> مش نازلة` : ''}${oth.length ? ` · ${oth.length} في حساب مشابه` : ''}${loo.length ? ` · ${loo.length} في اليومية من غير عميل` : ''}${igR.length ? ` · ${igR.length} متجاهلة` : ''}.</div>` : ''}</div>
-    ${!saN ? `<div class="note ${saAt ? 'warn' : 'info'}" style="margin-top:12px">${icon('info', 18)}<div>${saAt ? `اتفحص الشيت يوم ${esc(dA(saAt))} ومفيهوش حركات للمحاسب الذكي. علشان المقارنة لازم كشوف المحاسب الذكي تتحمّل على البرنامج.` : 'حركات «المحاسب الذكي» مش متحمّلة على الجهاز ده. حمّليها من الشيت مرة واحدة علشان المقارنة.'}${cfgOk() ? `<div style="margin-top:8px"><button class="btn sm pri" data-act="cr-sax" ${CR.busy ? 'disabled' : ''}>${CR.busy ? '⏳ بيحمّل…' : '🔄 تحميل المحاسب الذكي من الشيت'}</button></div>` : ''}</div></div>`
-      : !S.rows.length ? `<div class="note info" style="margin-top:12px">${icon('info', 18)}<div>مفيش حركات للعميل ده في المحاسب الذكي.</div></div>` : ''}
-    ${sec('sim', 'حسابات مشابهة للعميل ده', S.sim.length, 'نفس العميل ممكن يكون متسجّل باسم تاني، فحركاته متقسمة. لو هو نفس العميل ادمجيه هنا بكل حركاته، ولو مختلف دوسي «مختلفين».', S.sim.map(x => { const ss = cliStat(x.id); return R(`<div class="grow" style="min-width:200px"><b>${cl(x.id)}</b> <span class="small muted">(${esc(x.why)})</span><div class="small muted">${ss.n || 0} حركة · الرصيد ${fmt(Math.abs(ss.bal))} ${ss.bal < -0.004 ? 'عليه' : 'له'}</div></div>`, `<button class="btn sm pri" data-act="rc-merge" data-k="${esc(id)}" data-d="${esc(x.id)}">دمج هنا</button><button class="btn sm ghost" data-act="rc-no" data-a="${esc(id)}" data-b="${esc(x.id)}">مختلفين</button>`); }).join(''))}
-    ${sec('sa', 'في المحاسب الذكي ومش نازلة في الحساب', miss.length, 'مش لاقيين لها حركة بنفس المبلغ في حساب العميل ولا في الحسابات المشابهة ولا في اليومية. «تنزيل» بيضيفها بتاريخها في حساب العميل من غير ما الخزينة تتحرك: الأتعاب بتنزل «أتعاب»، والدفعات وأي مبلغ تاني «رصيد سابق».', cap(miss.map(x => R(saL(x, ` <span class="small muted">← هتنزل ${crKind(x)}</span>`), `<button class="btn sm pri" data-act="cr-post" data-c="${esc(id)}" data-k="${esc(x.k)}">تنزيل</button><button class="btn sm" data-act="cr-pto" data-c="${esc(id)}" data-k="${esc(x.k)}">حساب تاني</button>${ignB(x)}`))), bulk)}
-    ${sec('mv', 'نازلة في حساب مشابه', oth.length, 'الحركة موجودة بنفس المبلغ، لكن في حساب عميل تاني اسمه قريب. «نقل» بيحوّلها لحساب العميل ده.', cap(oth.map(x => R(saL(x, ` <div class="small">موجودة في ${cl(x.c)}: ${esc(dA(x.m.date))} · ${tBadge(x.m.type)}</div>`), `<button class="btn sm pri" data-act="cr-mv" data-id="${esc(x.m.id)}" data-c="${esc(id)}">نقل لهنا</button>${ignB(x)}`))))}
-    ${sec('lo', 'موجودة في اليومية من غير عميل', loo.length, 'نفس المبلغ في اليومية قريب من التاريخ لكن مش مربوط بأي عميل (زي «وارد من أ. محمود»). «ربط» بيحسبها للعميل ده من غير ما الخزينة تتغير.', cap(loo.map(x => R(saL(x, ` <div class="small">في اليومية: ${esc(dA(x.m.date))} · ${tBadge(x.m.type)} — ${esc(String(x.m.description || '').slice(0, 70))}</div>${x.weak ? '<div class="small" style="color:#b45309">⚠️ مكتوب من غير اسم العميل — اتأكدي إنها نفس الدفعة قبل الربط</div>' : ''}`), `<button class="btn sm pri" data-act="cr-lnk" data-id="${esc(x.m.id)}" data-c="${esc(id)}">ربط بالعميل</button>${ignB(x)}`))))}
-    ${sec('jr', 'حركات في اليومية تخص العميل ومش في حسابه', J.length, 'من مطابقة اليومية: حركات اسم العميل (أو اسم مشابه) مكتوب فيها لكنها مش محسوبة في حسابه.', cap(J.map(({ k, x, c: sc }) => {
-      if (k === 'xlmiss') return R(`<div class="grow" style="min-width:200px"><div class="small muted">صف إكسيل ناقص من اليومية</div><b class="num">${money(x.txs.reduce((a, y) => a + (+y.amount || 0), 0))}</b> ج.م <span class="small">${esc(String((x.txs[0] || {}).description || '').slice(0, 90))}</span></div>`, `<button class="btn sm pri" data-act="rc-imp" data-b="${esc(x.b)}">ترحيل الصف</button><button class="btn sm ghost" data-act="rc-ign" data-k="xlmiss" data-id="${esc(x.b)}">تجاهل</button>`);
-      const lbl = k === 'office' ? 'تحميله على العميل' : k === 'owner' ? 'حسابه وارد للعميل' : 'ربط بالعميل', here = x.t.clientId && resCid(x.t.clientId) === id && k !== 'office' && k !== 'owner';
-      return R(txL(x.t, ` <div class="small muted">${esc(RC_LBL[k] || '')}${sc !== id ? ` — ${here ? 'في الإكسيل' : 'الاقتراح'}: ${cl(sc)}` : ''}</div>`), `${here ? '' : `<button class="btn sm pri" data-act="rc-fix" data-k="${k}" data-id="${esc(x.t.id)}" data-c="${esc(id)}">${lbl}</button>`}${sc !== id ? `<button class="btn sm" data-act="rc-fix" data-k="${k}" data-id="${esc(x.t.id)}" data-c="${esc(sc)}">على «${esc(clientName(sc))}»</button>` : ''}<button class="btn sm ghost" data-act="rc-ign" data-k="${k}" data-id="${esc(x.t.id)}">تجاهل</button>`);
-    })))}
-    ${sec('ext', 'في البرنامج ومش في المحاسب الذكي', S.extra.length, 'حركات في حساب العميل قبل آخر تاريخ في المحاسب الذكي ومش لاقيين لها مقابل فيه. ممكن تكون صح (مصروف اتسجّل بس في اليومية)، أو متكررة، أو على عميل غلط — افتحيها وراجعيها.', cap(S.extra.map(x => R(txL(x.t), `<button class="btn sm" data-act="tx" data-id="${esc(x.t.id)}">فتح</button>`))))}
-    ${sec('ok', 'نازلة صح', okR.length, '', cap(okR.map(x => R(saL(x, ` <span class="small pos">✓ ${x.pz ? 'اتنزّلت من المراجعة' : x.g ? `قصادها ${x.g.length} حركات في البرنامج` : 'نفس الحركة في البرنامج'}${x.m && resCid(x.m.clientId) !== id ? ` في حساب ${cl(resCid(x.m.clientId))}` : ''}</span>`), ''))))}
-    ${sec('ig', 'متجاهلة', igR.length, '', cap(igR.map(x => R(saL(x), `<button class="btn sm ghost" data-act="cr-unign" data-c="${esc(id)}" data-k="${esc(x.k)}">رجّعها</button>`))))}
+    <div class="card pad"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b class="grow" style="font-size:1.12em">${esc(c.name)}</b>
+      <button class="btn sm" data-act="cr-st" data-c="${esc(id)}">📄 الكشف</button><button class="btn sm" data-act="cl-close" data-id="${esc(id)}">🔒 إغلاق الحساب</button></div>
+      <div class="sumrow cr-sum" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>الرصيد دلوقتي</small><b class="num ${s.bal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(s.bal))}</b><small>${s.bal < -0.004 ? 'عليه' : s.bal > 0.004 ? 'له' : 'صفر'}</small></div><div><small>بعد تنزيل المختار</small><b id="cr-after" class="num">—</b><small id="cr-after-l">&nbsp;</small></div></div></div>
+    <div class="card" style="margin-top:12px">${on.length ? `<div class="small muted" style="padding:12px 14px 0">دي الحركات اللي مش نازلة في حساب العميل. اختاري اللي عايزاها تنزل ودوسي «تنزيل المختار»، واللي مش عايزاها اختاريها ودوسي «تجاهل».</div>${body}` : `<div class="empty">✅ مفيش حركات مش نازلة للعميل ده${saN ? '' : ' في اليومية'}.</div>`}</div>
+    ${on.length ? `<div class="cr-bar card"><div class="grow small">المختار <b id="cr-n">٠</b> حركة</div><button class="btn sm pri" id="cr-apply" data-act="cr-apply" data-c="${esc(id)}" disabled>⬇️ تنزيل المختار</button><button class="btn sm ghost" id="cr-ignsel" data-act="cr-ignsel" data-c="${esc(id)}" disabled>تجاهل</button></div>` : ''}
+    ${!saN ? `<div class="small muted" style="margin:12px 4px">${saAt ? `الشيت اتفحص يوم ${esc(dA(saAt))} ومفيهوش حركات للمحاسب الذكي.` : `للمقارنة كمان بحركات المحاسب الذكي: ${cfgOk() ? `<button class="btn sm" data-act="cr-sax" ${CR.busy ? 'disabled' : ''}>${CR.busy ? '⏳ بيحمّل…' : '🔄 تحميلها من الشيت'}</button>` : 'محتاجة البرنامج يكون متصل بالشيت.'}`}</div>` : ''}
+    ${offL.length || igR.length ? `<div class="card" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="ig"><b class="grow">متجاهلة <span class="cnt">${offL.length + igR.length}</span></b><span class="gls"><i>${CR.open.ig ? '🔼' : '🔽'}</i></span></div>${CR.open.ig ? [...offL.map(x => ({ d: x.d, v: x.v, det: x.det, sk: x.sk })), ...igR.map(x => ({ d: x.d, v: x.dir === 'cr' ? x.a : -x.a, det: x.det, sk: x.k }))].map(x => `<div class="lrow" style="cursor:default;gap:8px"><div class="grow"><span class="small muted num">${esc(dA(x.d))}</span> ${V(x.v)}<div class="small">${esc(String(x.det || '').slice(0, 100))}</div></div><button class="btn sm ghost" data-act="cr-unign" data-c="${esc(id)}" data-k="${esc(x.sk)}">رجّعها</button></div>`).join('') : ''}</div>` : ''}
     <div class="card" id="cr-st" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="st"><b class="grow">📄 كشف الحساب الصحيح</b><span class="gls"><i>${CR.open.st ? '🔼' : '🔽'}</i></span></div>
       ${CR.open.st ? `<div class="row wrap" style="gap:8px;padding:0 14px 10px"><button class="btn sm" data-act="cr-st" data-c="${esc(id)}">📄 الكشف كامل</button><button class="btn sm" data-act="cr-print" data-c="${esc(id)}">🖨️ طباعة PDF</button>${waNumber(c.phone) ? `<button class="btn sm" data-act="client-wa" data-id="${esc(id)}">${IC_WA} إرسال واتساب</button>` : ''}</div>${stTbl}` : ''}</div>`;
+  crBarPaint(id);
 }
 
 /* ====== مراجعة التكرار ====== */
@@ -8489,16 +8541,11 @@ Object.assign(ACT, {
   'cr-tog': el => { CR.open[el.dataset.k] = CR.open[el.dataset.k] ? 0 : 1; render(); },
   'cr-more': () => { CR.lim += 80; render(); },
   'cr-sax': () => saxFetch(),
-  'cr-post': el => { const r = crScan(el.dataset.c).rows.find(x => x.k === el.dataset.k); if (r) crPost(el.dataset.c, [r]); },
-  'cr-pall': async el => {
-    const cid = el.dataset.c, L = crScan(cid).rows.filter(x => x.st === 'miss' && (el.dataset.k !== 'fee' || crIsFee(x))); if (!L.length) return;
-    if (!(await ask(`تنزيل <b>${L.length}</b> ${el.dataset.k === 'fee' ? 'أتعاب قديمة' : 'حركة'} في حساب «${esc(clientName(cid))}»، كل واحدة بتاريخها؟ الإجمالي ${money(L.reduce((a, x) => a + x.a, 0))} ج.م.`, 'تنزيل'))) return;
-    crPost(cid, L, true);
-  },
+  'cr-sel': el => { const k = el.dataset.key; if (CR.sel.has(k)) CR.sel.delete(k); else CR.sel.add(k); el.classList.toggle('on', CR.sel.has(k)); const cb = el.querySelector('input[type=checkbox]'); if (cb) cb.checked = CR.sel.has(k); crBarPaint(el.dataset.c); },
+  'cr-all': el => { const L = CR.groups[el.dataset.g] || [], all = L.every(k => CR.sel.has(k)); L.forEach(k => { if (all) CR.sel.delete(k); else CR.sel.add(k); }); const y = window.scrollY; render(); window.scrollTo(0, y); },
+  'cr-apply': el => crApply(el.dataset.c),
+  'cr-ignsel': el => crIgnSel(el.dataset.c),
   'cr-pto': el => crPostTo(el.dataset.c, el.dataset.k),
-  'cr-mv': el => { const t = D.txs[el.dataset.id]; if (t) rcFix([{ k: 'move', t, c: el.dataset.c }]); },
-  'cr-lnk': el => { const t = D.txs[el.dataset.id]; if (t) rcFix([{ k: t.type === 'IN_OWNER' ? 'owner' : 'nocli', t, c: el.dataset.c }]); },
-  'cr-ign': el => crIgnore(el.dataset.c, [el.dataset.k]),
   'cr-unign': el => crIgnore(el.dataset.c, [el.dataset.k], 1),
   'cr-st': el => { FUV.v = 'st'; go('client/' + el.dataset.c); },
   'cr-print': el => { FUV.v = 'st'; go('client/' + el.dataset.c); setTimeout(() => ACT.print(), 700); }   // الطباعة من عرض «كشف الحساب»
@@ -8523,12 +8570,10 @@ const TIPS = {
   'rc-merge': ['دمج', 'دمج الاسمين في عميل واحد بكل حركاتهم.'],
   'rc-imp': ['ترحيل الصف', 'إضافة صف الإكسيل الناقص لليومية بتاريخه.'],
   'cl-close': ['إغلاق الحساب', 'يقفل حساب العميل على صفر: الرصيد الباقي له يتحسب أتعاب للمكتب، والباقي عليه يتحسب خصم للعميل.'],
-  'cr-post': ['تنزيل الحركة', 'تنزيل سطر المحاسب الذكي في حساب العميل بتاريخه (أتعاب أو رصيد سابق) من غير ما الخزينة تتحرك.'],
-  'cr-pall': ['تنزيل الكل', 'تنزيل كل السطور اللي مش نازلة مرة واحدة، كل سطر بتاريخه.'],
+  'cr-apply': ['تنزيل المختار', 'الحركات اللي اخترتيها تنزل في حساب العميل، وكل حركة بتاريخها.'],
+  'cr-ignsel': ['تجاهل', 'الحركات المختارة مش محتاجة تنزل، ومش هتظهر تاني في المراجعة.'],
+  'cr-all': ['تحديد الكل', 'تحديد كل حركات المجموعة دي أو إلغاء تحديدها.'],
   'cr-pto': ['حساب تاني', 'تنزيل السطر على حساب عميل تاني (توزيع الحركات بين الحسابات المشابهة).'],
-  'cr-mv': ['نقل لهنا', 'نقل الحركة من الحساب المشابه لحساب العميل ده.'],
-  'cr-lnk': ['ربط بالعميل', 'ربط حركة اليومية اللي من غير عميل بحساب العميل ده.'],
-  'cr-ign': ['تجاهل', 'السطر ده مش محتاج يتنزل، ومش هيظهر تاني في المراجعة.'],
   'cr-unign': ['رجّعها', 'إرجاع السطر المتجاهل للمراجعة.'],
   'cr-sax': ['تحميل المحاسب الذكي', 'تحميل حركات المحاسب الذكي المحفوظة على الشيت مرة واحدة علشان المقارنة.'],
   'cr-print': ['طباعة الكشف', 'فتح كشف حساب العميل وطباعته PDF.'],
