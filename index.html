@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-153000';
+const BUILD = '20261202-160000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -5884,7 +5884,7 @@ const ACT = {
   'log-more': () => { LOGV.limit = Math.min(LOGV.limit + 300, 1000); logLoad(); },
   'coll-add': () => { if (isPriv()) collForm(''); },
   'coll-edit': el => { if (isPriv()) collForm(el.dataset.id); },
-  'coll-inv': el => { if (isPriv()) collInv(el.dataset.id); },
+  'coll-inv': el => { const cid = resCid(el.dataset.id), x = collList().find(q => q.c === cid); if (isPriv() || (x && ME && wIds(x.w).includes(ME.id))) collInv(el.dataset.id); else toast('الفاتورة دي مش على مهامك', 'err'); },
   'co-done': el => { const id = resCid(el.dataset.id), x = collList().find(q => q.c === id); if (!x) return; collSave(collList().map(q => q.c === id ? { ...q, cd: q.cd ? null : { u: ME.id, at: nowIso() } } : q)); toast(x.cd ? 'اتلغى «تم التحصيل»' : 'تم التحصيل — ظهر للأستاذة'); render(); },
   'co-log': el => coLog(el.dataset.id),
   'ap-add': el => apForm('', { c: el.dataset.c || '', k: el.dataset.k || '', d: el.dataset.d || '' }),
