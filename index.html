@@ -1057,7 +1057,7 @@ html{overscroll-behavior-y:none}
 .sr.selr{cursor:pointer}.sr.sel{background:#eaf1ff;box-shadow:inset 3px 0 0 var(--navy)}.sck{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);background:#fff;color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px;line-height:1}.sck.on{background:var(--navy);border-color:var(--navy)}
 .sel-bar{position:fixed;inset-inline:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:40;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0f274733;padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
 .pd-sum{margin:12px 0 0 auto;width:min(360px,100%);border:1px solid #cfd6e4;border-radius:8px;overflow:hidden}.pd-sum>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:6px 10px;border-bottom:1px solid #e6eaf2}.pd-sum small{width:100%;color:#667;font-size:11px}.pd-sum .big{background:#f3f6fc;font-size:15px;font-weight:700;border-bottom:0}.pd-sum .big.neg b{color:#c0392b}
-.pd-note{margin-top:10px;font-size:12px;color:#556}.rcp{border:2px solid #0f2747;border-radius:10px;padding:14px 18px;margin:6px 0 14px;font-size:15px;line-height:2}.rcp-a{font-size:22px}
+.pd-tq{margin:6px 0 0;padding:7px 12px;border:1px dashed #9aa6bd;border-radius:8px;font-size:13px;font-weight:700;color:#0f2747;text-align:center}.rcp .pd-tq{margin:2px 0 6px;font-size:15px}.pd-note{margin-top:10px;font-size:12px;color:#556}.rcp{border:2px solid #0f2747;border-radius:10px;padding:14px 18px;margin:6px 0 14px;font-size:15px;line-height:2}.rcp-a{font-size:22px}
 .tk-sys{display:flex;align-items:center;gap:6px;cursor:pointer;background:var(--bg2,#f6f7fb);border-radius:10px;padding:8px 12px;margin-top:14px}.tk-sys i{font-style:normal;color:var(--muted)}
 .sx-sum{margin-top:10px;padding:10px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-inline-start:4px solid #c0392b}.sx-sum small{display:block;color:var(--muted);font-size:11.5px}.sx-sum b{font-size:16px}.sx-sum p{grid-column:1/-1;margin:2px 0 0}.sx-sum .bal b{font-size:18px}
 .me.meh{padding:0;border:0;background:transparent;width:38px;height:38px;border-radius:50%;color:#c7d2e6;display:grid;place-items:center;flex:none}.me.meh svg{display:block}.me.meh:active{opacity:.7}
@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-171500';
+const BUILD = '20261202-181500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3252,14 +3252,25 @@ function pdCss() {   // قواعد التقرير المطبوع (جوه @media 
 }
 async function docPdf(d) {
   await pdfLibs(); try { await document.fonts.ready; } catch (e) { }
-  const W = 794, host = document.createElement('div'); host.style.cssText = `position:fixed;left:-12000px;top:0;width:${W}px;background:#fff;padding:34px 30px;box-sizing:border-box;direction:rtl;font-family:var(--font);color:#000`;
-  const st = document.createElement('style'); st.textContent = pdCss(); document.head.appendChild(st);
+  const W = 794, host = document.createElement('div'); host.style.cssText = `position:fixed;left:-12000px;top:0;width:${W}px;background:#eceff3;padding:34px 30px;box-sizing:border-box;direction:rtl;font-family:var(--font);color:#000`;
+  const st = document.createElement('style'); st.textContent = pdCss() + `
+    .pd,.pd-wrap,.pd-wrap td{background:transparent!important}
+    .pd-t{background:#fff;border-color:#c9cfdb}
+    .pd-t tbody tr td{background:#f8f9fb!important}.pd-t tbody tr:nth-child(even) td{background:#e6eaf1!important}
+    .pd-t th{background:#2c4a73!important}
+    .pd-t tfoot td{background:#d5dcea!important;border-top:2px solid #b8975a}
+    .pd-sum{background:#fff;border:1px solid #c9cfdb}
+    .pd-sum .big{background:#fff!important;color:#0f2747!important;border-top:3px solid #b8975a}
+    .pd-sum .big span{color:#0f2747!important;font-weight:700}.pd-sum .big b{color:#0f2747!important;font-size:1.25em}
+    .pd-sum .big.neg b{color:#b91c1c!important}.pd-sum .big.pos b{color:#15803d!important}
+    .pd-info th{background:#dfe5ef!important}.pd-info td{background:#f8f9fb!important}
+    .pd-tq{background:#fff;border-color:#b8975a}.rcp{background:#fff}`; document.head.appendChild(st);
   const pa = document.createElement('div'); host.appendChild(pa); document.body.appendChild(host);
   try {
     pdRender(pa, d);
     pa.querySelectorAll('table.pd-wrap').forEach(x => { x.style.width = '100%'; });
     const pd = pa.querySelector('.pd'); if (pd) pd.style.zoom = '';
-    const cv = await html2canvas(host, { scale: 2, backgroundColor: '#fff', useCORS: true, logging: false, windowWidth: W });
+    const cv = await html2canvas(host, { scale: 2, backgroundColor: '#eceff3', useCORS: true, logging: false, windowWidth: W });
     const k = cv.width / host.offsetWidth, hr = host.getBoundingClientRect();
     const rowsB = [...host.querySelectorAll('tr,.pd-sum,.pd-note,.pd-kpis,.pd-sign,h2,.card')].map(e => Math.round((e.getBoundingClientRect().bottom - hr.top) * k)).sort((a, b) => a - b);
     const PH = Math.round(cv.width * (277 / 210)), pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
@@ -3268,9 +3279,10 @@ async function docPdf(d) {
     while (y < cv.height - 4) {
       let end = y + PH; if (end < cv.height) { const c = rowsB.filter(b => b > y + PH * 0.5 && b <= end); if (c.length) end = c[c.length - 1]; } else end = cv.height;
       const sl = document.createElement('canvas'); sl.width = cv.width; sl.height = end - y; const cx = sl.getContext('2d');
-      cx.fillStyle = '#fff'; cx.fillRect(0, 0, sl.width, sl.height); cx.drawImage(cv, 0, y, cv.width, end - y, 0, 0, cv.width, end - y);
+      cx.fillStyle = '#eceff3'; cx.fillRect(0, 0, sl.width, sl.height); cx.drawImage(cv, 0, y, cv.width, end - y, 0, 0, cv.width, end - y);
       if (wm) { const ww = sl.width * 0.62, wh = ww * (wm.height / wm.width); cx.save(); cx.globalAlpha = 0.09; cx.globalCompositeOperation = 'multiply'; cx.drawImage(wm, (sl.width - ww) / 2, Math.max(0, PH * 0.45 - wh / 2), ww, wh); cx.restore(); }
       if (pg) pdf.addPage();
+      pdf.setFillColor(236, 239, 243); pdf.rect(0, 0, 210, 297, 'F');
       pdf.addImage(sl.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 10, 210, (sl.height / cv.width) * 210, undefined, 'FAST');
       y = end; pg++; if (pg > 40) break;
     }
@@ -3310,6 +3322,15 @@ function pdRender(pa, o) {
     const pd = pa.querySelector('.pd'), n = pa.querySelectorAll('.pd-t tbody tr').length + (pa.querySelector('.pd-note') ? 2 : 0) + (pa.querySelectorAll('.pd-info tr').length > 4 ? 1 : 0);
     pd.style.zoom = n > 26 ? Math.max(0.5, 27 / n).toFixed(3) : '';
   }
+  pdAr(pa);
+}
+/* أرقام المستندات المطبوعة/PDF بالعربي (٠١٢…) والتواريخ تفضل لاتيني */
+function pdAr(root) {
+  const DT = /\d{1,2}-[A-Z][a-z]{2}-\d{4}(?: \d{2}:\d{2})?|[A-Z][a-z]{2}-\d{2,4}/g, M = '٠١٢٣٤٥٦٧٨٩';
+  const num = s => s.replace(/\d+(?:,\d{3})*(?:\.\d+)?|\d/g, x => x.replace(/\d/g, c => M[c]).replace(/,/g, '٬').replace(/\./g, '٫'));
+  const conv = v => { let o = '', k = 0, m; DT.lastIndex = 0; while ((m = DT.exec(v))) { o += num(v.slice(k, m.index)) + m[0]; k = m.index + m[0].length; } return o + num(v.slice(k)); };
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) L.push(w.currentNode);
+  L.forEach(n => { if (/\d/.test(n.nodeValue) && !(n.parentNode && /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))) n.nodeValue = conv(n.nodeValue); });
 }
 function printDoc(o) {
   let pa = document.getElementById('print-area');
@@ -4130,7 +4151,7 @@ function collInvDoc(x) {
   const info = [['العميل', `<b>${esc(c.name)}</b>`], ['رقم المستند', `<span class="num">${esc(x.dn)}</span>`], ['التاريخ', dLong(today())]]; if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
   const body = `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th>البيان</th><th style="width:120px">المبلغ</th></tr></thead><tbody><tr><td class="c">1</td><td>${esc(desc)}</td><td class="n">${nm(a.amt)}</td></tr></tbody>
     <tfoot><tr><td colspan="2">إجمالي المطالبة</td><td class="n">${nm(a.amt)}</td></tr></tfoot></table>
-    <div class="pd-sum"><div class="big neg"><span>المطلوب سداده</span><b class="num">${fmt(a.amt)}</b></div></div>${x.n && x.m !== 'amt' ? `<div class="pd-note">📝 ${esc(x.n)}</div>` : ''}
+    <div class="pd-sum"><div class="big neg"><span>المطلوب سداده</span><b class="num">${fmt(a.amt)}</b></div></div>${tqLine(a.amt)}${x.n && x.m !== 'amt' ? `<div class="pd-note">📝 ${esc(x.n)}</div>` : ''}
     <div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق. شاكرين تعاونكم.</div>`;
   const txt = [`السادة / ${c.name}`, `نرسل لكم مطالبة مالية رقم ${x.dn}:`, '', `• ${desc}: ${fmt(a.amt)} ج.م`, '', `المطلوب سداده: ${fmt(a.amt)} ج.م`, '', 'مع خالص الشكر — مكتب محمود سالم للمحاسبة والمراجعة.'].join('\n');
   return { k: 'clm', d: { title: 'مطالبة مالية', file: `مطالبة مالية - ${c.name} - ${x.dn}`, info, body }, txt };
@@ -8315,7 +8336,7 @@ function agClaimDoc(cid, num, note) {
       ${ext.length ? `<tr><td colspan="2">الإجمالي (الاتفاق + الخدمات الإضافية)</td><td class="n">${nm(o.tot)}</td></tr>` : ''}
       <tr><td colspan="2">المدفوع</td><td class="n">${nm(o.paid)}</td></tr>
       <tr><td colspan="2">المتبقي</td><td class="n">${nm(Math.max(rem, 0))}</td></tr></tfoot></table>
-    <div class="pd-sum"><div class="big ${rem > 0.004 ? 'neg' : 'pos'}"><span>${rem > 0.004 ? 'برجاء سداد' : 'لا يوجد مستحق'}</span><b class="num">${fmt(Math.max(rem, 0))}</b></div></div>
+    <div class="pd-sum"><div class="big ${rem > 0.004 ? 'neg' : 'pos'}"><span>${rem > 0.004 ? 'برجاء سداد' : 'لا يوجد مستحق'}</span><b class="num">${fmt(Math.max(rem, 0))}</b></div></div>${rem > 0.004 ? tqLine(rem) : ''}
     ${note ? `<div class="pd-note">📝 ${esc(note)}</div>` : ''}
     <div class="pd-note" style="margin-top:6px">${rem > 0.004 ? 'برجاء التكرم بسداد المبلغ المتبقي. شاكرين تعاونكم.' : 'شاكرين تعاونكم.'}</div>`;
   const txt = [`السادة / ${c.name}`, `مطالبة مالية رقم ${num}:`, '',
@@ -8420,6 +8441,41 @@ function docData(cid, withOpen) {
   return { rows, op, dr, cr, opn, net: r2(cr - dr + opn) };
 }
 const docDesc = r => { const t = r.t; let d = t.type === 'OPENING' ? 'رصيد مرحّل' : (pdDesc(t) || t.category || (TYPES[t.type] || {}).n || ''); if (r.mg) d += ` (رسوم ${fmt(r.mg.g)} + أتعاب ${fmt(r.mg.f)})`; return d; };
+/* التفقيط: المبلغ بالحروف (جنيه مصري) */
+const TQ = (() => {
+  const U = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  const T = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const H = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  const below1000 = n => { // 1..999
+    const h = Math.floor(n / 100), r = n % 100, p = [];
+    if (h) p.push(H[h]);
+    if (r) { if (r < 20) p.push(U[r]); else { const o = r % 10, t = Math.floor(r / 10); p.push(o ? U[o] + ' و' + T[t] : T[t]); } }
+    return p.join(' و');
+  };
+  // مجموعات: [مفرد، مثنى، جمع (3-10)، تمييز (11+)]
+  const G = [null, ['ألف', 'ألفان', 'آلاف', 'ألف'], ['مليون', 'مليونان', 'ملايين', 'مليون'], ['مليار', 'ملياران', 'مليارات', 'مليار']];
+  const words = n => {
+    if (n === 0) return 'صفر';
+    const parts = []; let g = 0;
+    const chunks = []; while (n > 0) { chunks.push(n % 1000); n = Math.floor(n / 1000); }
+    for (let i = chunks.length - 1; i >= 0; i--) {
+      const c = chunks[i]; if (!c) continue;
+      if (i === 0) parts.push(below1000(c));
+      else { const nm = G[i]; parts.push(c === 1 ? nm[0] : c === 2 ? nm[1] : c <= 10 ? below1000(c) + ' ' + nm[2] : below1000(c) + ' ' + nm[3]); }
+    }
+    return parts.join(' و');
+  };
+  const unit = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : (n >= 3 && n <= 10) ? few : many;
+  return (v) => {
+    v = Math.abs(Math.round((+v || 0) * 100) / 100); const e = Math.floor(v + 1e-9), q = Math.round((v - e) * 100);
+    let s = '';
+    if (e) s += (e === 1 ? 'جنيه مصري واحد' : e === 2 ? 'جنيهان مصريان' : words(e) + ' ' + ((e % 100 >= 3 && e % 100 <= 10) ? 'جنيهات مصرية' : (e % 100 >= 11 ? 'جنيهًا مصريًا' : 'جنيه مصري')));
+    if (q) s += (s ? ' و' : '') + (q === 1 ? 'قرش واحد' : q === 2 ? 'قرشان' : words(q) + ' ' + (q >= 3 && q <= 10 ? 'قروش' : 'قرشًا'));
+    if (!s) s = 'صفر جنيه مصري';
+    return 'فقط ' + s + ' لا غير';
+  };
+})();
+const tqLine = v => `<div class="pd-tq">${esc(TQ(v))}</div>`;
 function docBuild(cid, k, o) {
   const c = D.clients[cid], D0 = docData(cid, o.open), { rows, op, dr, cr, opn, net } = D0, due = net < -0.004, nm = (v) => `<span class="num">${fmt(v)}</span>`;
   const info = [['العميل', `<b>${esc(c.name)}</b>`], ['رقم المستند', `<span class="num">${esc(o.num)}</span>`], ['التاريخ', dLong(today())]];
@@ -8430,7 +8486,7 @@ function docBuild(cid, k, o) {
   let body = '';
   if (k === 'rcp') {
     const items = rows.filter(r => o.rk === 'fee' ? r.t.type === 'FEE' || r.mg : (r.cr > 0 || r.dr > 0));
-    body = `<div class="rcp"><p>استلمنا من السادة / <b>${esc(c.name)}</b></p><p>مبلغ وقدره: <b class="num rcp-a">${fmt(o.amt)}</b> جنيه مصري</p>
+    body = `<div class="rcp"><p>استلمنا من السادة / <b>${esc(c.name)}</b></p><p>مبلغ وقدره: <b class="num rcp-a">${fmt(o.amt)}</b> جنيه مصري</p><p class="pd-tq">${esc(TQ(o.amt))}</p>
       <p>وذلك ${o.rk === 'fee' ? 'أتعاب عن' : 'سدادًا عن'}: ${items.length ? items.map(r => esc(docDesc(r))).join('، ') : '—'}</p>${note}</div>
       ${items.length ? `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th style="width:112px">التاريخ</th><th>البيان</th><th style="width:100px">المبلغ</th></tr></thead><tbody>${items.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c" style="white-space:nowrap"><span class="num">${esc(dA(r.t.date))}</span></td><td>${esc(docDesc(r))}</td><td class="n">${nm(r.cr || r.dr)}</td></tr>`).join('')}</tbody></table>` : ''}`;
   } else if (k === 'st') {
@@ -8438,7 +8494,7 @@ function docBuild(cid, k, o) {
       ${op.length ? `<tr class="tot"><td class="c">—</td><td></td><td>رصيد مرحّل</td><td class="n">${opn < 0 ? nm(-opn) : ''}</td><td class="n">${opn > 0 ? nm(opn) : ''}</td></tr>` : ''}
       ${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c" style="white-space:nowrap"><span class="num">${esc(dA(r.t.date))}</span></td><td>${esc(docDesc(r))}</td><td class="n">${r.dr ? nm(r.dr) : ''}</td><td class="n">${r.cr ? nm(r.cr) : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="3">الإجمالي (${rows.length} حركة)</td><td class="n">${nm(r2(dr + (opn < 0 ? -opn : 0)))}</td><td class="n">${nm(r2(cr + (opn > 0 ? opn : 0)))}</td></tr></tfoot></table>
-      <div class="pd-sum"><div class="big ${due ? 'neg' : ''}"><span>${due ? 'المستحق على العميل' : net > 0.004 ? 'رصيد دائن للعميل' : 'الصافي'}</span><b class="num">${fmt(Math.abs(net))}</b></div></div>${note}
+      <div class="pd-sum"><div class="big ${due ? 'neg' : ''}"><span>${due ? 'المستحق على العميل' : net > 0.004 ? 'رصيد دائن للعميل' : 'الصافي'}</span><b class="num">${fmt(Math.abs(net))}</b></div></div>${Math.abs(net) > 0.004 ? tqLine(net) : ''}${note}
       <div class="pd-note" style="margin-top:6px">كشف جزئي: يشمل الحركات المذكورة فقط، وليس الرصيد الكلي للحساب.</div>`;
   } else {
     const it = rows.filter(r => r.dr > 0), pd = rows.filter(r => r.cr > 0), tot = r2(it.reduce((a, r) => a + r.dr, 0)), paid = r2(pd.reduce((a, r) => a + r.cr, 0));
@@ -8446,7 +8502,7 @@ function docBuild(cid, k, o) {
       ${it.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(docDesc(r))}</td><td class="c" style="white-space:nowrap"><span class="num">${esc(dA(r.t.date))}</span></td><td class="n">${nm(r.dr)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="3">إجمالي ${k === 'inv' ? 'الفاتورة' : 'المطالبة'}</td><td class="n">${nm(tot)}</td></tr></tfoot></table>
       <div class="pd-sum">${op.length && o.open ? `<div><span>رصيد سابق مرحّل ${opn < 0 ? '(عليه)' : '(له)'}</span><b class="num">${fmt(Math.abs(opn))}</b></div>` : ''}${paid ? `<div><span>المسدّد</span><b class="num">${fmt(paid)}</b>${pd.map(r => `<small>${esc(dA(r.t.date))} — ${esc(docDesc(r))}: ${fmt(r.cr)}</small>`).join('')}</div>` : ''}
-        <div class="big ${due ? 'neg' : ''}"><span>${due ? (k === 'clm' ? 'المطلوب سداده' : 'المتبقي') : net > 0.004 ? 'رصيد دائن للعميل' : 'الحساب مسدَّد'}</span><b class="num">${fmt(Math.abs(net))}</b></div></div>${note}
+        <div class="big ${due ? 'neg' : ''}"><span>${due ? (k === 'clm' ? 'المطلوب سداده' : 'المتبقي') : net > 0.004 ? 'رصيد دائن للعميل' : 'الحساب مسدَّد'}</span><b class="num">${fmt(Math.abs(net))}</b></div></div>${Math.abs(net) > 0.004 ? tqLine(net) : ''}${note}
       ${k === 'clm' && due ? `<div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق${o.due ? ' في موعد أقصاه ' + esc(dA(o.due)) : ''}. شاكرين تعاونكم.</div>` : ''}`;
   }
   return { title: DOC_T[k][0] + (k === 'rcp' ? (o.rk === 'fee' ? ' أتعاب' : ' سداد') : ''), file: `${DOC_T[k][0]}${k === 'rcp' ? (o.rk === 'fee' ? ' أتعاب' : ' سداد') : ''} - ${c.name} - ${o.num}`, info, body };
