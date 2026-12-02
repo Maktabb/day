@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-085000';
+const BUILD = '20261202-090000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -1970,7 +1970,9 @@ function onOpError(op, res) {
   }
   toast('تعذر حفظ عملية على الشيت — راجع الإعدادات', 'err');
 }
-const normTx = t => ({ ...t, amount: +t.amount || 0, deleted: +t.deleted || 0, approved: (t.approved === '' || t.approved == null) ? 1 : +t.approved });
+/* عبارة «المحاسب الذكي» ما تظهرش للعميل في أي كشف: بتتشال من التصنيف والبيان */
+const noSA = v => /المحاسب\s+الذكي/.test(v || '') ? String(v).replace(/\s*[\(\[]?\s*(?:من\s+|مع\s+)?(?:كشف\s+)?المحاسب\s+الذكي(?:\s+حتى[^)\]]*)?\s*[\)\]]?/g, '').replace(/\s{2,}/g, ' ').replace(/[\s—\-]+$/, '').trim() : v;
+const normTx = t => ({ ...t, amount: +t.amount || 0, deleted: +t.deleted || 0, approved: (t.approved === '' || t.approved == null) ? 1 : +t.approved, category: noSA(t.category), description: noSA(t.description) });
 const normClient = c => ({ ...c, active: c.active === '' || c.active === undefined ? 1 : +c.active });
 const _sig = o => JSON.stringify(o);
 function mergeServer(res) {
@@ -4772,9 +4774,9 @@ const crKind = r => r.dir === 'cr' ? 'دفعة' : crIsFee(r) ? 'أتعاب' : '�
 /* السطر بيتنزل بتاريخه من غير ما الخزينة تتحرك: الأتعاب «أتعاب»، والدفعة أو أي مبلغ تاني «رصيد سابق» */
 function crPostTx(cid, r) {
   const now = nowIso(), b = { id: uid('T'), date: r.d || today(), fromAcc: '', toAcc: '', clientId: cid, payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'SAP-' + r.k, userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now };
-  if (r.dir === 'cr') return { ...b, type: 'OPENING', amount: r.a, category: 'دفعة سابقة (المحاسب الذكي)', description: r.det || '' };
-  if (crIsFee(r)) return { ...b, type: 'FEE', amount: r.a, category: String(r.det || 'أتعاب').slice(0, 80), description: 'من كشف المحاسب الذكي' };
-  return { ...b, type: 'OPENING', amount: -r.a, category: 'رصيد سابق (المحاسب الذكي)', description: r.det || '' };
+  if (r.dir === 'cr') return { ...b, type: 'OPENING', amount: r.a, category: 'دفعة سابقة', description: r.det || '' };
+  if (crIsFee(r)) return { ...b, type: 'FEE', amount: r.a, category: String(r.det || 'أتعاب').slice(0, 80), description: '' };
+  return { ...b, type: 'OPENING', amount: -r.a, category: 'رصيد سابق', description: r.det || '' };
 }
 async function crPost(cid, rows, sure) {
   rows = rows.filter(r => r && r.st === 'miss'); if (!rows.length || !D.clients[cid]) return;
@@ -4855,7 +4857,7 @@ function crAlignPlan(id) {
     if (old.length && ws < '9999') {   // الكشف بيبدأ قبل البرنامج: رصيد سابق واحد + مقارنة الفترة المشتركة
       mode = 'win'; S = mk(neu); run(S);
       const net = r2(old.reduce((a, x) => a + x.cr - x.dr, 0)), has = hasPre;
-      if (net !== 0 && !has) { const d0 = new Date(ws + 'T12:00:00'); d0.setDate(d0.getDate() - 1); pre = { k: 'PRE', d: d0.toLocaleDateString('en-CA'), dir: net > 0 ? 'cr' : 'dr', a: Math.abs(net), det: 'رصيد سابق قبل ' + dF(ws) + ' (من كشف المحاسب الذكي)', st: 'miss' }; }
+      if (net !== 0 && !has) { const d0 = new Date(ws + 'T12:00:00'); d0.setDate(d0.getDate() - 1); pre = { k: 'PRE', d: d0.toLocaleDateString('en-CA'), dir: net > 0 ? 'cr' : 'dr', a: Math.abs(net), det: 'رصيد سابق قبل ' + dF(ws) + '', st: 'miss' }; }
     } else mode = 'settle';
   }
   const miss = mode === 'settle' ? [] : S.filter(x => !x.m).map(x => ({ k: x.a.k, d: x.a.d, dir: x.e > 0 ? 'cr' : 'dr', a: Math.abs(x.e), det: x.a.det, typ: x.a.typ, st: 'miss' }));
@@ -4880,7 +4882,7 @@ async function crAlign(id) {
   if (!ok) return;
   if (!(await rcGate())) return;
   const txs = miss.map(r => crPostTx(id, r));
-  if (Math.abs(settle) >= 0.005) { const now = nowIso(); txs.push({ id: uid('T'), date: cut, type: 'OPENING', amount: settle, fromAcc: '', toAcc: '', clientId: id, category: 'تسوية', description: 'تسوية مع كشف المحاسب الذكي حتى ' + dA(cut), payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'SAS-' + cut, userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now }); }
+  if (Math.abs(settle) >= 0.005) { const now = nowIso(); txs.push({ id: uid('T'), date: cut, type: 'OPENING', amount: settle, fromAcc: '', toAcc: '', clientId: id, category: 'تسوية', description: 'تسوية حتى ' + dA(cut), payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'SAS-' + cut, userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now }); }
   txs.forEach(x => { D.txs[x.id] = x; });
   for (let i = 0; i < txs.length; i += 100) queue('saveTx', { txs: txs.slice(i, i + 100) });
   changed(); toast(`اتضبط الحساب: ${miss.length} حركة${Math.abs(settle) >= 0.005 ? ' + تسوية' : ''}`); render();
