@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-063000';
+const BUILD = '20261202-070000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4670,7 +4670,10 @@ function clClose(id) {
 let SAX = {}, _saxT = 0;
 const saxSave = () => { clearTimeout(_saxT); _saxT = setTimeout(() => { if (USE_IDB) IDB.set('sax', SAX).catch(() => { }); }, 800); };
 function saxPut(t) { const id = String(t.id); if (+t.deleted) delete SAX[id]; else SAX[id] = normTx(t); saxSave(); }
-async function saxLoad() { try { SAX = (USE_IDB && (await IDB.get('sax'))) || {}; } catch (e) { SAX = {}; } }
+/* كشوف المحاسب الذكي المرفوعة كملفات (عميل: [[تاريخ، عليه، له، بيان]]) — بتتضاف لمصدر المقارنة */
+const SA_FILES = {"C0288": [["2026-07-09", 113.0, 0, "رسوم حجز اسم الشركة"], ["2026-07-13", 120.0, 0, "استلام ورق من عبود"], ["2026-07-14", 0, 15000.0, "فودافون كاش"], ["2026-07-14", 1000.0, 0, "توقيع الكترونى"], ["2026-07-16", 250.0, 0, "فلاشه"], ["2026-07-16", 10090.0, 0, "رسم Vip"], ["2026-07-29", 1001.0, 0, "ايداع رأس المال"], ["2026-07-30", 210.0, 0, "شهادة بنكية"], ["2026-07-30", 1000.0, 0, "شهر عقارى"], ["2026-07-30", 1204.0, 0, "تأسيس"], ["2026-08-02", 2510.0, 0, "غرفة صناعية"], ["2026-08-02", 113.0, 0, "عدم التباس"], ["2026-08-03", 296.0, 0, "مستخرج"], ["2026-08-04", 510.0, 0, "نشر تأسيس"], ["2026-08-09", 0, 10000.0, "تحويل فودافون كاش"], ["2026-08-13", 530.0, 0, "توثيق مسخرج خارجية"], ["2026-08-15", 410.0, 0, "صيحفة الخارجية"], ["2026-08-16", 105.0, 0, "ختم سجل للخارجية"], ["2026-08-16", 296.0, 0, "مستخرج"], ["2026-08-18", 850.0, 0, "تصديق صحيفة خارجية"], ["2026-08-18", 12000.0, 0, "اتعاب تأسيس الشركة والتصديق مستندات الخارجية"], ["2026-08-18", 0, 7000.0, "تحويل بنكى"], ["2026-09-06", 0, 10000.0, "تحويل فودافون كاش"], ["2026-09-10", 296.0, 0, "مستخرج"], ["2026-09-14", 1235.0, 0, "اعتماد ج غير عاديه"], ["2026-09-20", 20.0, 0, "شهر عقارى"], ["2026-09-28", 1670.0, 0, "غرفة تجارية"], ["2026-09-29", 1940.0, 0, "غرفة صناعية"], ["2026-10-01", 0, 10000.0, "تحويل فودافون كاش"], ["2026-10-05", 325.0, 0, "تأشير سجل"], ["2026-10-11", 296.0, 0, "مستخرج"], ["2026-10-13", 560.0, 0, "نشر صحيفة مجمعة"], ["2026-10-21", 8000.0, 0, "اتعاب المكتب"], ["2026-10-29", 20.0, 0, "استلام ورق"], ["2026-10-31", 5000.0, 0, "رد باقي الحساب"]]};
+function saxFiles() { Object.keys(SA_FILES).forEach(cid => SA_FILES[cid].forEach((r, i) => { const id = 'SAF' + cid + '-' + i, cr = +r[2] || 0, dr = +r[1] || 0; SAX[id] = normTx({ id, date: r[0], clientId: cid, type: cr > 0 ? 'IN_CLIENT' : (CR_FEE.test(r[3]) ? 'FEE' : 'GOV_FEE'), amount: cr > 0 ? cr : dr, category: r[3], description: '', deleted: 0 }); })); }
+async function saxLoad() { try { SAX = (USE_IDB && (await IDB.get('sax'))) || {}; } catch (e) { SAX = {}; } saxFiles(); }
 const CR = { open: { ig: 0, st: 0 }, busy: false, lim: 40, sel: new Set(), selFor: '', vals: {}, groups: {} };
 async function saxFetch() {   // تحميل كامل مرة واحدة لحركات المحاسب الذكي من الشيت
   if (!cfgOk()) return toast('البرنامج مش متصل بالشيت', 'err');
@@ -4678,7 +4681,7 @@ async function saxFetch() {   // تحميل كامل مرة واحدة لحرك�
   try {
     const res = await apiGet('all', {});
     if (!res.ok) throw new Error(res.error || 'خطأ');
-    SAX = {}; (res.transactions || []).forEach(t => { if (/^SA\d/.test(String(t.id)) && !+t.deleted) SAX[String(t.id)] = normTx(t); });
+    SAX = {}; saxFiles(); (res.transactions || []).forEach(t => { if (/^SA\d/.test(String(t.id)) && !+t.deleted) SAX[String(t.id)] = normTx(t); });
     if (USE_IDB) await IDB.set('sax', SAX).catch(() => { });
     LS.set('saxAt', today()); VER++;
     const n = Object.keys(SAX).length;
@@ -4827,6 +4830,38 @@ function crBarPaint(id) {
   if (q('cr-after-l')) q('cr-after-l').textContent = after < -0.004 ? 'عليه' : after > 0.004 ? 'له' : 'صفر';
   ['cr-apply', 'cr-ignsel'].forEach(x => { if (q(x)) q(x).disabled = !n; });
 }
+/* ضبط الحساب على كشف المحاسب الذكي: بينزل الناقص، واي فرق باقي بيتسجل «تسوية»؛ حركات البرنامج بعد آخر تاريخ في الكشف بتفضل زي ما هي */
+function crAlignPlan(id) {
+  const A = crSA(id); if (!A.length) return null;
+  const cut = A.reduce((m, x) => x.d > m ? x.d : m, ''), target = r2(A.reduce((a, x) => a + x.cr - x.dr, 0));
+  const P = clientStatement(id).filter(x => x.t.date <= cut).map(x => ({ t: x.t, e: r2(x.cr - x.dr), u: 0 })).filter(x => x.e !== 0);
+  const S = A.map(a => ({ a, e: r2(a.cr - a.dr), m: 0 })).filter(x => x.e !== 0);
+  const dd = (a, b) => Math.abs(new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00'));
+  S.forEach(s => { const p = P.find(p => !p.u && p.e === s.e && p.t.date === s.a.d); if (p) { p.u = 1; s.m = 1; } });
+  S.forEach(s => { if (s.m) return; const c = P.filter(p => !p.u && p.t.date === s.a.d && Math.sign(p.e) === Math.sign(s.e)); for (let i = 0; i < c.length && !s.m; i++) for (let j = i + 1; j < c.length; j++) if (r2(c[i].e + c[j].e) === s.e) { c[i].u = c[j].u = 1; s.m = 1; break; } });
+  S.forEach(s => { if (s.m) return; let b = null; P.forEach(p => { if (!p.u && p.e === s.e && (!b || dd(p.t.date, s.a.d) < dd(b.t.date, s.a.d))) b = p; }); if (b) { b.u = 1; s.m = 1; } });
+  const miss = S.filter(x => !x.m).map(x => ({ k: x.a.k, d: x.a.d, dir: x.e > 0 ? 'cr' : 'dr', a: Math.abs(x.e), det: x.a.det, typ: x.a.typ, st: 'miss' }));
+  const after = r2(P.reduce((a, p) => a + p.e, 0) + miss.reduce((a, r) => a + (r.dir === 'cr' ? r.a : -r.a), 0)), settle = r2(target - after);
+  const extra = P.filter(p => !p.u && !/^SAS-/.test(String(p.t.batchId)));
+  return { cut, target, miss, settle, extra, bal: r2(cliStat(id).bal) };
+}
+async function crAlign(id) {
+  const Pn = crAlignPlan(id); if (!Pn) return toast('مفيش كشف محاسب ذكي للعميل ده', 'err');
+  const { cut, target, miss, settle, extra, bal } = Pn, nb = r2(bal + miss.reduce((a, r) => a + (r.dir === 'cr' ? r.a : -r.a), 0) + settle);
+  if (!miss.length && Math.abs(settle) < 0.005) return toast('الحساب متطابق مع كشف المحاسب الذكي ✅');
+  const L = r => `<div class="small">• ${esc(dA(r.d))} — ${crKind(r)} <b>${fmt(r.a)}</b> ${esc(String(r.det || '').slice(0, 50))}</div>`;
+  const ok = await ask(`ضبط حساب «${esc(clientName(id))}» على كشف المحاسب الذكي (حتى ${esc(dA(cut))}، رصيده <b>${fmt(Math.abs(target))}</b> ${target < 0 ? 'عليه' : 'له'}):<br>
+    ${miss.length ? `<div style="margin:8px 0"><b>هتتنزل ${miss.length} حركة ناقصة:</b>${miss.map(L).join('')}</div>` : ''}
+    ${Math.abs(settle) >= 0.005 ? `<div style="margin:8px 0"><b>تسوية ${fmt(Math.abs(settle))} ${settle > 0 ? 'له' : 'عليه'}</b> بتاريخ ${esc(dA(cut))} علشان الفرق الباقي${extra.length ? ` (حركات في البرنامج مش في الكشف: ${extra.map(p => fmt(Math.abs(p.e)) + ' ' + esc(String(p.t.category || p.t.description || '').slice(0, 20))).join('، ')})` : ''}</div>` : ''}
+    الرصيد بعد الضبط: <b>${fmt(Math.abs(nb))}</b> ${nb < -0.004 ? 'عليه' : 'له'}. الحركات بعد ${esc(dA(cut))} المسجلة من البرنامج مش هتتغير.`, 'ضبط');
+  if (!ok) return;
+  if (!(await rcGate())) return;
+  const txs = miss.map(r => crPostTx(id, r));
+  if (Math.abs(settle) >= 0.005) { const now = nowIso(); txs.push({ id: uid('T'), date: cut, type: 'OPENING', amount: settle, fromAcc: '', toAcc: '', clientId: id, category: 'تسوية', description: 'تسوية مع كشف المحاسب الذكي حتى ' + dA(cut), payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'SAS-' + cut, userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now }); }
+  txs.forEach(x => { D.txs[x.id] = x; });
+  for (let i = 0; i < txs.length; i += 100) queue('saveTx', { txs: txs.slice(i, i + 100) });
+  changed(); toast(`اتضبط الحساب: ${miss.length} حركة${Math.abs(settle) >= 0.005 ? ' + تسوية' : ''}`); render();
+}
 async function crApply(id) {
   const L = crItems(id).items.filter(x => !x.off && CR.sel.has(x.key)); if (!L.length) return toast('اختاري الحركات اللي عايزاها تنزل الأول');
   const after = r2(cliStat(id).bal + L.reduce((a, x) => a + x.v, 0));
@@ -4884,6 +4919,7 @@ function vCrev(r, el) {
       <div class="sumrow cr-sum" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>الرصيد دلوقتي</small><b class="num ${s.bal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(s.bal))}</b><small>${s.bal < -0.004 ? 'عليه' : s.bal > 0.004 ? 'له' : 'صفر'}</small></div><div><small>بعد تنزيل المختار</small><b id="cr-after" class="num">—</b><small id="cr-after-l">&nbsp;</small></div></div></div>
     <div class="card" style="margin-top:12px">${on.length ? `<div class="small muted" style="padding:12px 14px 0">دي الحركات اللي مش نازلة في حساب العميل. اختاري اللي عايزاها تنزل ودوسي «تنزيل المختار»، واللي مش عايزاها اختاريها ودوسي «تجاهل».</div>${body}` : `<div class="empty">✅ مفيش حركات مش نازلة للعميل ده${saN ? '' : ' في اليومية'}.</div>`}</div>
     ${on.length ? `<div class="cr-bar card"><div class="grow small">المختار <b id="cr-n">٠</b> حركة</div><button class="btn sm pri" id="cr-apply" data-act="cr-apply" data-c="${esc(id)}" disabled>⬇️ تنزيل المختار</button><button class="btn sm ghost" id="cr-ignsel" data-act="cr-ignsel" data-c="${esc(id)}" disabled>تجاهل</button></div>` : ''}
+    ${crSA(id).length ? `<div class="card pad" style="margin-top:12px"><div class="small muted" style="margin-bottom:8px">ضبط الحساب كله على كشف المحاسب الذكي: بينزل الناقص، واي فرق باقي بيتسجل «تسوية»، وحركات البرنامج اللي بعد آخر تاريخ في الكشف بتفضل زي ما هي.</div><button class="btn pri" data-act="cr-align" data-c="${esc(id)}">🎯 ضبط الحساب على الكشف</button></div>` : ''}
     ${!saN ? `<div class="small muted" style="margin:12px 4px">${saAt ? `الشيت اتفحص يوم ${esc(dA(saAt))} ومفيهوش حركات للمحاسب الذكي.` : `للمقارنة كمان بحركات المحاسب الذكي: ${cfgOk() ? `<button class="btn sm" data-act="cr-sax" ${CR.busy ? 'disabled' : ''}>${CR.busy ? '⏳ بيحمّل…' : '🔄 تحميلها من الشيت'}</button>` : 'محتاجة البرنامج يكون متصل بالشيت.'}`}</div>` : ''}
     ${offL.length || igR.length ? `<div class="card" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="ig"><b class="grow">متجاهلة <span class="cnt">${offL.length + igR.length}</span></b><span class="gls"><i>${CR.open.ig ? '🔼' : '🔽'}</i></span></div>${CR.open.ig ? [...offL.map(x => ({ d: x.d, v: x.v, det: x.det, sk: x.sk })), ...igR.map(x => ({ d: x.d, v: x.dir === 'cr' ? x.a : -x.a, det: x.det, sk: x.k }))].map(x => `<div class="lrow" style="cursor:default;gap:8px"><div class="grow"><span class="small muted num">${esc(dA(x.d))}</span> ${V(x.v)}<div class="small">${esc(String(x.det || '').slice(0, 100))}</div></div><button class="btn sm ghost" data-act="cr-unign" data-c="${esc(id)}" data-k="${esc(x.sk)}">رجّعها</button></div>`).join('') : ''}</div>` : ''}
     <div class="card" id="cr-st" style="margin-top:12px"><div class="row" style="align-items:center;gap:8px;padding:12px 14px;cursor:pointer" data-act="cr-tog" data-k="st"><b class="grow">📄 كشف الحساب الصحيح</b><span class="gls"><i>${CR.open.st ? '🔼' : '🔽'}</i></span></div>
@@ -8549,6 +8585,7 @@ Object.assign(ACT, {
   'cr-tog': el => { CR.open[el.dataset.k] = CR.open[el.dataset.k] ? 0 : 1; render(); },
   'cr-more': () => { CR.lim += 80; render(); },
   'cr-sax': () => saxFetch(),
+  'cr-align': el => crAlign(el.dataset.c),
   'cr-sel': el => { const k = el.dataset.key; if (CR.sel.has(k)) CR.sel.delete(k); else CR.sel.add(k); el.classList.toggle('on', CR.sel.has(k)); const cb = el.querySelector('input[type=checkbox]'); if (cb) cb.checked = CR.sel.has(k); crBarPaint(el.dataset.c); },
   'cr-all': el => { const L = CR.groups[el.dataset.g] || [], all = L.every(k => CR.sel.has(k)); L.forEach(k => { if (all) CR.sel.delete(k); else CR.sel.add(k); }); const y = window.scrollY; render(); window.scrollTo(0, y); },
   'cr-apply': el => crApply(el.dataset.c),
@@ -8583,6 +8620,7 @@ const TIPS = {
   'cr-all': ['تحديد الكل', 'تحديد كل حركات المجموعة دي أو إلغاء تحديدها.'],
   'cr-pto': ['حساب تاني', 'تنزيل السطر على حساب عميل تاني (توزيع الحركات بين الحسابات المشابهة).'],
   'cr-unign': ['رجّعها', 'إرجاع السطر المتجاهل للمراجعة.'],
+  'cr-align': ['ضبط الحساب على الكشف', 'تنزيل الحركات الناقصة وتسجيل اي فرق باقي كتسوية، علشان الحساب يطابق كشف المحاسب الذكي.'],
   'cr-sax': ['تحميل المحاسب الذكي', 'تحميل حركات المحاسب الذكي المحفوظة على الشيت مرة واحدة علشان المقارنة.'],
   'cr-print': ['طباعة الكشف', 'فتح كشف حساب العميل وطباعته PDF.'],
   'rc-office': ['مصروف مكتب', 'الحركة مصروف عمومي على المكتب مش على عميل: تتحوّل لمصروف عمومي، ورصيد العهدة ما يتغيرش.'],
