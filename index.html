@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-193000';
+const BUILD = '20261202-203000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4074,7 +4074,7 @@ function printTaxc() {
     foot: [['الإجمالي (' + L.length + ' مطالبة)', 6], null, null, null, null, null, `<b>${fmt(tot)}</b>`] });
 }
 function collForm(id) {
-  const cur = collList().find(q => q.c === id) || {}; let pick = id || '', mode = cur.m === 'doc' ? 'pick' : (cur.m || 'bal'); const pk = new Set(cur.m === 'doc' ? (cur.ids || []) : []);
+  const cur = collList().find(q => q.c === id) || {}; let pick = id || '', mode = cur.m === 'doc' ? 'pick' : (cur.m || 'bal'); const pk = new Set(cur.m === 'doc' ? (cur.ids || []) : []); let dk = cur.dk || 'inv', opOn = !!(cur.m === 'doc' && cur.op);
   const users = liveUsers().filter(u => +u.active !== 0), w0 = cur.w || '';
   const m = modal(`<h3>${icon('wallet', 20)} ${id ? 'التحصيل' : 'إضافة عميل للتحصيل'}</h3>
     ${id ? `<p><b>${esc(clientName(id))}</b></p>` : fld('العميل', `<div class="search">${icon('search', 18)}<input id="cl-q" class="inp" placeholder="ابحث عن العميل"></div><div id="cl-l" class="card" style="margin-top:8px;max-height:200px;overflow:auto"></div><div id="cl-p" class="small" style="margin-top:6px"></div>`)}
@@ -4091,13 +4091,14 @@ function collForm(id) {
       ${(bc => bc.agree && bc.tot > 0 ? chip('agbal', `تحصيل باقي الرصيد المتفق عليه <b class="num">${fmt(Math.max(bc.agBal, 0))}</b> ج <small class="muted">(الاتفاق ${fmt(bc.tot)} − المدفوع ${fmt(bc.paid)})</small>`) : '')(billCalc(resCid(pick)))}
       ${chip('agree', 'دفعة من الاتفاق')}${mode === 'agree' ? (items.length ? `<select id="cl-ai" class="inp">${items.map((it, i) => `<option value="${i}" ${(+cur.ai || 0) === i ? 'selected' : ''}>${esc(it.t || 'دفعة ' + (i + 1))} — ${fmt(+it.amt || 0)} ج${it.d ? ' (' + esc(dA(it.d)) + ')' : ''}</option>`).join('')}</select>` : '<div class="small neg">مفيش دفعات متسجّلة في اتفاق العميل. ضيفيها من «نوع المحاسبة» في صفحته.</div>') : ''}
       ${chip('amt', 'دفعة أخرى (مبلغ أكتبه)')}${mode === 'amt' ? `<input id="cl-a" type="number" step="0.01" inputmode="decimal" class="inp num" placeholder="المبلغ" value="${cur.m === 'amt' ? esc(cur.a || '') : ''}">` : ''}
-      ${chip('pick', 'حركات محددة من الحساب (زي الفاتورة)')}${mode === 'pick' ? pkBox() : ''}</div>`);
+      ${chip('pick', 'حركات محددة من الحساب (زي الفاتورة)')}${mode === 'pick' ? pkBox() : ''}</div>`) + fld('نوع المستند', `<div class="chips"><button type="button" class="chip ${dk === 'inv' ? 'on' : ''}" data-dk="inv">🧾 فاتورة</button><button type="button" class="chip ${dk === 'clm' ? 'on' : ''}" data-dk="clm">📨 مطالبة</button></div>`);
     if (mode === 'pick') pkTot();
   };
   const pkRows = () => clientStatement(resCid(pick)).filter(r => !r.x).slice().reverse();
-  const pkNet = () => { const L = pkRows().filter(r => pk.has(r.t.id)); return r2(L.reduce((a, r) => a + r.dr - r.cr, 0)); };
+  const pkOpn = () => r2(clientStatement(resCid(pick)).filter(r => r.t.type === 'OPENING' && !pk.has(r.t.id)).reduce((a, r) => a + r.cr - r.dr, 0));
+  const pkNet = () => { const L = pkRows().filter(r => pk.has(r.t.id)); return r2(L.reduce((a, r) => a + r.dr - r.cr, 0) - (opOn ? pkOpn() : 0)); };
   const pkTot = () => { const e = m.querySelector('#pk-t'); if (e) { const v = pkNet(); e.innerHTML = `${pk.size} حركة · المطلوب تحصيله <b class="num ${v > 0 ? 'neg' : ''}">${fmt(Math.max(v, 0))}</b> ج`; } };
-  const pkBox = () => { const L = pkRows(); return `<div class="small muted">علّمي الحركات اللي عايزة تطلبي تحصيلها (الأتعاب والمصروفات بتتجمع، والمدفوع بيتخصم).</div>
+  const pkBox = () => { const L = pkRows(), po = pkOpn(); return `${po !== 0 ? `<label class="row" style="gap:8px;cursor:pointer;font-weight:600"><input type="checkbox" id="pk-op" ${opOn ? 'checked' : ''}> إظهار الرصيد السابق في الفاتورة وحسابه: <b class="num ${po < 0 ? 'neg' : 'pos'}">${fmt(Math.abs(po))}</b> ج ${po < 0 ? '(عليه)' : '(له)'}</label>` : ''}<div class="small muted">علّمي الحركات اللي عايزة تطلبي تحصيلها (الأتعاب والمصروفات بتتجمع، والمدفوع بيتخصم).</div>
       <div class="card" style="max-height:230px;overflow:auto">${L.length ? L.map(r => `<label class="lrow" style="gap:8px;cursor:pointer"><input type="checkbox" data-pk="${esc(r.t.id)}" ${pk.has(r.t.id) ? 'checked' : ''}><span class="small muted num" style="min-width:70px">${esc(dA(r.t.date))}</span><span class="grow small">${esc(docDesc(r))}</span><b class="num ${r.cr ? 'pos' : 'neg'}">${r.cr ? '+' + fmt(r.cr) : fmt(r.dr)}</b></label>`).join('') : '<div class="empty">مفيش حركات على العميل</div>'}</div>
       <div class="row" style="gap:6px"><button type="button" class="btn sm" data-pkall="1">تحديد الكل</button><button type="button" class="btn sm" data-pkall="0">مسح التحديد</button></div>
       <div class="small muted" style="margin-top:4px">＋ أتعاب جديدة (بتتسجّل على حساب العميل):</div>
@@ -4108,6 +4109,7 @@ function collForm(id) {
   m.addEventListener('input', e => { if (e.target.id === 'cl-q') paint(); });
   m.addEventListener('click', e => {
     const r = e.target.closest('[data-pick]'); if (r) { pick = r.dataset.pick; pk.clear(); $('#cl-p').innerHTML = 'المختار: <b>' + esc(clientName(pick)) + '</b>'; mx(); return; }
+    const dd = e.target.closest('[data-dk]'); if (dd) { dk = dd.dataset.dk; mx(); return; }
     const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; mx(); return; }
     const al = e.target.closest('[data-pkall]'); if (al) { pk.clear(); if (al.dataset.pkall === '1') pkRows().forEach(r => pk.add(r.t.id)); mx(); return; }
     if (e.target.closest('[data-pkfee]')) {
@@ -4117,14 +4119,15 @@ function collForm(id) {
       D.txs[x.id] = x; queue('saveTx', { txs: [x] }); pk.add(x.id); changed(); toast('اتضافت الأتعاب واتحددت'); mx();
     }
   });
-  m.addEventListener('change', e => { const c = e.target.closest('[data-pk]'); if (c) { c.checked ? pk.add(c.dataset.pk) : pk.delete(c.dataset.pk); pkTot(); } });
+  m.addEventListener('change', e => { if (e.target.id === 'pk-op') { opOn = e.target.checked; pkTot(); return; } const c = e.target.closest('[data-pk]'); if (c) { c.checked ? pk.add(c.dataset.pk) : pk.delete(c.dataset.pk); pkTot(); } });
   m.querySelector('#cl-ok').onclick = () => {
     if (!pick) return toast('اختاري العميل أولًا', 'err');
     const e = { c: resCid(pick), m: mode, n: $('#cl-n').value.trim(), wk: $('#cl-wk').value === 'open' ? 'open' : '', wkn: $('#cl-wk').value === 'open' ? $('#cl-wkn').value.trim() : '', w: wVal('cl-w'), d: cur.d || '', by: ME.id, at: cur.at || today() };
     if (mode === 'agree') { const sel = m.querySelector('#cl-ai'); if (!sel) return toast('مفيش دفعات في الاتفاق', 'err'); e.ai = +sel.value; }
     if (mode === 'agbal' && !(billCalc(resCid(pick)).agBal > 0.004)) return toast('مفيش باقي على الاتفاق', 'err');
+    if (mode !== 'pick') e.dk = dk;
     if (mode === 'amt') { e.a = r2(+m.querySelector('#cl-a').value || 0); if (e.a <= 0) return toast('اكتبي مبلغ الدفعة', 'err'); }
-    if (mode === 'pick') { if (!pk.size) return toast('علّمي حركة واحدة على الأقل', 'err'); const v = pkNet(); if (v <= 0.004) return toast('الحركات المحددة مفيهاش مبلغ مستحق', 'err'); e.m = 'doc'; e.a = v; e.dk = 'inv'; e.op = 0; e.ids = [...pk]; if (cur.m === 'doc' && cur.dn) e.dn = cur.dn; }
+    if (mode === 'pick') { if (!pk.size) return toast('علّمي حركة واحدة على الأقل', 'err'); const v = pkNet(); if (v <= 0.004) return toast('الحركات المحددة مفيهاش مبلغ مستحق', 'err'); e.m = 'doc'; e.a = v; e.dk = dk; e.op = opOn && pkOpn() !== 0 ? 1 : 0; e.ids = [...pk]; if (cur.m === 'doc' && cur.dn) e.dn = cur.dn; }
     collSave(collList().filter(q => q.c !== e.c).concat([e])); closeModal(); toast('تم الحفظ في التحصيل'); render();
   };
 }
@@ -4146,19 +4149,20 @@ function clientApBlock(c) {
 /* فاتورة التحصيل: المستند المرفق بمهمة التحصيل بالمبلغ المطلوب */
 function collInvDoc(x) {
   const cid = resCid(x.c), c = D.clients[cid], st = cliStat(cid), a = collAmt(x, st);
-  if (!x.dn) { const k0 = x.m === 'doc' ? (x.dk || 'inv') : 'clm', n = docNum(k0, (+docSeq()[k0] || 0) + 1); docBump(k0); x.dn = n; collSave(collList().map(q => q.c === x.c ? { ...q, dn: n } : q)); }
+  if (!x.dn) { const k0 = x.dk || (x.m === 'doc' ? 'inv' : 'clm'), n = docNum(k0, (+docSeq()[k0] || 0) + 1); docBump(k0); x.dn = n; collSave(collList().map(q => q.c === x.c ? { ...q, dn: n } : q)); }
   if (x.m === 'doc' && x.ids && x.ids.length) { const old = CST.sel; CST.sel = new Set(x.ids); try { return { k: x.dk || 'inv', d: docBuild(cid, x.dk || 'inv', { num: x.dn, open: !!x.op, note: x.n || '' }), txt: docText(cid, x.dk || 'inv', { num: x.dn, open: !!x.op, note: x.n || '' }) }; } finally { CST.sel = old; } }
-  if (x.m === 'bal' || (x.m === 'doc' && !(x.ids || []).length && false)) { const old = CST.sel; CST.sel = new Set(clientStatement(cid).filter(r => !r.x && r.t.type !== 'OPENING').map(r => r.t.id)); try { return { k: 'clm', d: docBuild(cid, 'clm', { num: x.dn, open: true, note: x.n || '' }), txt: docText(cid, 'clm', { num: x.dn, open: true, note: x.n || '' }) }; } finally { CST.sel = old; } }
-  if (x.m === 'agbal') { const R = agClaimDoc(cid, x.dn, x.n || ''); return { k: 'clm', d: R.d, txt: R.txt }; }
+  if (x.m === 'bal' || (x.m === 'doc' && !(x.ids || []).length && false)) { const old = CST.sel; CST.sel = new Set(clientStatement(cid).filter(r => !r.x && r.t.type !== 'OPENING').map(r => r.t.id)); try { const kb = x.dk || 'clm'; return { k: kb, d: docBuild(cid, kb, { num: x.dn, open: true, note: x.n || '' }), txt: docText(cid, kb, { num: x.dn, open: true, note: x.n || '' }) }; } finally { CST.sel = old; } }
+  if (x.m === 'agbal') { const R = agClaimDoc(cid, x.dn, x.n || '', x.dk); return { k: x.dk || 'clm', d: R.d, txt: R.txt }; }
   // دفعة محددة / دفعة من الاتفاق: مطالبة ببند واحد
   const bcx = x.m === 'agbal' ? billCalc(cid) : null, desc = x.m === 'agbal' ? `باقي المبلغ المتفق عليه (إجمالي الاتفاق ${fmt(bcx.tot)} − المدفوع ${fmt(bcx.paid)})` : x.m === 'agree' ? 'دفعة من الاتفاق — ' + a.lbl.replace(/^\S+\s/, '') : x.m === 'doc' ? 'مستحق فاتورة ' + (x.dn || '') : 'دفعة مستحقة' + (x.n ? ' — ' + x.n : ''), nm = v => `<span class="num">${fmt(v)}</span>`;
+  const kf = x.dk === 'inv' ? 'inv' : 'clm', KF = DOC_T[kf][0];
   const info = [['العميل', `<b>${esc(c.name)}</b>`], ['رقم المستند', `<span class="num">${esc(x.dn)}</span>`], ['التاريخ', dLong(today())]]; if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
   const body = `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th>البيان</th><th style="width:120px">المبلغ</th></tr></thead><tbody><tr><td class="c">1</td><td>${esc(desc)}</td><td class="n">${nm(a.amt)}</td></tr></tbody>
-    <tfoot><tr><td colspan="2">إجمالي المطالبة</td><td class="n">${nm(a.amt)}</td></tr></tfoot></table>
+    <tfoot><tr><td colspan="2">إجمالي ${kf === 'inv' ? 'الفاتورة' : 'المطالبة'}</td><td class="n">${nm(a.amt)}</td></tr></tfoot></table>
     <div class="pd-sum"><div class="big neg"><span>المطلوب سداده</span><b class="num">${fmt(a.amt)}</b></div></div>${tqLine(a.amt)}${x.n && x.m !== 'amt' ? `<div class="pd-note">📝 ${esc(x.n)}</div>` : ''}
     <div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق. شاكرين تعاونكم.</div>${payBox()}`;
-  const txt = [`السادة / ${c.name}`, `نرسل لكم مطالبة مالية رقم ${x.dn}:`, '', `• ${desc}: ${fmt(a.amt)} ج.م`, '', `المطلوب سداده: ${fmt(a.amt)} ج.م`, '', 'مع خالص الشكر — مكتب محمود سالم للمحاسبة والمراجعة.'].join('\n');
-  return { k: 'clm', d: { title: 'مطالبة مالية', file: `مطالبة مالية - ${c.name} - ${x.dn}`, info, body }, txt };
+  const txt = [`السادة / ${c.name}`, `نرسل لكم ${KF} رقم ${x.dn}:`, '', `• ${desc}: ${fmt(a.amt)} ج.م`, '', `المطلوب سداده: ${fmt(a.amt)} ج.م`, '', 'مع خالص الشكر — مكتب محمود سالم للمحاسبة والمراجعة.'].join('\n');
+  return { k: kf, d: { title: KF, file: `${KF} - ${c.name} - ${x.dn}`, info, body }, txt };
 }
 function collInv(cid) {
   const x = collList().find(q => q.c === resCid(cid)); if (!x) return toast('العميل مش في التحصيل', 'err');
@@ -8333,11 +8337,12 @@ ${o.absorbed > 0.004 ? `<div><small>🟥 مستبعد (على المكتب)</sma
     </div></div>`;
 }
 /* مطالبة العميل الاتفاقي: قيمة الاتفاق + الخدمات الإضافية − المدفوع = المتبقي المطلوب سداده */
-function agClaimDoc(cid, num, note) {
+function agClaimDoc(cid, num, note, kd) {
+  kd = kd === 'inv' ? 'inv' : 'clm'; const KT = DOC_T[kd][0];
   const c = D.clients[cid], o = billCalc(cid), it = o.b.items || [], base = it.filter(x => !x.x), ext = it.filter(x => x.x);
   const bt = r2(base.reduce((a, x) => a + (+x.amt || 0), 0)), et = r2(ext.reduce((a, x) => a + (+x.amt || 0), 0)), rem = o.agBal;
   const nm = v => `<span class="num">${fmt(v)}</span>`;
-  const info = [['العميل', `<b>${esc(c.name)}</b>`], ['رقم المطالبة', `<span class="num">${esc(num)}</span>`], ['التاريخ', dLong(today())]]; if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
+  const info = [['العميل', `<b>${esc(c.name)}</b>`], [kd === 'inv' ? 'رقم الفاتورة' : 'رقم المطالبة', `<span class="num">${esc(num)}</span>`], ['التاريخ', dLong(today())]]; if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
   let i = 0; const row = (t, v, d) => `<tr><td class="c">${++i}</td><td>${t}${d ? ` <span class="muted small num">(${esc(dA(d))})</span>` : ''}</td><td class="n">${nm(v)}</td></tr>`;
   const body = `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th>البيان</th><th style="width:130px">المبلغ</th></tr></thead><tbody>
       ${base.length > 1 ? base.map(x => row(esc(x.t || 'اتفاق'), +x.amt || 0)).join('') + `<tr><td></td><td><b>المبلغ الاتفاقي</b></td><td class="n"><b>${nm(bt)}</b></td></tr>` : row('<b>المبلغ الاتفاقي</b>' + (base[0] && base[0].t ? ' — ' + esc(base[0].t) : ''), bt)}
@@ -8349,11 +8354,11 @@ function agClaimDoc(cid, num, note) {
     <div class="pd-sum"><div class="big ${rem > 0.004 ? 'neg' : 'pos'}"><span>${rem > 0.004 ? 'برجاء سداد' : 'لا يوجد مستحق'}</span><b class="num">${fmt(Math.max(rem, 0))}</b></div></div>${rem > 0.004 ? tqLine(rem) : ''}
     ${note ? `<div class="pd-note">📝 ${esc(note)}</div>` : ''}
     <div class="pd-note" style="margin-top:6px">${rem > 0.004 ? 'برجاء التكرم بسداد المبلغ المتبقي. شاكرين تعاونكم.' : 'شاكرين تعاونكم.'}</div>${rem > 0.004 ? payBox() : ''}`;
-  const txt = [`السادة / ${c.name}`, `مطالبة مالية رقم ${num}:`, '',
+  const txt = [`السادة / ${c.name}`, `${KT} رقم ${num}:`, '',
     `• المبلغ الاتفاقي: ${fmt(bt)} ج.م`, ...ext.map(x => `• خدمة إضافية (${x.t || ''}): ${fmt(+x.amt || 0)} ج.م`),
     ...(ext.length ? [`• الإجمالي: ${fmt(o.tot)} ج.م`] : []), `• المدفوع: ${fmt(o.paid)} ج.م`, `• المتبقي: ${fmt(Math.max(rem, 0))} ج.م`, '',
     rem > 0.004 ? `برجاء سداد ${fmt(rem)} ج.م` : 'لا يوجد مبلغ مستحق.', ...(note ? ['', note] : []), '', 'مع خالص الشكر — مكتب محمود سالم للمحاسبة والمراجعة.'].join('\n');
-  return { d: { title: 'مطالبة مالية', file: `مطالبة مالية - ${c.name} - ${num}`, info, body }, txt, rem };
+  return { d: { title: KT, file: `${KT} - ${c.name} - ${num}`, info, body }, txt, rem };
 }
 function agClaim(cid) {
   cid = resCid(cid); const c = D.clients[cid]; if (!c || !isPriv()) return;
@@ -8361,20 +8366,22 @@ function agClaim(cid) {
   const add = [];
   const sum = () => { const o = billCalc(cid), ex = r2(add.reduce((a, x) => a + (+x.amt || 0), 0)), rem = r2(o.agBal + ex);
     return `<div class="sumrow bill-g"><div><small>المبلغ الاتفاقي</small><b class="num">${fmt(r2(o.tot + ex))}</b></div><div><small>المدفوع</small><b class="num pos">${fmt(o.paid)}</b></div><div class="bal ${rem > 0.004 ? 'neg' : ''}"><small>المتبقي</small><b class="num ${rem > 0.004 ? 'neg' : 'pos'}">${fmt(Math.max(rem, 0))}</b></div></div>`; };
-  const m = modal(`<h3>📨 مطالبة — ${esc(c.name)}</h3><div id="agc-s">${sum()}</div>
+  const m = modal(`<h3>🧾 فاتورة / مطالبة — ${esc(c.name)}</h3><div id="agc-s">${sum()}</div>
     <div class="small muted" style="margin:10px 0 6px">خدمات إضافية خارج الاتفاق (سجلات، تعديل، …) — بتتضاف على الاتفاق وتدخل في المطالبة:</div>
     <div id="agc-l"></div>
     <div class="row" style="gap:6px;margin-top:6px"><input class="inp grow" id="agc-t" placeholder="الخدمة (مثال: مستخرج سجل)"><input class="inp num" id="agc-a" type="number" inputmode="decimal" style="width:110px" placeholder="المبلغ"><button class="btn sm" id="agc-add">➕</button></div>
-    ${fld('ملاحظة على المطالبة (اختياري)', '<input class="inp" id="agc-n" placeholder="مثال: آخر موعد للسداد الخميس">')}
+    ${fld('نوع المستند', '<div class="chips" id="agc-k"><button class="chip on" data-k="inv">🧾 فاتورة</button><button class="chip" data-k="clm">📨 مطالبة</button></div>')}
+    ${fld('ملاحظة (اختياري)', '<input class="inp" id="agc-n" placeholder="مثال: آخر موعد للسداد الخميس">')}
     <div class="btn-grid" style="margin-top:10px"><button class="btn pri" id="agc-p">🖨️ طباعة / PDF</button><button class="btn" id="agc-w" ${c.phone ? '' : 'disabled'}>💬 واتساب للعميل</button><button class="btn" data-act="mclose">إغلاق</button></div>`);
   const paint = () => { m.querySelector('#agc-l').innerHTML = add.map((x, i) => `<div class="row small" style="gap:6px;align-items:center;margin-bottom:4px"><span class="grow">➕ ${esc(x.t)}</span><b class="num">${fmt(x.amt)}</b><button class="btn sm" data-agx="${i}">✕</button></div>`).join(''); m.querySelector('#agc-s').innerHTML = sum(); };
   m.querySelector('#agc-add').onclick = () => { const t = m.querySelector('#agc-t').value.trim(), a = r2(+m.querySelector('#agc-a').value || 0); if (!t || a <= 0) return toast('اكتبي الخدمة والمبلغ', 'err'); add.push({ t, amt: a, d: today(), x: 1 }); m.querySelector('#agc-t').value = ''; m.querySelector('#agc-a').value = ''; paint(); };
-  m.addEventListener('click', e => { const b = e.target.closest('[data-agx]'); if (b) { add.splice(+b.dataset.agx, 1); paint(); } });
+  let kd = 'inv';
+  m.addEventListener('click', e => { const b = e.target.closest('[data-agx]'); if (b) { add.splice(+b.dataset.agx, 1); paint(); } const kk = e.target.closest('#agc-k [data-k]'); if (kk) { kd = kk.dataset.k; m.querySelectorAll('#agc-k .chip').forEach(c2 => c2.classList.toggle('on', c2 === kk)); } });
   const go2 = how => {
     const t = m.querySelector('#agc-t').value.trim(), a = r2(+m.querySelector('#agc-a').value || 0); if (t && a > 0) add.push({ t, amt: a, d: today(), x: 1 });
     if (add.length) { const b = JSON.parse(JSON.stringify(billGet(cid))); b.items = (b.items || []).concat(add); billSave(cid, b); }
-    const n = docNum('clm', (+docSeq().clm || 0) + 1); docBump('clm');
-    const R = agClaimDoc(cid, n, m.querySelector('#agc-n').value.trim()); closeModal();
+    const n = docNum(kd, (+docSeq()[kd] || 0) + 1); docBump(kd);
+    const R = agClaimDoc(cid, n, m.querySelector('#agc-n').value.trim(), kd); closeModal();
     if (how === 'p') printDoc(R.d); else sendPdf(c.phone, R.d);
     render();
   };
