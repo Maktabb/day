@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-090000';
+const BUILD = '20261202-101500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3384,18 +3384,22 @@ function exportClRep() {
 let _pdClients = null;
 function vClients(r, el) {
   if (r.q.get('f')) { CJ.f = r.q.get('f'); }
-  const sup = isSup(); if (sup && !['month', 'quarter', 'owing', 'owing1', 'fu'].includes(CJ.f)) CJ.f = 'month';
+  const sup = isSup(); if (sup && !['cw', 'pw', 'month', 'pm', 'quarter', 'owing', 'owing1', 'fu'].includes(CJ.f)) CJ.f = 'month';
   const c = calc().cli, ast = archIndex().st, SAB = isPriv() ? saBalances() : {};
   const act = id => { const a = (c[id] || {}).last || '', b = (ast[id] || {}).last || ''; return a > b ? a : b; };
   let arr = CJ.q ? clientSearch(CJ.q, 500) : activeClients().sort((a, b) => act(b.id).localeCompare(act(a.id)));
   const td = today(), mo = +td.slice(5, 7), mStart = td.slice(0, 8) + '01', qStart = td.slice(0, 5) + String(Math.floor((mo - 1) / 3) * 3 + 1).padStart(2, '0') + '-01';
   const dBack = k => { const d = new Date(); d.setMonth(d.getMonth() - k); return d.toLocaleDateString('en-CA'); };
   const d3 = dBack(3), d1 = dBack(1);
+  /* فترات العملاء: الأسبوع (من السبت) والشهر الحالي والسابق والربع — العميل اللي له حركة في الفترة */
+  const wk = anWeekStart(td), pmS = (() => { const x = new Date(+td.slice(0, 4), mo - 2, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-01'; })();
+  const PR = { cw: [wk, td], pw: [addDays(wk, -7), addDays(wk, -1)], month: [mStart, td], pm: [pmS, addDays(mStart, -1)], quarter: [qStart, td] };
+  const inP = {}; Object.entries(PR).forEach(([k, [f, t]]) => { const st = new Set(); activeTx().forEach(x => { if (x.clientId && x.date >= f && x.date <= t) st.add(resCid(x.clientId)); }); if (!xlDone()) Object.values(D.clients).forEach(c0 => { const l = act(c0.id); if (l >= f && l <= t) st.add(c0.id); }); inP[k] = st; });
   const pa = id => xlDone() ? ((c[id] || {}).last || '') : act(id);
   const filt = {
     all: () => true, fu: x => !!fuIndex()[x.id], nophone: x => !x.phone, debt: x => (c[x.id] || {}).bal < 0, credit: x => (c[x.id] || {}).bal > 0,
     new: x => !String(x.createdBy).includes('ترحيل'), ccok: x => ccGet(x.id) === 'ok', ccrev: x => ccGet(x.id) === 'rev',
-    month: x => pa(x.id) >= mStart, quarter: x => pa(x.id) >= qStart,
+    cw: x => inP.cw.has(x.id), pw: x => inP.pw.has(x.id), month: x => inP.month.has(x.id), pm: x => inP.pm.has(x.id), quarter: x => inP.quarter.has(x.id),
     owing: x => (c[x.id] || {}).bal < -0.004 && pa(x.id) >= d3,
     owing1: x => (c[x.id] || {}).bal < -0.004 && pa(x.id) >= d1
   };
@@ -3403,27 +3407,28 @@ function vClients(r, el) {
   const hidN = CJ.q && CJ.f !== 'all' && !sup ? clientSearch(CJ.q, 500).filter(x => !(filt[CJ.f] || filt.all)(x)).length : 0;   // نتائج البحث اللي خارج الفلتر الحالي
   if (CJ.q && !sup) { const qk = nkey(CJ.q); if (qk) Object.values(D.clients).filter(x => +x.active === 0 && !x.mergedInto && nkey(x.name).includes(qk)).forEach(x => arr.push(x)); }
   const counts = Object.fromEntries(Object.entries(filt).map(([k, f]) => [k, activeClients().filter(f).length]));
-  const per = CJ.f === 'month' || CJ.f === 'quarter', from = CJ.f === 'month' ? mStart : qStart;
+  const PL = { cw: 'الأسبوع الحالي', pw: 'الأسبوع السابق', month: 'الشهر الحالي', pm: 'الشهر السابق', quarter: 'الربع الحالي' };
+  const per = !!PR[CJ.f], [from, to] = per ? PR[CJ.f] : [mStart, td];
   let rep = '';
   if (per && isPriv()) {
     const ps = {};
-    activeTx().filter(t => t.clientId && t.date >= from).forEach(t => { const k = resCid(t.clientId), o = ps[k] || (ps[k] = { n: 0, inc: 0, exp: 0, fee: 0 }); const a = +t.amount || 0; o.n++; if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'GOV_FEE' || t.type === 'OP_EXP') o.exp += a; else if (t.type === 'FEE') o.fee += a; });
+    activeTx().filter(t => t.clientId && t.date >= from && t.date <= to).forEach(t => { const k = resCid(t.clientId), o = ps[k] || (ps[k] = { n: 0, inc: 0, exp: 0, fee: 0 }); const a = +t.amount || 0; o.n++; if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'GOV_FEE' || t.type === 'OP_EXP') o.exp += a; else if (t.type === 'FEE') o.fee += a; });
     const rows = arr.map(x => ({ x, p: ps[x.id] || { n: 0, inc: 0, exp: 0, fee: 0 }, bal: (c[x.id] || {}).bal || 0 }));
     const sm = k => r2(rows.reduce((s, r) => s + r.p[k], 0)), cr = r2(rows.filter(r => r.bal > 0).reduce((s, r) => s + r.bal, 0)), db = r2(rows.filter(r => r.bal < 0).reduce((s, r) => s - r.bal, 0));
-    _clRep = { name: CJ.f === 'month' ? 'عملاء_الشهر' : 'عملاء_الربع', from, to: td, rows };
-    rep = `<div class="card pad" style="margin-top:12px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>${CJ.f === 'month' ? 'عملاء هذا الشهر' : 'عملاء هذا الربع'}</b> <span class="small muted">من ${from} إلى ${td}</span><span class="sp"></span><button class="btn pri sm no-print" data-act="print">${icon('print', 16)} طباعة التقرير</button><button class="btn sm no-print" data-act="clrep-export">📊 تصدير Excel</button></div>
+    _clRep = { name: 'عملاء_' + PL[CJ.f].replace(/ /g, '_'), from, to, rows };
+    rep = `<div class="card pad" style="margin-top:12px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>عملاء ${PL[CJ.f]}</b> <span class="small muted">من ${dF(from)} إلى ${dF(to)}</span><span class="sp"></span><button class="btn pri sm no-print" data-act="print">${icon('print', 16)} طباعة التقرير</button><button class="btn sm no-print" data-act="clrep-export">📊 تصدير Excel</button></div>
       <div class="kpis" style="margin-top:10px"><div><small>عدد العملاء</small><b>${rows.length}</b></div><div><small>إجمالي الرصيد لهم</small><b class="pos">${money(cr)}</b></div><div><small>إجمالي المستحق عليهم</small><b class="neg">${money(db)}</b></div><div><small>صافي الأرصدة</small><b class="${cr - db < 0 ? 'neg' : ''}">${money(r2(cr - db))}</b></div></div></div>
       <div class="print-only cl-rep"><table class="tbl stmt"><thead><tr><th class="c">م</th><th>العميل</th><th>الموبايل</th><th class="c">حركات</th><th class="n">وارد</th><th class="n">مصروفات</th><th class="n">أتعاب</th><th class="n">الرصيد</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.x.name)}</td><td>${esc(r.x.phone || '')}</td><td class="c">${r.p.n}</td><td class="n">${fmt(r.p.inc)}</td><td class="n">${fmt(r.p.exp)}</td><td class="n">${fmt(r.p.fee)}</td><td class="n"><b class="${r.bal < 0 ? 'neg' : ''}">${fmt(r.bal)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="4">الإجمالي (${rows.length} عميل)</td><td class="n">${fmt(sm('inc'))}</td><td class="n">${fmt(sm('exp'))}</td><td class="n">${fmt(sm('fee'))}</td><td class="n">${fmt(r2(cr - db))}</td></tr></tfoot></table></div>`;
   }
-  const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', month: 'تعاملنا معهم هذا الشهر', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
+  const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', cw: 'تعاملنا معهم الأسبوع الحالي', pw: 'تعاملنا معهم الأسبوع السابق', month: 'تعاملنا معهم الشهر الحالي', pm: 'تعاملنا معهم الشهر السابق', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
   _pdClients = () => printClients(arr, _lbl + (CJ.q ? ' · بحث: ' + CJ.q : ''));
-  el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? (CJ.f === 'month' ? 'تقرير عملاء الشهر' : 'تقرير عملاء الربع') + ' — من ' + from + ' إلى ' + td : 'العملاء'}</div></div></div>
+  el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? 'تقرير عملاء ' + PL[CJ.f] + ' — من ' + dF(from) + ' إلى ' + dF(to) : 'العملاء'}</div></div></div>
     <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
     <div class="filters card pad">
       <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل"></div>
-      <div class="chips scroll">${[['all', 'الكل'], ['fu', '📊 المتابعة'], ['month', 'تعاملنا معهم هذا الشهر'], ['quarter', 'تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['month', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<button class="chip ${CJ.f === k ? 'on' : ''}" data-act="cj-f" data-v="${k}">${l} <span class="muted">${counts[k]}</span></button>`).join('')}</div>
+      <div class="row" style="align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="small muted">عرض</span><select class="inp" style="flex:1 1 220px;max-width:340px" data-act-change="cj-f">${[['all', 'كل العملاء'], ['fu', '📊 المتابعة'], ['cw', '📅 تعاملنا معهم الأسبوع الحالي'], ['pw', '📅 تعاملنا معهم الأسبوع السابق'], ['month', '📅 تعاملنا معهم الشهر الحالي'], ['pm', '📅 تعاملنا معهم الشهر السابق'], ['quarter', '📅 تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['cw', 'pw', 'month', 'pm', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<option value="${k}" ${CJ.f === k ? 'selected' : ''}>${l} (${counts[k]})</option>`).join('')}</select></div>
     </div>
     ${rep}
     ${hidN ? `<div class="note info no-print" style="margin-top:10px">${icon('search', 18)}<div>فيه <b>${hidN}</b> عميل تاني بنفس البحث خارج الفلتر الحالي. <button class="btn sm" data-act="cj-f" data-v="all">البحث في كل العملاء</button></div></div>` : ''}
@@ -5022,21 +5027,37 @@ function dayReview() {
 }
 
 /* ====== التحليلات المالية (الصلاحية الكاملة) ====== */
-const AN = { tab: 'is', period: 'all', from: '', to: '', ownerRev: 0, g: 'm', y: 0, mo: 0, init: 0 };
+const AN = { tab: 'pnl', period: 'all', from: '', to: '', ownerRev: 0, g: 'm', y: 0, mo: 0, init: 0, wd: '', pre: 'cm' };
+/* الفترات الجاهزة (قائمة منسدلة) */
+const AN_PRE = [['cw', 'الأسبوع الحالي'], ['pw', 'الأسبوع السابق'], ['cm', 'الشهر الحالي'], ['pm', 'الشهر السابق'], ['cq', 'الربع الحالي'], ['pq', 'الربع السابق'], ['cy', 'السنة الحالية'], ['py', 'السنة السابقة'], ['all', 'الكل'], ['custom', 'فترة محددة']];
+const anWeekStart = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return x.toLocaleDateString('en-CA'); };   // الأسبوع بيبدأ السبت
+function anPre(p) {
+  const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7); AN.pre = p; AN.y = y; AN.mo = mo; AN.init = 1;
+  if (p === 'cw' || p === 'pw') { AN.g = 'w'; AN.wd = addDays(anWeekStart(t), p === 'pw' ? -7 : 0); }
+  else if (p === 'cm') AN.g = 'm';
+  else if (p === 'pm') { AN.g = 'm'; AN.mo = mo - 1; if (!AN.mo) { AN.mo = 12; AN.y--; } }
+  else if (p === 'cq') AN.g = 'q';
+  else if (p === 'pq') { AN.g = 'q'; AN.mo = mo - 3; if (AN.mo < 1) { AN.mo += 12; AN.y--; } }
+  else if (p === 'cy') AN.g = 'y';
+  else if (p === 'py') { AN.g = 'y'; AN.y = y - 1; }
+  else if (p === 'all') AN.g = 'all';
+  else { AN.g = 'custom'; if (!AN.from) { AN.from = monthStart(t); AN.to = t; } }
+}
 const AN_G = [['m', 'شهر'], ['q', 'ربع سنة'], ['y', 'سنة'], ['all', 'الكل'], ['custom', 'فترة محددة']];
 const anP2 = n => String(n).padStart(2, '0');
 function anSet() {
-  if (!AN.init) { const t = today(); AN.y = +t.slice(0, 4); AN.mo = +t.slice(5, 7); AN.init = 1; }
+  if (!AN.init) anPre(AN.pre || 'cm');
   const y = AN.y, mo = AN.mo, q = Math.ceil(mo / 3), last = (yy, mm) => new Date(yy, mm, 0).getDate();
-  if (AN.g === 'm') { AN.from = `${y}-${anP2(mo)}-01`; AN.to = `${y}-${anP2(mo)}-${anP2(last(y, mo))}`; AN.period = 'custom'; }
+  if (AN.g === 'w') { if (!AN.wd) AN.wd = anWeekStart(today()); AN.from = AN.wd; AN.to = addDays(AN.wd, 6); AN.period = 'custom'; }
+  else if (AN.g === 'm') { AN.from = `${y}-${anP2(mo)}-01`; AN.to = `${y}-${anP2(mo)}-${anP2(last(y, mo))}`; AN.period = 'custom'; }
   else if (AN.g === 'q') { const m1 = q * 3 - 2, m3 = q * 3; AN.from = `${y}-${anP2(m1)}-01`; AN.to = `${y}-${anP2(m3)}-${anP2(last(y, m3))}`; AN.period = 'custom'; }
   else if (AN.g === 'y') { AN.from = `${y}-01-01`; AN.to = `${y}-12-31`; AN.period = 'custom'; }
   else if (AN.g === 'all') AN.period = 'all';
   else AN.period = 'custom';
 }
 const anLbl = () => { const y = AN.y, q = Math.ceil(AN.mo / 3), QN = ['الأول', 'الثاني', 'الثالث', 'الرابع'];
-  return AN.g === 'm' ? AR_MONTHS[AN.mo - 1] + '-' + y : AN.g === 'q' ? 'الربع ' + QN[q - 1] + ' ' + y + ' (' + AR_MONTHS[q * 3 - 3] + ' – ' + AR_MONTHS[q * 3 - 1] + ')' : AN.g === 'y' ? 'سنة ' + y : ''; };
-const AN_TABS = [['is', 'قائمة الدخل'], ['ie', 'إيرادات ومصروفات'], ['ge', 'مصروفات عمومية'], ['pl', 'ربحية وسيولة'], ['bs', 'المركز المالي'], ['st', 'مستوى الموظف'], ['pe', 'مصروفات شخصية']];
+  return AN.g === 'w' ? 'أسبوع ' + dF(AN.wd) + ' – ' + dF(addDays(AN.wd, 6)) : AN.g === 'm' ? AR_MONTHS[AN.mo - 1] + '-' + y : AN.g === 'q' ? 'الربع ' + QN[q - 1] + ' ' + y + ' (' + AR_MONTHS[q * 3 - 3] + ' – ' + AR_MONTHS[q * 3 - 1] + ')' : AN.g === 'y' ? 'سنة ' + y : ''; };
+const AN_TABS = [['pnl', 'المكسب والخسارة'], ['is', 'قائمة الدخل'], ['ie', 'إيرادات ومصروفات'], ['ge', 'مصروفات عمومية'], ['pl', 'ربحية وسيولة'], ['bs', 'المركز المالي'], ['st', 'مستوى الموظف'], ['pe', 'مصروفات شخصية']];
 
 const anMon = ym => { const [y, m] = ym.split('-'); return AR_MONTHS[+m - 1] + '-' + y.slice(2); };
 const am = (v, c) => money(Math.round(+v || 0), c);
@@ -5103,16 +5124,52 @@ function vAnalytics(r, el) {
   if (!isFull()) return go('home');
   anSet();
   const txs = anTxs(), { S, M, mk } = anAgg(txs);
-  const body = { is: anIncome, ie: anIE, ge: anGeneral, pl: anProfit, bs: anBalance, st: anStaff, pe: anPersonal }[AN.tab](txs, S, M, mk);
+  const body = { pnl: anPnl, is: anIncome, ie: anIE, ge: anGeneral, pl: anProfit, bs: anBalance, st: anStaff, pe: anPersonal }[AN.tab](txs, S, M, mk);
   el.innerHTML = `<h1 class="pg">التحليلات المالية <span class="sp"></span><button class="btn sm pri no-print" data-act="pd-analytics">${icon('print', 16)} طباعة PDF</button></h1>
-    <div class="card pad filters"><div class="chips" style="gap:6px;flex-wrap:wrap">${AN_G.map(([k, l]) => `<button class="chip ${AN.g === k ? 'on' : ''}" data-act="an-g" data-v="${k}">${l}</button>`).join('')}</div>
-      ${['m', 'q', 'y'].includes(AN.g) ? `<div class="row" style="align-items:center;gap:8px;margin-top:10px"><button class="btn sm" data-act="an-nav" data-d="-1" aria-label="السابق">▶</button><b class="grow" style="text-align:center">${esc(anLbl())}</b><button class="btn sm" data-act="an-nav" data-d="1" aria-label="التالي">◀</button><button class="btn sm" data-act="an-now">الحالي</button></div>` : ''}
+    <div class="card pad filters"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><span class="small muted">الفترة</span><select class="inp" style="flex:1 1 200px;max-width:260px" data-act-change="an-pre">${AN.pre ? '' : '<option value="" selected>فترة مختارة</option>'}${AN_PRE.map(([k, l]) => `<option value="${k}" ${AN.pre === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${['w', 'm', 'q', 'y'].includes(AN.g) ? `<div class="row" style="align-items:center;gap:8px;margin-top:10px"><button class="btn sm" data-act="an-nav" data-d="-1" aria-label="السابق">▶</button><b class="grow" style="text-align:center">${esc(anLbl())}</b><button class="btn sm" data-act="an-nav" data-d="1" aria-label="التالي">◀</button><button class="btn sm" data-act="an-now">الحالي</button></div>` : ''}
       ${AN.g === 'custom' ? `<div class="fbar"><span class="small">من</span><input type="date" class="inp" data-an="from" value="${AN.from}"><span class="small">إلى</span><input type="date" class="inp" data-an="to" value="${AN.to}"></div>` : ''}
       <div class="chips scroll antabs" style="margin-top:10px">${AN_TABS.map(([k, l]) => `<button class="chip ${AN.tab === k ? 'on' : ''}" data-act="an-tab" data-v="${k}">${l}</button>`).join('')}</div></div>
     ${xlDone() ? '' : `<div class="note warn" style="margin-top:10px">${icon('info', 18)}<div>حركات الإكسيل القديمة لم تُرحَّل بعد، فالتحليلات هنا تشمل حركات البرنامج فقط. نفّذي «ترحيل حركات الإكسيل» من الإعدادات لتدخل المصروفات القديمة في كل التحليلات.</div></div>`}
     <div style="margin-top:12px">${body}</div>
     <div class="note info" style="margin-top:12px">${icon('info', 18)}<div>التحليلات تحسب الحركات المعتمدة فقط، وعلى أساس نقدي (ما دخل وما خرج فعلًا). تحويلات العهدة بين الزملاء لا تدخل في أي إيراد أو مصروف.</div></div>`;
   setTimeout(() => { const c = el.querySelector('.antabs .chip.on'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
+}
+
+/* ---- المكسب والخسارة: أتعاب المكتب − مصروفات المكتب (فلوس العملاء ومصروفاتهم مش إيراد ولا مصروف) ---- */
+function anPnl(txs, S, M, mk) {
+  const fees = txs.filter(t => t.type === 'FEE'), offE = txs.filter(t => t.type === 'OFFICE_EXP' || isExcl(t)), coll = txs.filter(t => t.type === 'IN_CLIENT' && t.clientId), refs = txs.filter(t => t.type === 'CLIENT_REFUND');
+  const sum = L => r2(L.reduce((a, t) => a + (+t.amount || 0), 0));
+  const F = sum(fees), E = sum(offE), C = r2(sum(coll) - sum(refs)), N = r2(F - E), win = N >= 0;
+  const cn = t => t.clientId ? clientName(t.clientId) : 'بدون عميل';
+  const ecat = t => isExcl(t) ? 'مصروفات عملاء تحمّلها المكتب' : isSalary(t) ? 'الرواتب والمرتبات' : anCat(t);
+  const feeCli = anBy(fees, () => 1, cn), feeCat = anBy(fees, () => 1, t => String(t.category || 'أتعاب').trim() || 'أتعاب'), expCat = anBy(offE, () => 1, ecat), colCli = anBy(coll, () => 1, cn);
+  const cnt = (L, key) => { const o = {}; L.forEach(t => { const k = key(t); o[k] = (o[k] || 0) + 1; }); return o; }, fn = cnt(fees, cn), cnC = cnt(coll, cn);
+  const tbl = (title, arr, tot, cls, n, lim = 40) => `<div class="card tblwrap" style="margin-top:12px"><table class="tbl sm"><thead><tr><th>${title}</th>${n ? '<th class="n">عدد</th>' : ''}<th class="n">المبلغ</th><th class="n">%</th></tr></thead><tbody>${arr.length ? arr.slice(0, lim).map(([k, v]) => `<tr><td>${esc(k)}</td>${n ? `<td class="n">${n[k] || ''}</td>` : ''}<td class="n ${cls}">${fmt(v)}</td><td class="n muted small">${anPct(v, tot)}</td></tr>`).join('') + (arr.length > lim ? `<tr><td>بنود أخرى (${arr.length - lim})</td>${n ? '<td></td>' : ''}<td class="n">${fmt(r2(arr.slice(lim).reduce((a, x) => a + x[1], 0)))}</td><td></td></tr>` : '') : `<tr><td colspan="${n ? 4 : 3}" class="empty">مفيش في الفترة دي</td></tr>`}</tbody>${arr.length ? `<tfoot><tr><td>الإجمالي</td>${n ? '<td></td>' : ''}<td class="n">${fmt(tot)}</td><td></td></tr></tfoot>` : ''}</table></div>`;
+  const byM = {}; const add = (t, k) => { const m = t.date.slice(0, 7); (byM[m] || (byM[m] = { f: 0, e: 0, c: 0 }))[k] += (k === 'c' && t.type === 'CLIENT_REFUND' ? -1 : 1) * (+t.amount || 0); };
+  fees.forEach(t => add(t, 'f')); offE.forEach(t => add(t, 'e')); coll.forEach(t => add(t, 'c')); refs.forEach(t => add(t, 'c'));
+  const ms = Object.keys(byM).sort();
+  return `<div class="grid g4">
+      <div class="card kpi"><div class="l">💼 الأتعاب</div><div class="v pos">${am(F)}</div></div>
+      <div class="card kpi"><div class="l">🏢 مصروفات المكتب</div><div class="v neg">${am(E)}</div></div>
+      <div class="card kpi hl"><div class="l">${win ? '✅ مكسب' : '🔻 خسارة'} الفترة</div><div class="v ${win ? 'pos' : 'neg'}">${am(Math.abs(N))}</div></div>
+      <div class="card kpi"><div class="l">💰 التحصيلات من العملاء</div><div class="v">${am(C)}</div></div></div>
+    <div class="card tblwrap" style="margin-top:12px"><table class="tbl sm"><tbody>
+      ${anRow('<b>الأتعاب</b> (المستحقة للمكتب في الفترة)', F, { cls: 'tot' })}
+      ${anRow('يخصم: <b>مصروفات المكتب</b>', -E, { neg: 1 })}
+      ${anRow(`<b>${win ? 'صافي المكسب' : 'صافي الخسارة'}</b>`, N, { cls: 'tot', neg: 1, pct: anPct(N, F) })}
+    </tbody></table></div>
+    ${ms.length > 1 ? `<h2 class="sec" style="margin-top:16px">حسب الشهر</h2><div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الشهر</th><th class="n">الأتعاب</th><th class="n">مصروفات المكتب</th><th class="n">مكسب / خسارة</th><th class="n">التحصيلات</th></tr></thead><tbody>${ms.map(m => { const o = byM[m], n = r2(o.f - o.e); return `<tr><td>${esc(anMon(m))}</td><td class="n">${fmt(o.f)}</td><td class="n">${fmt(o.e)}</td><td class="n ${n < 0 ? 'neg' : 'pos'}"><b>${fmt(n)}</b></td><td class="n">${fmt(o.c)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    <h2 class="sec" style="margin-top:16px">💼 تحليل الأتعاب</h2>
+    ${anBars(feeCat, 'pos', 10)}
+    ${tbl('الأتعاب حسب العميل', feeCli, F, 'pos', fn)}
+    ${tbl('الأتعاب حسب النوع', feeCat, F, 'pos')}
+    <h2 class="sec" style="margin-top:16px">🏢 تحليل مصروفات المكتب</h2>
+    ${anBars(expCat, 'neg', 10)}
+    ${tbl('البند', expCat, E, 'neg')}
+    <h2 class="sec" style="margin-top:16px">💰 التحصيلات حسب العميل</h2>
+    ${tbl('العميل', colCli, C, '', cnC)}
+    <div class="note info" style="margin-top:10px">${icon('info', 18)}<div>المكسب = الأتعاب − مصروفات المكتب. وارد العميل بيدخل حسابه هو علشان رسومه ومصروفاته، فهو مش إيراد للمكتب، والرسوم الحكومية والمصروفات المدفوعة على العميل مش مصروف على المكتب. التحصيلات معروضة للمتابعة بس. «مصروفات عملاء تحمّلها المكتب» هي المصروفات اللي اتشالت من حساب العميل.</div></div>`;
 }
 
 /* ---- قائمة الدخل ---- */
@@ -5881,7 +5938,7 @@ const ACT = {
   'as-all': () => { const y = window.scrollY; AS.limit = 1e9; render(); window.scrollTo(0, y); },
   'an-period': el => { AN.period = el.dataset.v; render(); },
   'an-g': el => { AN.g = el.dataset.v; if (AN.g === 'custom' && !AN.from) { const t = today(); AN.from = monthStart(t); AN.to = t; } render(); },
-  'an-nav': el => { const d = +el.dataset.d; if (AN.g === 'y') AN.y += d; else { let k = AN.g === 'q' ? 3 : 1; AN.mo += d * k; while (AN.mo < 1) { AN.mo += 12; AN.y--; } while (AN.mo > 12) { AN.mo -= 12; AN.y++; } } render(); },
+  'an-nav': el => { const d = +el.dataset.d; AN.pre = ''; if (AN.g === 'w') AN.wd = addDays(AN.wd, 7 * d); else if (AN.g === 'y') AN.y += d; else { let k = AN.g === 'q' ? 3 : 1; AN.mo += d * k; while (AN.mo < 1) { AN.mo += 12; AN.y--; } while (AN.mo > 12) { AN.mo -= 12; AN.y++; } } render(); },
   'an-now': () => { AN.init = 0; anSet(); render(); },
   'an-tab': el => { AN.tab = el.dataset.v; render(); },
   'an-owner': el => { AN.ownerRev = el.checked ? 1 : 0; render(); },
@@ -6267,6 +6324,8 @@ function bindEvents() {
       else { LS.set(k, t.checked ? 'on' : 'off'); if (k === 'fx') applyFx(); else haptic(15); }
       return;
     }
+    if (t.dataset.actChange === 'cj-f') { CJ.f = t.value; CJ.limit = 80; history.replaceState(null, '', '#clients'); render(); return; }
+    if (t.dataset.actChange === 'an-pre') { anPre(t.value); render(); return; }
     if (t.dataset.actChange === 'an-period') { AN.period = t.value; render(); return; }
     if (t.dataset.actChange === 'cs-kind') { CST.kind = t.value; render(); return; }
     if (t.dataset.actChange === 'entry-pick') { if (t.value) go(t.value); return; }
