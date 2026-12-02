@@ -1309,7 +1309,7 @@ const addDays = (d, k) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.get
 const monthStart = d => d.slice(0, 8) + '01';
 const nowIso = () => new Date().toISOString();
 const uid = p => p + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
-const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const AR_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const AR_DIG = v => String(v).replace(/\d/g, c => '٠١٢٣٤٥٦٧٨٩'[c]);
 /* التاريخ للعرض: يوم شهر(بالاسم) سنة بالعربي — مثال ٢٣ نوفمبر ٢٠٢٦ */
 const EN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261201-190000';
+const BUILD = '20261202-060000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3715,7 +3715,7 @@ function vCalendar(r, el) {
   el.innerHTML = `<div class="co-h"><div class="co-t"><h1 class="pg" style="margin:0">📅 التقويم</h1><div class="small muted">مواعيد المكتب والفريق</div></div>
       <div class="co-top-acts"><button class="btn pri" data-act="ap-add" data-d="${CAL.sel}">${icon('plus', 17)} موعد</button>${isPriv() ? `<button class="btn ${CAL.mine ? 'pri' : ''}" data-act="cal-mine">${CAL.mine ? 'مواعيدي' : 'الكل'}</button>` : ''}</div></div>
     <div class="card sumrow co-sum co3"><div class="${B.late.length ? 'bal neg' : ''}"><small>فائتة</small><b class="${B.late.length ? 'neg' : ''}">${B.late.length}</b></div><div><small>النهارده</small><b>${B.now.length}</b></div><div><small>لاحقة</small><b>${B.next.length}</b></div></div>
-    <div class="card pad cal-box"><div class="cal-nav"><button class="btn sm" data-act="cal-m" data-d="-1" aria-label="السابق">›</button><b class="grow" style="text-align:center">${AR_MONTHS[M - 1]} ${Y}</b><button class="btn sm" data-act="cal-today">اليوم</button><button class="btn sm" data-act="cal-m" data-d="1" aria-label="التالي">‹</button></div>
+    <div class="card pad cal-box"><div class="cal-nav"><button class="btn sm" data-act="cal-m" data-d="-1" aria-label="السابق">›</button><b class="grow" style="text-align:center">${AR_MONTHS[M - 1]}-${Y}</b><button class="btn sm" data-act="cal-today">اليوم</button><button class="btn sm" data-act="cal-m" data-d="1" aria-label="التالي">‹</button></div>
       <div class="cal-g">${hd.map(h => `<small class="cal-h">${h}</small>`).join('')}${cells}</div></div>
     <h2 class="sec" style="margin-top:14px">${esc(dLong(CAL.sel))}</h2>
     <div class="card">${dayL.length ? dayL.map(a => apRow(a, {})).join('') : '<div class="empty">مفيش مواعيد في اليوم ده.</div>'}</div>
@@ -4973,10 +4973,10 @@ function anSet() {
   else AN.period = 'custom';
 }
 const anLbl = () => { const y = AN.y, q = Math.ceil(AN.mo / 3), QN = ['الأول', 'الثاني', 'الثالث', 'الرابع'];
-  return AN.g === 'm' ? AR_MONTHS[AN.mo - 1] + ' ' + y : AN.g === 'q' ? 'الربع ' + QN[q - 1] + ' ' + y + ' (' + AR_MONTHS[q * 3 - 3] + ' – ' + AR_MONTHS[q * 3 - 1] + ')' : AN.g === 'y' ? 'سنة ' + y : ''; };
+  return AN.g === 'm' ? AR_MONTHS[AN.mo - 1] + '-' + y : AN.g === 'q' ? 'الربع ' + QN[q - 1] + ' ' + y + ' (' + AR_MONTHS[q * 3 - 3] + ' – ' + AR_MONTHS[q * 3 - 1] + ')' : AN.g === 'y' ? 'سنة ' + y : ''; };
 const AN_TABS = [['is', 'قائمة الدخل'], ['ie', 'إيرادات ومصروفات'], ['ge', 'مصروفات عمومية'], ['pl', 'ربحية وسيولة'], ['bs', 'المركز المالي'], ['st', 'مستوى الموظف'], ['pe', 'مصروفات شخصية']];
 
-const anMon = ym => { const [y, m] = ym.split('-'); return AR_MONTHS[+m - 1] + ' ' + y.slice(2); };
+const anMon = ym => { const [y, m] = ym.split('-'); return AR_MONTHS[+m - 1] + '-' + y.slice(2); };
 const am = (v, c) => money(Math.round(+v || 0), c);
 /* توحيد أسماء البنود المكتوبة بأكثر من شكل */
 const AN_NORM = { 'تأأسيس': 'رسوم تأسيس', 'ض ق مصافة': 'ضريبة قيمة مضافة', 'نقابة': 'نقابة المحامين', 'اشترك موقع': 'اشتراك موقع', 'تجديد تشييد وبناء': 'تجديد التشييد والبناء',
@@ -5948,7 +5948,7 @@ const ACT = {
     modal(`<h3>${icon('download', 20)} تثبيت التطبيق على هذا الجهاز</h3>${missing}<ol style="line-height:2;padding-inline-start:20px">${steps.map(s => `<li>${s}</li>`).join('')}</ol><div class="acts"><button class="btn" data-act="mclose">إغلاق</button></div>`);
   },
   'pwa-hide': () => { LS.set('pwaHide', '1'); render(); },
-  'app-update': async () => { if (Q.length) { toast('انتظر حتى تُرفع البيانات أولًا', 'err'); return syncNow(); } toast('جارٍ تحميل آخر نسخة…'); _newVer = true; await applyUpdate(true); },
+  'app-update': async () => { if (Q.length) { toast('انتظر حتى تُرفع البيانات أولًا', 'err'); return syncNow(); } toast('جارٍ تحميل آخر نسخة…'); _newVer = String(Date.now()); LS.del('updTry'); await applyUpdate(true); },
   calc: el => { const i = el.closest('.amtw') && el.closest('.amtw').querySelector('input'); if (i) openCalc(i); },
   'acc-add': () => {
     if (!isFull()) return;
@@ -6278,6 +6278,7 @@ async function applyUpdate(force) {
   clearTimeout(_saveT); saveQueue(); await saveData();
   LS.set('updTry', { v: _newVer, at: Date.now() });
   try { if (navigator.serviceWorker) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) { }
+  try { await fetch(location.pathname + '?v=' + _newVer, { cache: 'reload' }); } catch (e) { }
   location.replace(location.pathname + '?v=' + _newVer + location.hash);   // رابط مختلف يتخطى كاش المتصفح
 }
 try { if (/[?&]v=\d/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
@@ -7001,7 +7002,7 @@ document.addEventListener('change', e => {
 const CRM_KINDS = ['شخص واحد', 'مسؤولية محدودة', 'مساهمة', 'فردي', 'تضامن', 'توصية'];
 const CRM_INC = ['أشخاص اعتبارية (شركات)', 'أشخاص طبيعيين — نشاط تجاري وصناعي', 'أشخاص طبيعيين — مهن حرة', 'مشروعات صغيرة (نظام مبسط)'];
 const GOVS = ['القاهرة', 'الجيزة', 'القليوبية', 'الإسكندرية', 'البحيرة', 'مطروح', 'دمياط', 'الدقهلية', 'كفر الشيخ', 'الغربية', 'المنوفية', 'الشرقية', 'بورسعيد', 'الإسماعيلية', 'السويس', 'شمال سيناء', 'جنوب سيناء', 'بني سويف', 'الفيوم', 'المنيا', 'أسيوط', 'الوادي الجديد', 'البحر الأحمر', 'سوهاج', 'قنا', 'الأقصر', 'أسوان'];
-const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const MON_AR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TXK = { inc: '🧾 إقرار الدخل', vat: '🧮 قيمة مضافة شهري', vatq: '🧮 قيمة مضافة ربع سنوي', wq: '👥 أجور ومرتبات ربع سنوي', wy: '👥 أجور ومرتبات سنوي', wm: '💳 نموذج سداد أجور شهري' };
 let CRM = LS.get('crm1', null) || { p: {}, c: {}, f: {}, rev: '', q: [] };
 const CRM_ST = { last: 0, busy: false, state: '', msg: '', sec: {}, unlock: 0 };
@@ -7115,7 +7116,7 @@ function crmGate() {
 const pad2 = n => String(n).padStart(2, '0');
 const endOfM = (y, m) => { while (m > 12) { m -= 12; y++; } return `${y}-${pad2(m)}-${pad2(new Date(y, m, 0).getDate())}`; };
 const addMonths = (d, k) => { const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + k); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x.toLocaleDateString('en-CA'); };
-const perLabel = p => /^\d{4}-\d{2}$/.test(p) ? `${MON_AR[+p.slice(5) - 1]} ${p.slice(0, 4)}` : /^\d{4}-Q\d$/.test(p) ? `الربع ${p.slice(6)} / ${p.slice(0, 4)}` : `سنة ${p}`;
+const perLabel = p => /^\d{4}-\d{2}$/.test(p) ? `${MON_AR[+p.slice(5) - 1]}-${p.slice(0, 4)}` : /^\d{4}-Q\d$/.test(p) ? `الربع ${p.slice(6)} / ${p.slice(0, 4)}` : `سنة ${p}`;
 const isNatural = c => ['فردي', 'تضامن', 'توصية'].includes(c.kind) || /طبيعي/.test(c.inc || '');
 function crmOblig(c, from, td) {
   const o = [], y0 = +td.slice(0, 4), m0 = +td.slice(5, 7), simpl = yes(c.simpl), H = { inc: addDays(td, 150), x: addDays(td, 45) };
@@ -7814,7 +7815,7 @@ const wkForClient = (pid, names) => { const ks = new Set([...(names || []).map(n
 /* ====== المتابعة: العميل محور الربط (مهام + يومية + ملفات شغالة + خدمات + تسليمات) ====== */
 const FUV = { v: LS.get('cliView', 'fu'), more: 0, id: '' };
 const cliView = () => FUV.v === 'st' ? 'st' : 'fu';
-const fuMon = d => { d = String(d || ''); return /^\d{4}-\d{2}/.test(d) ? MON_AR[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : 'بدون تاريخ'; };
+const fuMon = d => { d = String(d || ''); return /^\d{4}-\d{2}/.test(d) ? MON_AR[+d.slice(5, 7) - 1] + '-' + d.slice(0, 4) : 'بدون تاريخ'; };
 function fuPids(c) {
   const s = new Set(); if (typeof CRM === 'undefined' || !crmCfg()) return s;
   const own = CRM.p['A-' + c.id]; if (own && !yes(own.deleted)) s.add(own.id);
@@ -8354,7 +8355,7 @@ window.addEventListener('appinstalled', () => { DEFER_INSTALL = null; try { rend
   new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => pend.add(n))); if (q) return; q = requestAnimationFrame(() => { q = 0; const L = [...pend]; pend.clear(); L.forEach(n => { if (n.nodeType === 3) { if (!(n.parentNode && skip[n.parentNode.nodeName]) && /[0-9]/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(rx, c => map[c]); } else if (n.nodeType === 1 && n.isConnected) fix(n); }); }); }).observe(document.documentElement, { childList: true, subtree: true });
   fix(document.body);
 })();
-if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
 boot();
 
 
