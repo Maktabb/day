@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-160000';
+const BUILD = '20261202-161500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3625,6 +3625,7 @@ function vCollect(r, el) {
           <button class="btn sm" data-act="co-log" data-id="${c.id}">📝 ملاحظة الاتصال</button>
           <button class="btn sm ${x.cd ? '' : 'pri'}" data-act="co-done" data-id="${c.id}">${x.cd ? '↩️ تراجع' : '✅ تم التحصيل'}</button>
           ${pv && !x.cd ? `<button class="btn sm" data-act="co-wk" data-id="${c.id}">${x.wk === 'open' ? '✅ الشغل خلص' : '📄 ما خلصش'}</button>` : ''}
+          ${!pv && x.w && ME && wIds(x.w).includes(ME.id) && !x.cd ? `<button class="btn sm pri co-inv" data-act="coll-inv" data-id="${c.id}">🧾 الفاتورة</button>` : ''}
           ${pv ? `${c.phone ? `<button class="btn sm" data-act="client-wa" data-id="${c.id}">${icon('chat', 15)} كشف</button>` : ''}<button class="btn sm co-inv" data-act="coll-inv" data-id="${c.id}">🧾 الفاتورة</button>
           <button class="btn sm" data-act="coll-edit" data-id="${c.id}">${icon('edit', 15)} تعديل</button>
           <button class="btn sm" data-act="ap-add" data-c="${c.id}" data-k="collect">📅 موعد</button>
@@ -6766,7 +6767,7 @@ function tkRow(t, o = {}) {
   }
   return `<div class="tk ${late ? 'late' : ''}"><button class="tk-c" data-act="tk-done" data-id="${esc(t.id)}" aria-label="إتمام المهمة: ${esc(t.text)}"></button>
     <div class="grow"><div class="tk-t">${esc(t.text)}</div><div class="tk-m">${meta}</div></div>
-    ${/^CL-/.test(t.id) ? `<button class="tk-x" data-act="coll-inv" data-id="${esc(t.id.slice(3))}" aria-label="فاتورة التحصيل" title="فاتورة التحصيل">🧾</button>` : ''}${tkCanEdit(t) || (/^(AP|CL)-/.test(t.id) && (isPriv() || tkMine(t))) ? `<button class="tk-x" data-act="tk-edit" data-id="${esc(t.id)}" aria-label="تعديل المهمة" title="تعديل المهمة">✏️</button>` : ''}${o.arch ? `<button class="btn sm ghost tk-ig" data-act="tk-arch" data-id="${esc(t.id)}" aria-label="تجاهل المهمة" title="تجاهل المهمة">🙈 تجاهل</button>` : ''}<button class="tk-x" data-act="tk-more" data-id="${esc(t.id)}" aria-label="خيارات المهمة">⋯</button></div>`;
+    ${/^CL-/.test(t.id) ? `<button class="btn sm pri" data-act="coll-inv" data-id="${esc(t.id.slice(3))}" aria-label="فاتورة التحصيل" title="فاتورة التحصيل">🧾 الفاتورة</button>` : ''}${tkCanEdit(t) || (/^(AP|CL)-/.test(t.id) && (isPriv() || tkMine(t))) ? `<button class="tk-x" data-act="tk-edit" data-id="${esc(t.id)}" aria-label="تعديل المهمة" title="تعديل المهمة">✏️</button>` : ''}${o.arch ? `<button class="btn sm ghost tk-ig" data-act="tk-arch" data-id="${esc(t.id)}" aria-label="تجاهل المهمة" title="تجاهل المهمة">🙈 تجاهل</button>` : ''}<button class="tk-x" data-act="tk-more" data-id="${esc(t.id)}" aria-label="خيارات المهمة">⋯</button></div>`;
 }
 function opsSetupCard() {
   const c = opsCfg();
