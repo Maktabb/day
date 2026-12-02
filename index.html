@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-101500';
+const BUILD = '20261202-140000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4034,6 +4034,7 @@ function collInvDoc(x) {
   if (!x.dn) { const k0 = x.m === 'doc' ? (x.dk || 'inv') : 'clm', n = docNum(k0, (+docSeq()[k0] || 0) + 1); docBump(k0); x.dn = n; collSave(collList().map(q => q.c === x.c ? { ...q, dn: n } : q)); }
   if (x.m === 'doc' && x.ids && x.ids.length) { const old = CST.sel; CST.sel = new Set(x.ids); try { return { k: x.dk || 'inv', d: docBuild(cid, x.dk || 'inv', { num: x.dn, open: !!x.op, note: x.n || '' }), txt: docText(cid, x.dk || 'inv', { num: x.dn, open: !!x.op, note: x.n || '' }) }; } finally { CST.sel = old; } }
   if (x.m === 'bal' || (x.m === 'doc' && !(x.ids || []).length && false)) { const old = CST.sel; CST.sel = new Set(clientStatement(cid).filter(r => !r.x && r.t.type !== 'OPENING').map(r => r.t.id)); try { return { k: 'clm', d: docBuild(cid, 'clm', { num: x.dn, open: true, note: x.n || '' }), txt: docText(cid, 'clm', { num: x.dn, open: true, note: x.n || '' }) }; } finally { CST.sel = old; } }
+  if (x.m === 'agbal') { const R = agClaimDoc(cid, x.dn, x.n || ''); return { k: 'clm', d: R.d, txt: R.txt }; }
   // دفعة محددة / دفعة من الاتفاق: مطالبة ببند واحد
   const bcx = x.m === 'agbal' ? billCalc(cid) : null, desc = x.m === 'agbal' ? `باقي المبلغ المتفق عليه (إجمالي الاتفاق ${fmt(bcx.tot)} − المدفوع ${fmt(bcx.paid)})` : x.m === 'agree' ? 'دفعة من الاتفاق — ' + a.lbl.replace(/^\S+\s/, '') : x.m === 'doc' ? 'مستحق فاتورة ' + (x.dn || '') : 'دفعة مستحقة' + (x.n ? ' — ' + x.n : ''), nm = v => `<span class="num">${fmt(v)}</span>`;
   const info = [['العميل', `<b>${esc(c.name)}</b>`], ['رقم المستند', `<span class="num">${esc(x.dn)}</span>`], ['التاريخ', dLong(today())]]; if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
@@ -8207,8 +8208,8 @@ function billCard(c) {
   const o = billCalc(c.id), priv = isPriv();
   if (!o.agree) return '';
   const sg = (v, a, b) => v < -0.004 ? b : v > 0.004 ? a : 'مسدَّد';
-  return `<div class="card pad bill-c" style="margin-top:10px"><div class="row wrap" style="align-items:center;gap:6px"><b class="grow">🤝 محاسبة باتفاق إجمالي</b>${priv ? `<button class="btn sm no-print" data-act="bill-edit" data-id="${c.id}">${icon('edit', 15)} الاتفاق</button>` : ''}</div>
-    ${(o.b.items || []).length ? `<div class="small" style="margin-top:6px">${o.b.items.map(x => `• ${esc(x.t || 'اتفاق')}: <b class="num">${fmt(+x.amt || 0)}</b>${x.d ? ` <span class="muted num">(${esc(dA(x.d))})</span>` : ''}`).join('<br>')}</div>` : ''}
+  return `<div class="card pad bill-c" style="margin-top:10px"><div class="row wrap" style="align-items:center;gap:6px"><b class="grow">🤝 محاسبة باتفاق إجمالي</b>${priv ? `<button class="btn sm pri no-print" data-act="ag-claim" data-id="${c.id}">📨 مطالبة</button><button class="btn sm no-print" data-act="bill-edit" data-id="${c.id}">${icon('edit', 15)} الاتفاق</button>` : ''}</div>
+    ${(o.b.items || []).length ? `<div class="small" style="margin-top:6px">${o.b.items.map(x => `• ${x.x ? '<span class="badge">➕ خدمة إضافية</span> ' : ''}${esc(x.t || 'اتفاق')}: <b class="num">${fmt(+x.amt || 0)}</b>${x.d ? ` <span class="muted num">(${esc(dA(x.d))})</span>` : ''}`).join('<br>')}</div>` : ''}
     ${o.b.note ? `<div class="small muted" style="margin-top:4px">📝 ${esc(o.b.note)}</div>` : ''}
     <div class="sumrow bill-g" style="margin-top:8px">
       <div><small>قيمة الاتفاق</small><b class="num">${fmt(o.tot)}</b></div>
@@ -8218,6 +8219,54 @@ function billCard(c) {
       <div class="bal ${o.expBal < -0.004 ? 'neg' : ''}"><small>رصيد المصروفات من الإيرادات — ${o.expBal < -0.004 ? 'صارفين من جيبنا' : 'فايض'}</small><b class="num ${o.expBal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(o.expBal))}</b></div>
 ${o.absorbed > 0.004 ? `<div><small>🟥 مستبعد (على المكتب)</small><b class="num neg">${fmt(o.absorbed)}</b></div>` : ''}      <div><small>ربح الاتفاق المتوقع</small><b class="num ${o.profit < 0 ? 'neg' : 'pos'}">${fmt(o.profit)}</b></div>
     </div></div>`;
+}
+/* مطالبة العميل الاتفاقي: قيمة الاتفاق + الخدمات الإضافية − المدفوع = المتبقي المطلوب سداده */
+function agClaimDoc(cid, num, note) {
+  const c = D.clients[cid], o = billCalc(cid), it = o.b.items || [], base = it.filter(x => !x.x), ext = it.filter(x => x.x);
+  const bt = r2(base.reduce((a, x) => a + (+x.amt || 0), 0)), et = r2(ext.reduce((a, x) => a + (+x.amt || 0), 0)), rem = o.agBal;
+  const nm = v => `<span class="num">${fmt(v)}</span>`;
+  const info = [['العميل', `<b>${esc(c.name)}</b>`], ['رقم المطالبة', `<span class="num">${esc(num)}</span>`], ['التاريخ', dLong(today())]]; if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
+  let i = 0; const row = (t, v, d) => `<tr><td class="c">${++i}</td><td>${t}${d ? ` <span class="muted small num">(${esc(dA(d))})</span>` : ''}</td><td class="n">${nm(v)}</td></tr>`;
+  const body = `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th>البيان</th><th style="width:130px">المبلغ</th></tr></thead><tbody>
+      ${base.length > 1 ? base.map(x => row(esc(x.t || 'اتفاق'), +x.amt || 0)).join('') + `<tr><td></td><td><b>المبلغ الاتفاقي</b></td><td class="n"><b>${nm(bt)}</b></td></tr>` : row('<b>المبلغ الاتفاقي</b>' + (base[0] && base[0].t ? ' — ' + esc(base[0].t) : ''), bt)}
+      ${ext.map(x => row('خدمة إضافية: ' + esc(x.t || ''), +x.amt || 0, x.d)).join('')}
+    </tbody><tfoot>
+      ${ext.length ? `<tr><td colspan="2">الإجمالي (الاتفاق + الخدمات الإضافية)</td><td class="n">${nm(o.tot)}</td></tr>` : ''}
+      <tr><td colspan="2">المدفوع</td><td class="n">${nm(o.paid)}</td></tr>
+      <tr><td colspan="2">المتبقي</td><td class="n">${nm(Math.max(rem, 0))}</td></tr></tfoot></table>
+    <div class="pd-sum"><div class="big ${rem > 0.004 ? 'neg' : 'pos'}"><span>${rem > 0.004 ? 'برجاء سداد' : 'لا يوجد مستحق'}</span><b class="num">${fmt(Math.max(rem, 0))}</b></div></div>
+    ${note ? `<div class="pd-note">📝 ${esc(note)}</div>` : ''}
+    <div class="pd-note" style="margin-top:6px">${rem > 0.004 ? 'برجاء التكرم بسداد المبلغ المتبقي. شاكرين تعاونكم.' : 'شاكرين تعاونكم.'}</div>`;
+  const txt = [`السادة / ${c.name}`, `مطالبة مالية رقم ${num}:`, '',
+    `• المبلغ الاتفاقي: ${fmt(bt)} ج.م`, ...ext.map(x => `• خدمة إضافية (${x.t || ''}): ${fmt(+x.amt || 0)} ج.م`),
+    ...(ext.length ? [`• الإجمالي: ${fmt(o.tot)} ج.م`] : []), `• المدفوع: ${fmt(o.paid)} ج.م`, `• المتبقي: ${fmt(Math.max(rem, 0))} ج.م`, '',
+    rem > 0.004 ? `برجاء سداد ${fmt(rem)} ج.م` : 'لا يوجد مبلغ مستحق.', ...(note ? ['', note] : []), '', 'مع خالص الشكر — مكتب محمود سالم للمحاسبة والمراجعة.'].join('\n');
+  return { d: { title: 'مطالبة مالية', file: `مطالبة مالية - ${c.name} - ${num}`, info, body }, txt, rem };
+}
+function agClaim(cid) {
+  cid = resCid(cid); const c = D.clients[cid]; if (!c || !isPriv()) return;
+  if (!billCalc(cid).agree) return toast('العميل مش محاسَب باتفاق إجمالي — حدديه من «الاتفاق»', 'err');
+  const add = [];
+  const sum = () => { const o = billCalc(cid), ex = r2(add.reduce((a, x) => a + (+x.amt || 0), 0)), rem = r2(o.agBal + ex);
+    return `<div class="sumrow bill-g"><div><small>المبلغ الاتفاقي</small><b class="num">${fmt(r2(o.tot + ex))}</b></div><div><small>المدفوع</small><b class="num pos">${fmt(o.paid)}</b></div><div class="bal ${rem > 0.004 ? 'neg' : ''}"><small>المتبقي</small><b class="num ${rem > 0.004 ? 'neg' : 'pos'}">${fmt(Math.max(rem, 0))}</b></div></div>`; };
+  const m = modal(`<h3>📨 مطالبة — ${esc(c.name)}</h3><div id="agc-s">${sum()}</div>
+    <div class="small muted" style="margin:10px 0 6px">خدمات إضافية خارج الاتفاق (سجلات، تعديل، …) — بتتضاف على الاتفاق وتدخل في المطالبة:</div>
+    <div id="agc-l"></div>
+    <div class="row" style="gap:6px;margin-top:6px"><input class="inp grow" id="agc-t" placeholder="الخدمة (مثال: مستخرج سجل)"><input class="inp num" id="agc-a" type="number" inputmode="decimal" style="width:110px" placeholder="المبلغ"><button class="btn sm" id="agc-add">➕</button></div>
+    ${fld('ملاحظة على المطالبة (اختياري)', '<input class="inp" id="agc-n" placeholder="مثال: آخر موعد للسداد الخميس">')}
+    <div class="btn-grid" style="margin-top:10px"><button class="btn pri" id="agc-p">🖨️ طباعة / PDF</button><button class="btn" id="agc-w" ${c.phone ? '' : 'disabled'}>💬 واتساب للعميل</button><button class="btn" data-act="mclose">إغلاق</button></div>`);
+  const paint = () => { m.querySelector('#agc-l').innerHTML = add.map((x, i) => `<div class="row small" style="gap:6px;align-items:center;margin-bottom:4px"><span class="grow">➕ ${esc(x.t)}</span><b class="num">${fmt(x.amt)}</b><button class="btn sm" data-agx="${i}">✕</button></div>`).join(''); m.querySelector('#agc-s').innerHTML = sum(); };
+  m.querySelector('#agc-add').onclick = () => { const t = m.querySelector('#agc-t').value.trim(), a = r2(+m.querySelector('#agc-a').value || 0); if (!t || a <= 0) return toast('اكتبي الخدمة والمبلغ', 'err'); add.push({ t, amt: a, d: today(), x: 1 }); m.querySelector('#agc-t').value = ''; m.querySelector('#agc-a').value = ''; paint(); };
+  m.addEventListener('click', e => { const b = e.target.closest('[data-agx]'); if (b) { add.splice(+b.dataset.agx, 1); paint(); } });
+  const go2 = how => {
+    const t = m.querySelector('#agc-t').value.trim(), a = r2(+m.querySelector('#agc-a').value || 0); if (t && a > 0) add.push({ t, amt: a, d: today(), x: 1 });
+    if (add.length) { const b = JSON.parse(JSON.stringify(billGet(cid))); b.items = (b.items || []).concat(add); billSave(cid, b); }
+    const n = docNum('clm', (+docSeq().clm || 0) + 1); docBump('clm');
+    const R = agClaimDoc(cid, n, m.querySelector('#agc-n').value.trim()); closeModal();
+    if (how === 'p') printDoc(R.d); else waGo(c.phone, R.txt);
+    render();
+  };
+  m.querySelector('#agc-p').onclick = () => go2('p'); m.querySelector('#agc-w').onclick = () => go2('w');
 }
 function billForm(cid) {
   const c = D.clients[cid]; if (!c || !isPriv()) return;
@@ -8229,7 +8278,7 @@ function billForm(cid) {
       ${fld('ملاحظات الاتفاق', `<textarea id="bl-n" class="inp" rows="2" placeholder="مثال: شامل الرسوم الحكومية — يُدفع على 3 دفعات">${esc(b.note || '')}</textarea>`)}
       <div class="small" id="bl-t"></div></div>
     <div class="acts"><button class="btn pri" id="bl-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
-  const read = () => { b.items = [...m.querySelectorAll('.bl-r')].map(r => ({ t: r.querySelector('[data-k=t]').value.trim(), amt: r.querySelector('[data-k=amt]').value, d: r.querySelector('[data-k=d]').value })); };
+  const read = () => { const ox = b.items.map(x => x.x); b.items = [...m.querySelectorAll('.bl-r')].map((r, i) => ({ t: r.querySelector('[data-k=t]').value.trim(), amt: r.querySelector('[data-k=amt]').value, d: r.querySelector('[data-k=d]').value, ...(ox[i] ? { x: 1 } : {}) })); };
   const paint = () => {
     m.querySelectorAll('[data-bm]').forEach(x => x.classList.toggle('on', x.dataset.bm === b.m));
     m.querySelector('#bl-ag').style.display = b.m === 'agree' ? '' : 'none';
@@ -8246,7 +8295,7 @@ function billForm(cid) {
   m.querySelector('#bl-add').onclick = () => { read(); b.items.push({ t: '', amt: '', d: today() }); paint(); };
   m.querySelector('#bl-ok').onclick = () => {
     read(); b.note = m.querySelector('#bl-n').value.trim();
-    b.items = b.items.filter(x => x.t || +x.amt).map(x => ({ t: x.t, amt: r2(+x.amt || 0), d: x.d }));
+    b.items = b.items.filter(x => x.t || +x.amt).map(x => ({ t: x.t, amt: r2(+x.amt || 0), d: x.d, ...(x.x ? { x: 1 } : {}) }));
     if (b.m === 'agree' && !billTotal(b)) return toast('اكتبي مبلغ الاتفاق', 'err');
     billSave(cid, b); closeModal(); toast('اتحفظ نوع المحاسبة'); render();
   };
@@ -8434,7 +8483,7 @@ Object.assign(ACT, { 'bq-open': () => {
     m.querySelector('#bq-ch').onclick = () => { cid = ''; sel.style.display = 'none'; q.style.display = ''; q.value = ''; q.focus(); };
     a.addEventListener('input', answer);
     setTimeout(() => { try { q.focus(); } catch (e) { } }, 150);
-  }, 'ai-tog': () => { LS.set('aiOn', aiOn() ? 0 : 1); aiFabSync(); toast(aiOn() ? 'المساعد اتفتح' : 'المساعد اتقفل'); render(); }, 'pg-back': () => { if (history.length > 1) history.back(); else go('home'); }, 'bill-edit': el => billForm(el.dataset.id), 'col-tog': el => { const k = el.dataset.k, def = +el.dataset.def; LS.set('col_' + k, colOpen(k, def) ? 0 : 1); stRe(); } });
+  }, 'ai-tog': () => { LS.set('aiOn', aiOn() ? 0 : 1); aiFabSync(); toast(aiOn() ? 'المساعد اتفتح' : 'المساعد اتقفل'); render(); }, 'pg-back': () => { if (history.length > 1) history.back(); else go('home'); }, 'bill-edit': el => billForm(el.dataset.id), 'ag-claim': el => agClaim(el.dataset.id), 'col-tog': el => { const k = el.dataset.k, def = +el.dataset.def; LS.set('col_' + k, colOpen(k, def) ? 0 : 1); stRe(); } });
 setInterval(() => { if (ME && D && !document.hidden) opsSync(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && D && Date.now() - OPS_ST.last > 15000) opsSync(); });
 
@@ -8712,6 +8761,7 @@ const TIPS = {
   'client-del': ['حذف العميل', 'حذف العميل من البرنامج (للمدير فقط). اتأكدي قبلها.'],
   'client-new': ['عميل جديد', 'إضافة عميل جديد بالاسم والموبايل.'],
   'ch-toggle': ['تمديد / تقليل', 'إظهار أو إخفاء أزرار وبيانات العميل الإضافية.'],
+  'ag-claim': ['مطالبة الاتفاق', 'مطالبة للعميل: المبلغ الاتفاقي والخدمات الإضافية والمدفوع والمتبقي — طباعة أو واتساب.'],
   'bill-edit': ['نوع المحاسبة', 'تحديد هل العميل بيتحاسب برسوم + أتعاب، أو باتفاق إجمالي بدفعات.'],
   'tk-add': ['مهمة جديدة', 'إضافة مهمة لعميل وتكليفها لزميل مع ميعاد.'],
   'tk-done': ['إتمام', 'تعليم المهمة كمنتهية.'],
