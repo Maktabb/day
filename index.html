@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-060000';
+const BUILD = '20261202-063000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4088,7 +4088,7 @@ function stBar(c, st, filtered) {
     ${CST.selOn ? `<div class="row cs-sel small" style="gap:8px;margin-top:6px;align-items:center"><span class="muted">دوسي على الحركات اللي عايزاها في المستند.</span><span class="grow"></span><button class="btn sm ghost" data-act="sel-all">تحديد الكل</button><button class="btn sm ghost" data-act="sel-clear">مسح</button></div>` : ''}
   </div>`;
 }
-const stDt = d => { const [y, m, dd] = String(d || '').split('-'); return y ? `${dd}/${m}/${y.slice(2)}` : ''; };
+const stDt = d => dF(d);
 /* مستخرج السجل: الرسوم وأتعابه (SJF-) يتعرضوا في سطر واحد: رسوم + أتعاب = إجمالي (للعرض والطباعة فقط، الحسابات ما بتتغيّرش) */
 function stMerge(rows) {
   const fee = {}; rows.forEach(r => { if (r.t && /^SJF-/.test(String(r.t.id)) && !r.x) fee[r.t.id] = r; });
@@ -6557,7 +6557,7 @@ async function opsSync(force) {
 const WAK = { reg: ['واتساب العادي', 'com.whatsapp'], biz: ['واتساب بيزنس', 'com.whatsapp.w4b'] };
 const waApp = () => { try { const v = localStorage.getItem('waApp'); return v === 'reg' || v === 'biz' ? v : 'ask'; } catch (e) { return 'ask'; } };
 const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const dayAr = d => { if (!d) return ''; const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d) : `يوم ${DAYS_AR[x.getDay()]} الموافق ${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}`; };
+const dayAr = d => { if (!d) return ''; const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d) : `يوم ${DAYS_AR[x.getDay()]} الموافق ${dF(String(d).slice(0, 10))}`; };
 function waOpen(phone, text, app) {
   const n = waNumber(phone || ''), q = encodeURIComponent(text), ua = navigator.userAgent;
   if (/Android/i.test(ua)) { location.href = `intent://send?${n ? 'phone=' + n + '&' : ''}text=${q}#Intent;scheme=whatsapp;package=${WAK[app][1]};end`; return; }
@@ -8346,13 +8346,16 @@ window.addEventListener('appinstalled', () => { DEFER_INSTALL = null; try { rend
 })();
 /* الأرقام بالعربي (٠١٢٣…) في كل ما يظهر على الشاشة؛ الحقول نفسها بتفضل بأرقام لاتينية عشان الإدخال */
 (function () {
+  /* التواريخ (01-Dec-2026 و Dec-2026 و الساعة 18:51 جنبها) بتفضل بأرقام لاتينية علشان تتقري صح مع اسم الشهر */
+  const DT = /\d{1,2}-[A-Z][a-z]{2}-\d{4}(?: \d{2}:\d{2})?|[A-Z][a-z]{2}-\d{2,4}/g;
+  const arNum = v => { let o = '', k = 0; DT.lastIndex = 0; let m; while ((m = DT.exec(v))) { o += v.slice(k, m.index).replace(rx, c => map[c]) + m[0]; k = m.index + m[0].length; } return o + v.slice(k).replace(rx, c => map[c]); };
   const rx = /[0-9]/g, map = '٠١٢٣٤٥٦٧٨٩', skip = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, OPTION: 0 };
   const fix = root => {
     if (!root) return; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => /[0-9]/.test(n.nodeValue) && !(n.parentNode && skip[n.parentNode.nodeName]) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
-    const L = []; while (w.nextNode()) L.push(w.currentNode); L.forEach(n => { n.nodeValue = n.nodeValue.replace(rx, c => map[c]); });
+    const L = []; while (w.nextNode()) L.push(w.currentNode); L.forEach(n => { const v = n.nodeValue, nv = arNum(v); if (nv !== v) n.nodeValue = nv; });
   };
   let q = 0, pend = new Set();
-  new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => pend.add(n))); if (q) return; q = requestAnimationFrame(() => { q = 0; const L = [...pend]; pend.clear(); L.forEach(n => { if (n.nodeType === 3) { if (!(n.parentNode && skip[n.parentNode.nodeName]) && /[0-9]/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(rx, c => map[c]); } else if (n.nodeType === 1 && n.isConnected) fix(n); }); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => pend.add(n))); if (q) return; q = requestAnimationFrame(() => { q = 0; const L = [...pend]; pend.clear(); L.forEach(n => { if (n.nodeType === 3) { if (!(n.parentNode && skip[n.parentNode.nodeName]) && /[0-9]/.test(n.nodeValue)) { const nv = arNum(n.nodeValue); if (nv !== n.nodeValue) n.nodeValue = nv; } } else if (n.nodeType === 1 && n.isConnected) fix(n); }); }); }).observe(document.documentElement, { childList: true, subtree: true });
   fix(document.body);
 })();
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
