@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-203000';
+const BUILD = '20261202-213000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3720,6 +3720,7 @@ function vCollect(r, el) {
 /* ====== المواعيد والتقويم (مشتركة بين الفريق، كل موعد بمفتاح مستقل ap_<id>) ====== */
 const AP_K = { collect: '💰 تحصيل', meet: '🤝 اجتماع / زيارة', deliver: '📦 تسليم', tax: '🏛️ ضرائب', close: '⏳ تسكير / آخر موعد', other: '📌 أخرى' };
 const AP_RM = [[7, 'أسبوع'], [2, 'يومين'], [1, 'يوم']], AP_RM_DEF = { tax: [7, 2, 1], close: [7, 2, 1] };
+const AP_RP = [[0, 'بدون تكرار'], [1, 'كل شهر'], [3, 'كل 3 شهور'], [6, 'كل 6 شهور'], [12, 'كل سنة']], apRpTxt = n => (AP_RP.find(x => x[0] === +n) || [0, ''])[1];
 const apRm = a => Array.isArray(a.rm) ? a.rm : [1];
 const apFrom = a => addDays(a.d, -Math.max(0, ...apRm(a)));
 const apLeft = a => Math.round((new Date(a.d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
@@ -3759,11 +3760,29 @@ function apTaskSet(id, patch) {
 function apRow(a, o = {}) {
   const td = today(), late = !a.ok && a.d < td, cid = a.c && resCid(a.c), c = cid && D.clients[cid];
   const who = a.who ? wNames(a.who) : '', can = isPriv() || a.by === ME.id;
-  const meta = [AP_K[a.k] || AP_K.other, o.date ? `<span class="${late ? 'neg' : ''}">${esc(dShort(a.d))}${a.d === td ? ' (النهارده)' : (a.d > td ? ' · ' + apLeftTxt(apLeft(a)) : '')}</span>` : '', a.tm ? `<span class="num">${esc(a.tm)}</span>` : '', c ? `<a href="#client/${c.id}">${esc(c.name)}</a>` : '', who ? '👤 ' + esc(who) : ''].filter(Boolean).join(' · ');
+  const meta = [AP_K[a.k] || AP_K.other, o.date ? `<span class="${late ? 'neg' : ''}">${esc(dShort(a.d))}${a.d === td ? ' (النهارده)' : (a.d > td ? ' · ' + apLeftTxt(apLeft(a)) : '')}</span>` : '', a.tm ? `<span class="num">${esc(a.tm)}</span>` : '', +a.rp > 0 ? '🔁 ' + apRpTxt(a.rp) : '', c ? `<a href="#client/${c.id}">${esc(c.name)}</a>` : '', who ? '👤 ' + esc(who) : ''].filter(Boolean).join(' · ');
   return `<div class="lrow ap-r${a.ok ? ' dn' : ''}${late ? ' late' : ''}" style="align-items:flex-start;cursor:default">
     ${o.ro ? `<span class="ap-dot">${late ? '⚠️' : '📅'}</span>` : `<button class="ap-ck${a.ok ? ' on' : ''}" data-act="ap-done" data-id="${esc(a.id)}" aria-label="تم">${a.ok ? '✓' : ''}</button>`}
     <div class="grow" style="min-width:0"><b>${esc(a.t)}</b><div class="small muted">${meta}</div>${a.n ? `<div class="small" style="margin-top:2px">📝 ${esc(a.n)}</div>` : ''}</div>
+    ${!o.ro && !a.ok && c && c.phone && (+a.rp > 0 || a.k === 'collect') ? `<button class="btn sm ghost" data-act="ap-rem" data-id="${esc(a.id)}" aria-label="تذكير PDF للعميل" title="إرسال تذكير PDF للعميل">📄 تذكير</button>` : ''}
     ${!o.ro && can ? `<button class="btn sm ghost" data-act="ap-edit" data-id="${esc(a.id)}" aria-label="تعديل">${icon('edit', 15)}</button>` : ''}</div>`;
+}
+function apRemDoc(a) {
+  const cid = resCid(a.c), c = D.clients[cid], st = cliStat(cid), due = Math.max(r2(-(st.bal || 0)), 0), amt = +a.am > 0 ? r2(+a.am) : due, left = apLeft(a);
+  const info = [['العميل', `<b>${esc(c.name)}</b>`], ['موعد السداد', `<span class="num">${esc(dLong(a.d))}</span>`], ['التاريخ', dLong(today())]];
+  if (+a.rp > 0) info.push(['دورية السداد', esc(apRpTxt(a.rp))]); if (c.phone) info.push(['الموبايل', `<span class="num">${esc(c.phone)}</span>`]);
+  const body = `<div class="pd-note" style="font-size:15px;line-height:2;margin-top:6px">السادة / <b>${esc(c.name)}</b><br>نذكّر حضراتكم بموعد سداد ${a.t && !/^تحصيل من/.test(a.t) ? '«' + esc(a.t) + '» ' : 'المستحقات '}${left > 0 ? 'بعد ' + left + ' ' + (left <= 10 ? 'أيام' : 'يوم') + ' ' : (left === 0 ? 'اليوم ' : 'الذي حلّ بتاريخ ')}<b class="num">${esc(dA(a.d))}</b>${+a.rp > 0 ? '، وهو سداد دوري (' + esc(apRpTxt(a.rp)) + ')' : ''}.</div>
+    ${amt > 0.004 ? `<div class="pd-sum"><div class="big neg"><span>${+a.am > 0 ? 'المبلغ المستحق في الموعد' : 'المستحق حاليًا على الحساب'}</span><b class="num">${fmt(amt)}</b></div></div>${tqLine(amt)}` : ''}
+    ${a.n ? `<div class="pd-note">📝 ${esc(a.n)}</div>` : ''}
+    <div class="pd-note" style="margin-top:6px">برجاء التكرم بالسداد في الموعد المحدد. شاكرين تعاونكم.</div>${amt > 0.004 ? payBox() : ''}`;
+  return { title: 'تذكير بموعد السداد', file: `تذكير سداد - ${c.name} - ${a.d}`, info, body };
+}
+function apRemind(a) {
+  const c = D.clients[resCid(a.c)]; if (!c) return;
+  const m = modal(`<h3>📄 تذكير بموعد السداد — ${esc(c.name)}</h3><p class="small muted">الموعد <span class="num">${esc(dA(a.d))}</span>${+a.rp > 0 ? ' · ' + esc(apRpTxt(a.rp)) : ''}</p>
+    <div class="btn-grid"><button class="btn pri" id="ar-w" ${c.phone ? '' : 'disabled'}>💬 واتساب للعميل (PDF)</button><button class="btn" id="ar-p">🖨️ طباعة / PDF</button><button class="btn" data-act="mclose">إغلاق</button></div>`);
+  m.querySelector('#ar-w').onclick = () => { closeModal(); sendPdf(c.phone, apRemDoc(a)); };
+  m.querySelector('#ar-p').onclick = () => { closeModal(); printDoc(apRemDoc(a)); };
 }
 function apForm(id, pre = {}) {
   const cur = id ? (hrGet('ap_' + id) || {}) : {};
@@ -3776,6 +3795,7 @@ function apForm(id, pre = {}) {
     ${fld('العميل', `<div class="search">${icon('search', 18)}<input id="ap-q" class="inp" placeholder="ابحث عن العميل"></div><div id="ap-l" class="card" style="margin-top:8px;max-height:170px;overflow:auto;${pick ? 'display:none' : ''}"></div><div id="ap-p" class="small" style="margin-top:6px">${pick ? 'المختار: <b>' + esc(clientName(pick)) + '</b> <a href="#" data-apx="1">تغيير</a>' : ''}</div>`, { req: 1 })}
     ${fld('لمين الموعد؟ (من غير اختيار = الفريق كله)', wPick('ap-w', w0))}
     ${fld('فكّروني قبلها بـ', `<div class="chips" id="ap-rm">${AP_RM.map(([d, l]) => `<label class="chip" style="cursor:pointer;gap:6px"><input type="checkbox" value="${d}" ${(id ? apRm(cur) : (AP_RM_DEF[cur.k || pre.k] || [1])).includes(d) ? 'checked' : ''}> ${l}</label>`).join('')}<span class="small muted" style="align-self:center">+ يوم الموعد نفسه دايمًا</span></div>`)}
+    ${fld('تكرار الموعد (سداد دوري)', `<select id="ap-rp" class="inp">${AP_RP.map(([v, l]) => `<option value="${v}" ${(+cur.rp || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="ap-am" class="inp num" type="number" step="0.01" inputmode="decimal" style="margin-top:6px" placeholder="مبلغ كل دفعة (اختياري)" value="${esc(cur.am || '')}"><small class="help">لما تعلّمي الموعد «تم» بيتعمل الموعد اللي بعده لوحده بعد المدة دي.</small>`)}
     ${fld('ملاحظة (اختياري)', `<input id="ap-n" class="inp" value="${esc(cur.n || '')}">`)}
     <div class="acts"><button class="btn pri" id="ap-ok">حفظ</button>${id ? `<button class="btn danger" data-act="ap-del" data-id="${esc(id)}">حذف</button>` : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
   const paint = () => { const l = $('#ap-l'); if (!l) return; const q = $('#ap-q').value; l.style.display = q ? '' : 'none'; l.innerHTML = q ? (clientSearch(q, 8).map(x => `<div class="lrow" data-pick="${x.id}"><b class="grow">${esc(x.name)}</b><span class="small muted">${esc(x.phone || '')}</span></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; };
@@ -3792,7 +3812,7 @@ function apForm(id, pre = {}) {
     if (!t) return toast('اكتبي عنوان الموعد', 'err');
     if (!d) return toast('اختاري التاريخ', 'err');
     const aid = id || uid('AP');
-    hrPut({ ['ap_' + aid]: { id: aid, d, tm: $('#ap-tm').value || '', t, c: pick, k, who: wVal('ap-w'), n: ($('#ap-n').value || '').trim(), rm: [...m.querySelectorAll('#ap-rm input:checked')].map(x => +x.value), ok: cur.ok || 0, by: cur.by || ME.id, at: cur.at || nowIso() } });
+    hrPut({ ['ap_' + aid]: { id: aid, d, tm: $('#ap-tm').value || '', t, c: pick, k, who: wVal('ap-w'), n: ($('#ap-n').value || '').trim(), rm: [...m.querySelectorAll('#ap-rm input:checked')].map(x => +x.value), rp: +$('#ap-rp').value || 0, am: r2(+$('#ap-am').value || 0) || '', nx: cur.nx || '', ok: cur.ok || 0, by: cur.by || ME.id, at: cur.at || nowIso() } });
     closeModal(); toast('اتحفظ الموعد'); apRe();
   };
 }
@@ -5968,7 +5988,13 @@ const ACT = {
   'co-log': el => coLog(el.dataset.id),
   'ap-add': el => apForm('', { c: el.dataset.c || '', k: el.dataset.k || '', d: el.dataset.d || '' }),
   'ap-edit': el => apForm(el.dataset.id),
-  'ap-done': el => { const a = hrGet('ap_' + el.dataset.id); if (!a) return; hrPut({ ['ap_' + a.id]: { ...a, ok: a.ok ? 0 : 1, okBy: ME.id, okAt: nowIso() } }); apRe(); },
+  'ap-done': el => { const a = hrGet('ap_' + el.dataset.id); if (!a) return; const put = {}, nowOk = a.ok ? 0 : 1; let nx = a.nx || '';
+    if (+a.rp > 0) {
+      if (nowOk && !nx) { nx = uid('AP'); put['ap_' + nx] = { ...a, id: nx, d: addMonths(a.d, +a.rp), ok: 0, okBy: '', okAt: '', nx: '', at: nowIso() }; toast('اتعمل الموعد الجاي: ' + dA(put['ap_' + nx].d)); }
+      else if (!nowOk && nx) { const b = hrGet('ap_' + nx); if (b && !b.ok) put['ap_' + nx] = { ...b, del: 1 }; nx = ''; }
+    }
+    put['ap_' + a.id] = { ...a, ok: nowOk, nx, okBy: ME.id, okAt: nowIso() }; hrPut(put); apRe(); },
+  'ap-rem': el => { const a = hrGet('ap_' + el.dataset.id); if (a) apRemind(a); },
   'ap-del': async el => { const a = hrGet('ap_' + el.dataset.id); if (!a) return; if (!(await ask('حذف الموعد «' + esc(a.t) + '»؟', 'حذف', true))) return; hrPut({ ['ap_' + a.id]: { ...a, del: 1 } }); closeModal(); toast('اتحذف الموعد'); apRe(); },
   'cal-m': el => { const [Y, M] = CAL.m.split('-').map(Number), x = new Date(Y, M - 1 + (+el.dataset.d), 1); CAL.m = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); render(); },
   'cal-sel': el => { CAL.sel = el.dataset.d; apRe(); },
@@ -8961,6 +8987,7 @@ const TIPS = {
   'nt-log': ['سجل الإشعارات', 'مراجعة الإشعارات اللي اتبعتت للفريق.'],
   'cal-today': ['النهارده', 'الرجوع لشهر ويوم النهارده في التقويم.'],
   'cal-mine': ['مواعيدي', 'إظهار المواعيد المكلَّفة ليكي بس.'],
+  'ap-rem': ['تذكير PDF', 'تذكير العميل بموعد السداد كملف PDF على واتساب.'],
   'ap-done': ['تم', 'تعليم الموعد كمنتهي.'],
   'ap-edit': ['تعديل الموعد', 'تغيير التاريخ أو الوقت أو التكليف.'],
   'ap-del': ['حذف الموعد', 'حذف الموعد نهائيًا.'],
