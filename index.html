@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-000500';
+const BUILD = '20261203-003000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2538,11 +2538,11 @@ function vHome(r, el) {
     <div class="hops"></div>
 `;
   }
-  if (mine) { el.innerHTML = hello + outLine() + attQueue() + balHome() + reminderBanner() + notifBanner() + installBanner() + body + attCard(); return; }
-  el.innerHTML = hello + outLine() + attQueue() + attToday() + balHome() + reminderBanner() + notifBanner() + installBanner() + quick + ownSrcCard() + body + queueSection() + (isSup() ? '' : `
+  if (mine) { el.innerHTML = hello + outLine() + attQueue() + balHome() + reminderBanner() + notifBanner() + installBanner() + body + attCard() + incCard(); return; }
+  el.innerHTML = hello + outLine() + attQueue() + incQueue() + attToday() + balHome() + reminderBanner() + notifBanner() + installBanner() + quick + ownSrcCard() + body + queueSection() + (isSup() ? '' : `
     <h2 class="sec">🕘 آخر الحركات<span class="sp"></span>${colBtn('recent', 1)}</h2>
     ${colOpen('recent', 1) ? `<div class="card">${recent.length ? recent.map(t => txRow(t, mine ? myAcc() : '')).join('') : `<div class="empty">لا توجد حركات بعد. ابدأ من «حركة جديدة».</div>`}
-    ${recent.length ? `<div class="totbar"><a href="#journal">عرض اليومية كاملة ←</a></div>` : ''}</div>` : ''}`) + attCard();
+    ${recent.length ? `<div class="totbar"><a href="#journal">عرض اليومية كاملة ←</a></div>` : ''}</div>` : ''}`) + attCard() + incCard();
 }
 function bigBtn(em, title, hint, c, h, cls) {
   return `<button class="bigbtn ${cls || ''}" style="--c:${c}" data-act="go" data-h="${h}"><span class="em">${em}</span><span class="tx"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</span></button>`;
@@ -3597,7 +3597,7 @@ function csPeriod(p) {
 const stDesc = (t, c) => { let d = String(t.description || '').trim(); [c.name, ...(c.aliases || '').split('|')].filter(Boolean).forEach(n => { if (d.startsWith(n + ' — ')) d = d.slice(n.length + 3).trim(); else if (d === n) d = ''; }); return d === t.category ? '' : d; };
 /* من يرى تابَي التحصيل والتسليم: الصلاحية الكاملة دائمًا، وغيرها حسب التحديد لكل شخص (الافتراضي: المشرف نعم والمحاسب لا) */
 const TABS = [['tasks', 'المهام'], ['collect', 'التحصيل'], ['deliver', 'التسليم والاستلام'], ['crm', 'قاعدة البيانات'], ['taxes', 'الضرائب'], ['formation', 'مشاريع التأسيس'], ['work', 'الملفات الشغالة']];
-const canTab = (k, u) => { u = u || ME; if (!u) return false; if (u.role === 'full') return true; const L = (D.lists || {}).tabAcc || []; if (L.includes('u:' + u.id + ':v1')) return L.includes('u:' + u.id + ':' + k); return k === 'tasks' || (u.role === 'sup' && !['tax', 'addtask', 'sec', 'bal', 'out', 'attin', 'attout', 'crm', 'taxes', 'formation', 'work'].includes(k)); };
+const canTab = (k, u) => { u = u || ME; if (!u) return false; if (u.role === 'full') return true; const L = (D.lists || {}).tabAcc || []; if (L.includes('u:' + u.id + ':v1')) return L.includes('u:' + u.id + ':' + k); return k === 'tasks' || (u.role === 'sup' && !['tax', 'addtask', 'sec', 'bal', 'out', 'attin', 'attout', 'incadd', 'crm', 'taxes', 'formation', 'work'].includes(k)); };
 const TAX_OFF = 'خارج الكشف';   // مطالبة ضرائب لا تظهر في كشف حساب العميل (تُخزَّن في خانة المرحلة)
 const taxSeen = t => t.type !== 'TAXC' || canTab('tax') || (ME && t.userId === ME.id);
 /* ====== سجل التعديلات (يُقرأ من الشيت) ====== */
@@ -5547,7 +5547,9 @@ const hrOtPay = (min, hr) => { const k = hrOtCfg(), h = min / 60, a = Math.min(h
 const INC_DEF = [{ id: 'mgr', n: 'حافز مدير', a: 0 }, { id: 'einv', n: 'حافز فاتورة إلكترونية', a: 0 }];
 const incTypes = () => { const v = hrGet('hr_incT'); return v && Array.isArray(v.items) && v.items.length ? v.items : INC_DEF; };
 const incAll = () => hrAll('i_').filter(r => r.u && r.a != null).sort((a, b) => String(b.d).localeCompare(String(a.d)));
-const incIn = (u, f, t) => incAll().filter(r => r.u === u && r.d >= f && r.d <= t);
+const incOk = r => r.ap == null || +r.ap === 1;
+const incIn = (u, f, t) => incAll().filter(r => incOk(r) && r.u === u && r.d >= f && r.d <= t);
+const incStat = r => incOk(r) ? '' : +r.ap === 2 ? '<span class="badge" style="background:#fdeaea;color:#b91c1c">❌ مرفوض</span>' : '<span class="badge warn">⏳ بانتظار الاعتماد</span>';
 function incForm(pre = {}) {
   const T = incTypes(), E = hrEmps(); let pick = pre.c || '';
   const m = modal(`<h3>🎯 حافز جديد</h3>
@@ -5564,28 +5566,57 @@ function incForm(pre = {}) {
   m.querySelector('#in-ok').onclick = () => {
     const a = r2(+$('#in-a').value || 0), t = T.find(x => x.id === $('#in-k').value) || T[0];
     if (!pick) return toast('اختاري العميل', 'err'); if (a <= 0) return toast('اكتبي مبلغ الحافز', 'err');
-    const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: $('#in-u').value, c: resCid(pick), k: t.id, kn: t.n, a, d: $('#in-d').value || today(), n: ($('#in-n').value || '').trim(), by: ME.id, at: nowIso() } });
+    const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: $('#in-u').value, c: resCid(pick), k: t.id, kn: t.n, a, ap: 1, d: $('#in-d').value || today(), n: ($('#in-n').value || '').trim(), by: ME.id, at: nowIso() } });
     closeModal(); toast('اتسجّل الحافز'); render();
   };
 }
 function hrInc() {
   const mon = HR.mon || today().slice(0, 7), f = mon + '-01', t = mon + '-31', E = hrEmps(), L = incAll().filter(r => r.d >= f && r.d <= t && (!HR.ie || r.u === HR.ie)), T = incTypes();
-  const tot = r2(L.reduce((s, r) => s + (+r.a || 0), 0)), by = E.map(u => [u, r2(L.filter(r => r.u === u.id).reduce((s, r) => s + (+r.a || 0), 0))]).filter(x => x[1]);
+  const LA = L.filter(incOk), tot = r2(LA.reduce((s, r) => s + (+r.a || 0), 0)), by = E.map(u => [u, r2(LA.filter(r => r.u === u.id).reduce((s, r) => s + (+r.a || 0), 0))]).filter(x => x[1]);
   return `<div class="row wrap" style="gap:8px;align-items:center"><input type="month" class="inp" id="hr-mon" value="${mon}" style="width:auto"><select class="inp" id="hr-ie" style="width:auto"><option value="">كل الموظفين</option>${E.map(u => `<option value="${u.id}" ${HR.ie === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select><span class="sp"></span><button class="btn sm pri" data-act="inc-add">${icon('plus', 16)} حافز</button></div>
-    <div class="grid gk" style="margin-top:10px"><div class="card kpi hl"><div class="l">إجمالي الحوافز</div><div class="v">${money(tot)} <small>ج.م</small></div></div><div class="card kpi"><div class="l">عدد الحوافز</div><div class="v">${L.length}</div></div></div>
+    <div class="grid gk" style="margin-top:10px"><div class="card kpi hl"><div class="l">إجمالي الحوافز المعتمدة</div><div class="v">${money(tot)} <small>ج.م</small></div></div><div class="card kpi"><div class="l">عدد الحوافز</div><div class="v">${L.length}${L.filter(r => r.ap === 0).length ? ` <small class="neg">(${L.filter(r => r.ap === 0).length} بانتظار الاعتماد)</small>` : ''}</div></div></div>
     ${by.length ? `<div class="chips" style="margin-top:8px">${by.map(([u, v]) => `<span class="chip">${esc(bareName(u.name))}: <b>${fmt(v)}</b></span>`).join('')}</div>` : ''}
     <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>العميل</th><th>الحافز</th><th class="n">المبلغ</th><th></th></tr></thead><tbody>
-      ${L.map(r => `<tr><td class="num">${esc(dA(r.d))}</td><td>${esc(hrName(r.u))}</td><td>${esc(clientName(r.c))}${r.n ? `<div class="small muted">${esc(r.n)}</div>` : ''}</td><td>${esc(r.kn || r.k)}</td><td class="n"><b>${fmt(r.a)}</b></td><td><button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد حوافز في الشهر ده</td></tr>'}</tbody></table></div>
+      ${L.map(r => `<tr><td class="num">${esc(dA(r.d))}</td><td>${esc(hrName(r.u))}</td><td>${esc(clientName(r.c))}${r.n ? `<div class="small muted">${esc(r.n)}</div>` : ''}</td><td>${esc(r.kn || r.k)} ${incStat(r)}</td><td class="n"><b>${fmt(r.a)}</b></td><td style="white-space:nowrap">${r.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button> <button class="btn sm" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button> ` : ''}<button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد حوافز في الشهر ده</td></tr>'}</tbody></table></div>
     <h2 class="sec">أنواع الحوافز</h2><div class="card pad">
       ${T.map((t, i) => `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><input class="inp grow" data-it="n" data-i="${i}" value="${esc(t.n)}"><input class="inp ltr num" data-it="a" data-i="${i}" inputmode="decimal" placeholder="مبلغ افتراضي" value="${esc(t.a || '')}" style="width:110px"><button class="btn sm danger" data-act="inc-t-del" data-i="${i}">✕</button></div>`).join('')}
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-act="inc-t-add">➕ نوع حافز جديد</button><button class="btn sm pri" data-act="inc-t-save">حفظ الأنواع</button></div>
       <div class="small muted" style="margin-top:6px">المبلغ الافتراضي بيتكتب تلقائي لما تختاري النوع، وتقدري تغيّريه وقت التسجيل.</div></div>`;
 }
+const incPend = () => incAll().filter(r => r.ap === 0);
+const incQueue = () => {
+  if (!isFull()) return ''; const L = incPend(); if (!L.length) return '';
+  return `<h2 class="sec">🎯 حوافز بانتظار اعتمادك <span class="cnt">${L.length}</span></h2><div class="card">${L.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px"><b class="grow">${esc(hrName(r.u))} — ${esc(r.kn || r.k)}<div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></b><b class="num">${fmt(r.a)}</b><button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button><button class="btn sm danger" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button></div>`).join('')}</div>`;
+};
+/* الموظف يضيف حافز من الرئيسية (لو عنده الصلاحية) — السعر من النوع، والاعتماد من الأستاذة */
+const incCard = () => {
+  if (!ME || isFull() || !canTab('incadd')) return '';
+  const mine = incAll().filter(r => r.u === ME.id && r.d >= today().slice(0, 7) + '-01');
+  return `<div class="card pad" style="margin:14px 0 10px"><div class="row" style="align-items:center;gap:8px"><b class="grow">🎯 الحوافز</b><button class="btn sm pri" data-act="inc-emp-add">${icon('plus', 15)} إضافة حافز</button></div>
+    ${mine.length ? mine.slice(0, 6).map(r => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(r.kn || r.k)}</b><div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}</div></div>${incStat(r) || '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>'}<b class="num">${fmt(r.a)}</b></div>`).join('') : '<div class="small muted" style="margin-top:6px">لسه ما سجّلتش حوافز الشهر ده.</div>'}</div>`;
+};
+function incEmpForm() {
+  const T = incTypes(); let pick = '';
+  const m = modal(`<h3>🎯 إضافة حافز</h3>
+    ${fld('الشركة (العميل)', `<div class="search">${icon('search', 18)}<input id="ie-q" class="inp" placeholder="ابحثي عن الشركة"></div><div id="ie-l" class="card" style="margin-top:8px;max-height:170px;overflow:auto"></div><div id="ie-p" class="small" style="margin-top:6px"></div>`, { req: 1 })}
+    ${fld('نوع الحافز', `<select id="ie-k" class="inp">${T.map(t => `<option value="${esc(t.id)}">${esc(t.n)}${+t.a ? ' — ' + fmt(+t.a) + ' ج' : ' (لسه ما اتحددش سعره)'}</option>`).join('')}</select>`, { req: 1 })}
+    ${fld('ملاحظة (اختياري)', '<input id="ie-n" class="inp">')}
+    <div class="small muted">السعر بيتحدد من الأستاذة، والحافز بيتحسب بعد ما تعتمده.</div>
+    <div class="acts"><button class="btn pri" id="ie-ok">إرسال للاعتماد</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const paint = () => { const l = $('#ie-l'), q = $('#ie-q').value; l.style.display = q ? '' : 'none'; l.innerHTML = q ? (clientSearch(q, 8).map(x => `<div class="lrow" data-pick="${x.id}"><b class="grow">${esc(x.name)}</b></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; }; paint();
+  m.addEventListener('input', e => { if (e.target.id === 'ie-q') paint(); });
+  m.addEventListener('click', e => { const r = e.target.closest('[data-pick]'); if (!r) return; pick = r.dataset.pick; $('#ie-q').value = ''; paint(); $('#ie-p').innerHTML = 'المختارة: <b>' + esc(clientName(pick)) + '</b>'; });
+  m.querySelector('#ie-ok').onclick = () => {
+    const t = T.find(x => x.id === $('#ie-k').value) || T[0]; if (!pick) return toast('اختاري الشركة', 'err'); if (!(+t.a > 0)) return toast('سعر الحافز ده لسه ما اتحددش — كلّمي الأستاذة', 'err');
+    const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: ME.id, c: resCid(pick), k: t.id, kn: t.n, a: r2(+t.a), ap: 0, d: today(), n: ($('#ie-n').value || '').trim(), by: ME.id, at: nowIso() } });
+    closeModal(); toast('اتبعت للأستاذة للاعتماد'); render();
+  };
+}
 function clientIncBlock(c) {
   if (!isFull()) return '';
   const L = incAll().filter(r => resCid(r.c) === c.id), on = colOpen('cinc', 1);
   return `<div class="ct-h no-print"><h2>🎯 الحوافز <span class="cnt">${L.length}</span></h2><button class="btn sm" data-act="inc-add" data-c="${c.id}">${icon('plus', 15)} حافز</button>${colBtn('cinc', 1)}</div>
-    ${on ? `<div class="card no-print">${L.length ? L.map(r => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(r.kn || r.k)}</b> — ${esc(hrName(r.u))}<div class="small muted num">${esc(dA(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></div><b class="num">${fmt(r.a)}</b></div>`).join('') : '<div class="empty">لا توجد حوافز على العميل ده.</div>'}</div>` : ''}`;
+    ${on ? `<div class="card no-print">${L.length ? L.map(r => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(r.kn || r.k)}</b> — ${esc(hrName(r.u))} ${incStat(r)}<div class="small muted num">${esc(dA(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></div><b class="num">${fmt(r.a)}</b></div>`).join('') : '<div class="empty">لا توجد حوافز على العميل ده.</div>'}</div>` : ''}`;
 }
 const hrFmtMin = m => m > 0 ? (m >= 60 ? Math.floor(m / 60) + ' س' + (m % 60 ? ' ' + (m % 60) + ' د' : '') : m + ' د') : '—';
 function hrRepData() {
@@ -5828,7 +5859,7 @@ function vSettings(r, el) {
     
     <div class="row wrap"><button class="btn pri" data-act="rem-save">حفظ</button><button class="btn" data-act="rem-perm">${icon('alert', 16)} تفعيل الإشعارات على هذا الجهاز</button><button class="btn" data-act="rem-test">إشعار تجريبي</button></div></div>`); }
   if (isFull()) push('team', `<h2 class="sec">صلاحيات التاب والمهام لكل شخص</h2><div class="card pad"><p class="small muted" style="margin:0 0 10px">علّمي كل شخص على التاب اللي يشوفه، وعلى «➕ يضيف مهام» لو عايزاه يقدر يضيف مهمة من اليومية، وعلى «مطالبات الضرائب» لو عايزة المطالبات تظهر عنده (جدول المتابعة في التحصيل + المطالبات في اليومية وكشف العميل). اللي بيسجّل مطالبة بنفسه بيشوفها هو دايمًا. الصلاحية الكاملة بتشوف كل ده.</p>
-    <div class="inperm">${liveUsers().filter(u => +u.active !== 0 && u.role !== 'full').map(u => `<div class="ipr"><b>${esc(u.name)} <small class="muted">(${esc(ROLE_NAMES[u.role] || '')})</small></b>${TABS.map(([k, kl]) => `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:${k}" ${canTab(k, u) ? 'checked' : ''}> ${kl}</label>`).join('')}<label class="ipc" style="border-inline-start:1px solid var(--line);padding-inline-start:10px"><input type="checkbox" data-tab="u:${u.id}:tax" ${canTab('tax', u) ? 'checked' : ''}> 🏛️ مطالبات الضرائب</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:addtask" ${canTab('addtask', u) ? 'checked' : ''}> ➕ يضيف مهام</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:sec" ${canTab('sec', u) ? 'checked' : ''}> 🔒 يشوف الباسوردات</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:out" ${canTab('out', u) ? 'checked' : ''}> 🕔 يشوف موعد الانصراف</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attin" ${canTab('attin', u) ? 'checked' : ''}> 🟢 يسجّل حضوره</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attout" ${canTab('attout', u) ? 'checked' : ''}> 🔴 يسجّل انصرافه</label>${u.role === 'staff' ? `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:bal" ${canTab('bal', u) ? 'checked' : ''}> 🔍 يستعلم عن رصيد عميل</label>` : ''}</div>`).join('')}</div>
+    <div class="inperm">${liveUsers().filter(u => +u.active !== 0 && u.role !== 'full').map(u => `<div class="ipr"><b>${esc(u.name)} <small class="muted">(${esc(ROLE_NAMES[u.role] || '')})</small></b>${TABS.map(([k, kl]) => `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:${k}" ${canTab(k, u) ? 'checked' : ''}> ${kl}</label>`).join('')}<label class="ipc" style="border-inline-start:1px solid var(--line);padding-inline-start:10px"><input type="checkbox" data-tab="u:${u.id}:tax" ${canTab('tax', u) ? 'checked' : ''}> 🏛️ مطالبات الضرائب</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:addtask" ${canTab('addtask', u) ? 'checked' : ''}> ➕ يضيف مهام</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:sec" ${canTab('sec', u) ? 'checked' : ''}> 🔒 يشوف الباسوردات</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:out" ${canTab('out', u) ? 'checked' : ''}> 🕔 يشوف موعد الانصراف</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attin" ${canTab('attin', u) ? 'checked' : ''}> 🟢 يسجّل حضوره</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attout" ${canTab('attout', u) ? 'checked' : ''}> 🔴 يسجّل انصرافه</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:incadd" ${canTab('incadd', u) ? 'checked' : ''}> 🎯 يضيف حافز</label>${u.role === 'staff' ? `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:bal" ${canTab('bal', u) ? 'checked' : ''}> 🔍 يستعلم عن رصيد عميل</label>` : ''}</div>`).join('')}</div>
     <div class="row wrap" style="margin-top:10px"><button class="btn pri" data-act="tabacc-save">حفظ</button></div></div>`);
   if (isFull()) push('team', `<h2 class="sec">صلاحية الوارد والأتعاب</h2><div class="card pad"><p class="small muted" style="margin:0 0 10px">حدّد لكل شخص (محاسب أو محامي أو مشرف، واحد واحد) أنواع الوارد اللي يسجّلها، وهل يسجّل «أتعاب» و«مطالبات ضرائب» (كل واحدة لوحدها). النوع غير المحدَّد لا يظهر له في البرنامج، وإن لم يُحدَّد أي وارد يختفي زر «وارد» كله. الصلاحية الكاملة تسجّل كل شيء دائمًا. المطالبات افتراضيًا للصلاحية الكاملة فقط.</p>
     <div class="inperm">${liveUsers().filter(u => +u.active !== 0 && u.role !== 'full').map(u => `<div class="ipr"><b>${esc(u.name)} <small class="muted">(${esc(ROLE_NAMES[u.role] || '')})</small></b>${IN_KINDS.map(([k, kl]) => `<label class="ipc"><input type="checkbox" data-inp="u:${u.id}:${k}" ${inAllowed(u.role, k, u.id) ? 'checked' : ''}> ${kl}</label>`).join('')}<label class="ipc" style="border-inline-start:1px solid var(--line);padding-inline-start:10px"><input type="checkbox" data-inp="u:${u.id}:FEE" ${feeAllowed(u.role, u.id) ? 'checked' : ''}> 💼 أتعاب</label><label class="ipc"><input type="checkbox" data-inp="u:${u.id}:TAXC" ${taxcAllowed(u.role, u.id) ? 'checked' : ''}> 🏛️ مطالبات ضرائب</label></div>`).join('')}</div>
@@ -7348,7 +7379,8 @@ Object.assign(ACT, {
   'hr-tab': el => { HR.tab = el.dataset.k; hrRefresh(); },
   'hr-rp': el => { HRR.p = el.dataset.p; hrRefresh(); }, 'hr-rp-det': () => { HRR.det = HRR.det ? 0 : 1; hrRefresh(); }, 'hr-rp-pdf': () => hrRepPdf(),
   'hr-ot-doc': el => hrOtAsk(el.dataset.u), 'hr-emp-rep': el => hrEmpAsk(el.dataset.u),
-  'inc-add': el => incForm({ c: el.dataset.c || '' }),
+  'inc-add': el => incForm({ c: el.dataset.c || '' }), 'inc-emp-add': () => incEmpForm(),
+  'inc-ap': el => { const r = hrGet('hr_i_' + el.dataset.id); if (!r) return; hrPut({ ['hr_i_' + r.id]: { ...r, ap: +el.dataset.v, apBy: ME.id, apAt: nowIso() } }); toast(+el.dataset.v === 1 ? 'اتعتمد الحافز' : 'اترفض الحافز'); render(); },
   'inc-t-add': () => { const T = incTypes().map(t => ({ ...t })); T.push({ id: 'k' + Date.now().toString(36), n: 'حافز جديد', a: 0 }); hrPut({ hr_incT: { items: T } }); hrRefresh(); },
   'inc-t-del': async el => { const T = incTypes().filter((t, i) => i !== +el.dataset.i); if (!T.length) return toast('لازم يفضل نوع واحد على الأقل', 'err'); if (!(await ask('حذف نوع الحافز؟ الحوافز المسجّلة بيه فضلت زي ما هي.', 'حذف'))) return; hrPut({ hr_incT: { items: T } }); hrRefresh(); },
   'inc-t-save': () => { const T = incTypes().map(t => ({ ...t })); document.querySelectorAll('[data-it]').forEach(i => { const t = T[+i.dataset.i]; if (!t) return; if (i.dataset.it === 'n') t.n = i.value.trim() || t.n; else t.a = r2(+i.value || 0); }); hrPut({ hr_incT: { items: T } }); toast('تم حفظ أنواع الحوافز'); hrRefresh(); },
@@ -9153,6 +9185,8 @@ const TIPS = {
   'hr-ot-doc': ['كشف السهر', 'كشف بأيام السهر وقيمة الإضافي للموظف: واتساب PDF أو طباعة.'],
   'hr-emp-rep': ['تقرير الموظف', 'تقرير شامل للموظف: أيام العمل والغياب والسهر والحوافز والمرتب.'],
   'inc-add': ['حافز', 'تسجيل حافز لموظف على عميل (حافز مدير، فاتورة إلكترونية…) ينزل على مرتبه.'],
+  'inc-emp-add': ['إضافة حافز', 'الموظف يسجّل حافز على شركة، ويتبعت للأستاذة للاعتماد.'],
+  'inc-ap': ['اعتماد الحافز', 'اعتماد أو رفض الحافز. المعتمد بس هو اللي بيدخل في المرتب.'],
   'ap-done': ['تم', 'تعليم الموعد كمنتهي.'],
   'ap-edit': ['تعديل الموعد', 'تغيير التاريخ أو الوقت أو التكليف.'],
   'ap-del': ['حذف الموعد', 'حذف الموعد نهائيًا.'],
