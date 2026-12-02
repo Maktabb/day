@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-003000';
+const BUILD = '20261203-005000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -5577,7 +5577,7 @@ function hrInc() {
     <div class="grid gk" style="margin-top:10px"><div class="card kpi hl"><div class="l">إجمالي الحوافز المعتمدة</div><div class="v">${money(tot)} <small>ج.م</small></div></div><div class="card kpi"><div class="l">عدد الحوافز</div><div class="v">${L.length}${L.filter(r => r.ap === 0).length ? ` <small class="neg">(${L.filter(r => r.ap === 0).length} بانتظار الاعتماد)</small>` : ''}</div></div></div>
     ${by.length ? `<div class="chips" style="margin-top:8px">${by.map(([u, v]) => `<span class="chip">${esc(bareName(u.name))}: <b>${fmt(v)}</b></span>`).join('')}</div>` : ''}
     <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>العميل</th><th>الحافز</th><th class="n">المبلغ</th><th></th></tr></thead><tbody>
-      ${L.map(r => `<tr><td class="num">${esc(dA(r.d))}</td><td>${esc(hrName(r.u))}</td><td>${esc(clientName(r.c))}${r.n ? `<div class="small muted">${esc(r.n)}</div>` : ''}</td><td>${esc(r.kn || r.k)} ${incStat(r)}</td><td class="n"><b>${fmt(r.a)}</b></td><td style="white-space:nowrap">${r.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button> <button class="btn sm" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button> ` : ''}<button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد حوافز في الشهر ده</td></tr>'}</tbody></table></div>
+      ${L.map(r => `<tr><td class="num">${esc(dA(r.d))}</td><td>${esc(hrName(r.u))}</td><td>${esc(clientName(r.c))}${r.n ? `<div class="small muted">${esc(r.n)}</div>` : ''}</td><td>${esc(r.kn || r.k)} ${incStat(r)}${r.an ? `<div class="small muted">📝 ${esc(r.an)}</div>` : ''}</td><td class="n"><b>${fmt(r.a)}</b>${+r.adj ? `<div class="small muted">الأساسي ${fmt(r.base)} (${r.adj > 0 ? '+' : '−'}${fmt(Math.abs(r.adj))})</div>` : ''}</td><td style="white-space:nowrap">${r.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button> <button class="btn sm" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button> ` : ''}<button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد حوافز في الشهر ده</td></tr>'}</tbody></table></div>
     <h2 class="sec">أنواع الحوافز</h2><div class="card pad">
       ${T.map((t, i) => `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><input class="inp grow" data-it="n" data-i="${i}" value="${esc(t.n)}"><input class="inp ltr num" data-it="a" data-i="${i}" inputmode="decimal" placeholder="مبلغ افتراضي" value="${esc(t.a || '')}" style="width:110px"><button class="btn sm danger" data-act="inc-t-del" data-i="${i}">✕</button></div>`).join('')}
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-act="inc-t-add">➕ نوع حافز جديد</button><button class="btn sm pri" data-act="inc-t-save">حفظ الأنواع</button></div>
@@ -5586,29 +5586,47 @@ function hrInc() {
 const incPend = () => incAll().filter(r => r.ap === 0);
 const incQueue = () => {
   if (!isFull()) return ''; const L = incPend(); if (!L.length) return '';
-  return `<h2 class="sec">🎯 حوافز بانتظار اعتمادك <span class="cnt">${L.length}</span></h2><div class="card">${L.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px"><b class="grow">${esc(hrName(r.u))} — ${esc(r.kn || r.k)}<div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></b><b class="num">${fmt(r.a)}</b><button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button><button class="btn sm danger" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button></div>`).join('')}</div>`;
+  return `<h2 class="sec">🎯 حوافز بانتظار اعتمادك <span class="cnt">${L.length}</span></h2><div class="card">${L.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px"><b class="grow">${esc(hrName(r.u))} — ${esc(r.kn || r.k)}<div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></b><b class="num" title="السعر الأساسي">${fmt(r.a)}</b><button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button><button class="btn sm danger" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button></div>`).join('')}</div>`;
 };
 /* الموظف يضيف حافز من الرئيسية (لو عنده الصلاحية) — السعر من النوع، والاعتماد من الأستاذة */
 const incCard = () => {
   if (!ME || isFull() || !canTab('incadd')) return '';
   const mine = incAll().filter(r => r.u === ME.id && r.d >= today().slice(0, 7) + '-01');
   return `<div class="card pad" style="margin:14px 0 10px"><div class="row" style="align-items:center;gap:8px"><b class="grow">🎯 الحوافز</b><button class="btn sm pri" data-act="inc-emp-add">${icon('plus', 15)} إضافة حافز</button></div>
-    ${mine.length ? mine.slice(0, 6).map(r => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(r.kn || r.k)}</b><div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}</div></div>${incStat(r) || '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>'}<b class="num">${fmt(r.a)}</b></div>`).join('') : '<div class="small muted" style="margin-top:6px">لسه ما سجّلتش حوافز الشهر ده.</div>'}</div>`;
+    ${mine.length ? mine.slice(0, 6).map(r => `<div class="lrow" style="cursor:default"><div class="grow"><b>${esc(r.kn || r.k)}</b><div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}</div></div>${incStat(r) || '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>'}</div>`).join('') : '<div class="small muted" style="margin-top:6px">لسه ما سجّلتش حوافز الشهر ده.</div>'}</div>`;
 };
+function incApprove(id, v) {
+  const r = hrGet('hr_i_' + id); if (!r) return; const base = r2(+(r.base != null ? r.base : r.a) || 0);
+  const ok = v === 1, m = modal(`<h3>${ok ? '✅ اعتماد حافز' : '❌ رفض حافز'}</h3>
+    <p class="small"><b>${esc(hrName(r.u))}</b> — ${esc(r.kn || r.k)}<br>${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? '<br>📝 ' + esc(r.n) : ''}</p>
+    ${ok ? `<div class="sumrow bill-g"><div><small>السعر الأساسي</small><b class="num">${fmt(base)}</b></div><div><small>التعديل</small><b class="num" id="ia-d">0</b></div><div class="bal"><small>المبلغ المعتمد</small><b class="num pos" id="ia-t">${fmt(base)}</b></div></div>
+    ${fld('القرار', `<div class="chips" id="ia-m"><button type="button" class="chip on" data-m="0">✔ السعر الأساسي</button><button type="button" class="chip" data-m="1">➕ إضافة</button><button type="button" class="chip" data-m="-1">➖ خصم</button></div><input id="ia-a" class="inp ltr num" inputmode="decimal" placeholder="قيمة الإضافة / الخصم" style="margin-top:6px;display:none">`)}` : ''}
+    ${fld('ملاحظتي', '<input id="ia-n" class="inp" placeholder="سبب الإضافة أو الخصم أو الرفض (اختياري)">')}
+    <div class="acts"><button class="btn ${ok ? 'pri' : 'danger'}" id="ia-ok">${ok ? 'اعتماد' : 'رفض'}</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  let mode = 0; const calc = () => { const a = r2(Math.abs(+($('#ia-a') || {}).value || 0)), d = mode * a; return { d, t: r2(Math.max(base + d, 0)) }; };
+  const paint = () => { if (!ok) return; const c = calc(); $('#ia-d').textContent = (c.d > 0 ? '+' : c.d < 0 ? '−' : '') + fmt(Math.abs(c.d)); $('#ia-t').textContent = fmt(c.t); };
+  m.addEventListener('click', e => { const b = e.target.closest('#ia-m [data-m]'); if (!b) return; mode = +b.dataset.m; m.querySelectorAll('#ia-m .chip').forEach(c => c.classList.toggle('on', c === b)); $('#ia-a').style.display = mode ? '' : 'none'; if (!mode) $('#ia-a').value = ''; paint(); });
+  m.addEventListener('input', e => { if (e.target.id === 'ia-a') paint(); });
+  m.querySelector('#ia-ok').onclick = () => {
+    const c = ok ? calc() : { d: 0, t: r.a }; if (ok && mode && !(+$('#ia-a').value > 0)) return toast('اكتبي قيمة الإضافة أو الخصم', 'err');
+    hrPut({ ['hr_i_' + r.id]: { ...r, base, a: c.t, adj: c.d, ap: v, an: ($('#ia-n').value || '').trim(), apBy: ME.id, apAt: nowIso() } });
+    closeModal(); toast(ok ? 'اتعتمد الحافز' : 'اترفض الحافز'); render();
+  };
+}
 function incEmpForm() {
   const T = incTypes(); let pick = '';
   const m = modal(`<h3>🎯 إضافة حافز</h3>
     ${fld('الشركة (العميل)', `<div class="search">${icon('search', 18)}<input id="ie-q" class="inp" placeholder="ابحثي عن الشركة"></div><div id="ie-l" class="card" style="margin-top:8px;max-height:170px;overflow:auto"></div><div id="ie-p" class="small" style="margin-top:6px"></div>`, { req: 1 })}
-    ${fld('نوع الحافز', `<select id="ie-k" class="inp">${T.map(t => `<option value="${esc(t.id)}">${esc(t.n)}${+t.a ? ' — ' + fmt(+t.a) + ' ج' : ' (لسه ما اتحددش سعره)'}</option>`).join('')}</select>`, { req: 1 })}
+    ${fld('نوع الحافز', `<select id="ie-k" class="inp">${T.map(t => `<option value="${esc(t.id)}">${esc(t.n)}</option>`).join('')}</select>`, { req: 1 })}
     ${fld('ملاحظة (اختياري)', '<input id="ie-n" class="inp">')}
-    <div class="small muted">السعر بيتحدد من الأستاذة، والحافز بيتحسب بعد ما تعتمده.</div>
+    <div class="small muted">الحافز بيتبعت للأستاذة للمراجعة والاعتماد.</div>
     <div class="acts"><button class="btn pri" id="ie-ok">إرسال للاعتماد</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
   const paint = () => { const l = $('#ie-l'), q = $('#ie-q').value; l.style.display = q ? '' : 'none'; l.innerHTML = q ? (clientSearch(q, 8).map(x => `<div class="lrow" data-pick="${x.id}"><b class="grow">${esc(x.name)}</b></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; }; paint();
   m.addEventListener('input', e => { if (e.target.id === 'ie-q') paint(); });
   m.addEventListener('click', e => { const r = e.target.closest('[data-pick]'); if (!r) return; pick = r.dataset.pick; $('#ie-q').value = ''; paint(); $('#ie-p').innerHTML = 'المختارة: <b>' + esc(clientName(pick)) + '</b>'; });
   m.querySelector('#ie-ok').onclick = () => {
-    const t = T.find(x => x.id === $('#ie-k').value) || T[0]; if (!pick) return toast('اختاري الشركة', 'err'); if (!(+t.a > 0)) return toast('سعر الحافز ده لسه ما اتحددش — كلّمي الأستاذة', 'err');
-    const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: ME.id, c: resCid(pick), k: t.id, kn: t.n, a: r2(+t.a), ap: 0, d: today(), n: ($('#ie-n').value || '').trim(), by: ME.id, at: nowIso() } });
+    const t = T.find(x => x.id === $('#ie-k').value) || T[0]; if (!pick) return toast('اختاري الشركة', 'err');
+    const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: ME.id, c: resCid(pick), k: t.id, kn: t.n, a: r2(+t.a || 0), base: r2(+t.a || 0), ap: 0, d: today(), n: ($('#ie-n').value || '').trim(), by: ME.id, at: nowIso() } });
     closeModal(); toast('اتبعت للأستاذة للاعتماد'); render();
   };
 }
@@ -7380,7 +7398,7 @@ Object.assign(ACT, {
   'hr-rp': el => { HRR.p = el.dataset.p; hrRefresh(); }, 'hr-rp-det': () => { HRR.det = HRR.det ? 0 : 1; hrRefresh(); }, 'hr-rp-pdf': () => hrRepPdf(),
   'hr-ot-doc': el => hrOtAsk(el.dataset.u), 'hr-emp-rep': el => hrEmpAsk(el.dataset.u),
   'inc-add': el => incForm({ c: el.dataset.c || '' }), 'inc-emp-add': () => incEmpForm(),
-  'inc-ap': el => { const r = hrGet('hr_i_' + el.dataset.id); if (!r) return; hrPut({ ['hr_i_' + r.id]: { ...r, ap: +el.dataset.v, apBy: ME.id, apAt: nowIso() } }); toast(+el.dataset.v === 1 ? 'اتعتمد الحافز' : 'اترفض الحافز'); render(); },
+  'inc-ap': el => incApprove(el.dataset.id, +el.dataset.v),
   'inc-t-add': () => { const T = incTypes().map(t => ({ ...t })); T.push({ id: 'k' + Date.now().toString(36), n: 'حافز جديد', a: 0 }); hrPut({ hr_incT: { items: T } }); hrRefresh(); },
   'inc-t-del': async el => { const T = incTypes().filter((t, i) => i !== +el.dataset.i); if (!T.length) return toast('لازم يفضل نوع واحد على الأقل', 'err'); if (!(await ask('حذف نوع الحافز؟ الحوافز المسجّلة بيه فضلت زي ما هي.', 'حذف'))) return; hrPut({ hr_incT: { items: T } }); hrRefresh(); },
   'inc-t-save': () => { const T = incTypes().map(t => ({ ...t })); document.querySelectorAll('[data-it]').forEach(i => { const t = T[+i.dataset.i]; if (!t) return; if (i.dataset.it === 'n') t.n = i.value.trim() || t.n; else t.a = r2(+i.value || 0); }); hrPut({ hr_incT: { items: T } }); toast('تم حفظ أنواع الحوافز'); hrRefresh(); },
