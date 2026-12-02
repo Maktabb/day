@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-231500';
+const BUILD = '20261202-233000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -5573,13 +5573,32 @@ function hrRep() {
     <div class="row wrap" style="gap:8px;margin-top:8px;align-items:center"><select class="inp" id="hrr-u" style="width:auto"><option value="all">كل الموظفين</option>${hrEmps().map(u => `<option value="${u.id}" ${HRR.u === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select>
       <button class="chip ${HRR.det ? 'on' : ''}" data-act="hr-rp-det">${HRR.det ? '☑' : '☐'} تفصيل كل يوم</button><span class="sp"></span><button class="btn sm pri" data-act="hr-rp-pdf">${icon('print', 15)} PDF</button></div>
     <div class="small muted" style="margin-top:6px">الفترة: <b class="num">${esc(dA(R.f))}</b> ← <b class="num">${esc(dA(R.t))}</b></div></div>
-    <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">إجازة</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">الإضافي (ج)</th><th class="n">بدون تسجيل</th></tr></thead>
+    <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">إجازة</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">الإضافي (ج)</th><th class="n">بدون تسجيل</th><th>كشف</th></tr></thead>
     <tbody>${R.sum.map(o => `<tr><td><b>${esc(bareName(o.u.name))}</b>${o.noOff ? '<div class="small muted">مفيش موعد رسمي</div>' : ''}</td><td class="n">${o.pr}</td><td class="n ${o.ab ? 'neg' : ''}">${o.ab || '—'}</td><td class="n">${o.lv || '—'}</td>
-      <td class="n">${o.late ? o.late + ' <small class="muted">(' + hrFmtMin(o.lateM) + ')</small>' : '—'}</td><td class="n">${o.early ? o.early + ' <small class="muted">(' + hrFmtMin(o.earlyM) + ')</small>' : '—'}</td><td class="n">${o.ot ? o.ot + ' <small class="muted">(' + hrFmtMin(o.otM) + ')</small>' : '—'}</td><td class="n">${o.otM ? (o.sal ? '<b>' + fmt(o.pay) + '</b>' : '<small class="neg">اكتبي المرتب</small>') : '—'}</td><td class="n ${o.none ? 'neg' : ''}">${o.none || '—'}</td></tr>`).join('')}</tbody></table></div>
+      <td class="n">${o.late ? o.late + ' <small class="muted">(' + hrFmtMin(o.lateM) + ')</small>' : '—'}</td><td class="n">${o.early ? o.early + ' <small class="muted">(' + hrFmtMin(o.earlyM) + ')</small>' : '—'}</td><td class="n">${o.ot ? o.ot + ' <small class="muted">(' + hrFmtMin(o.otM) + ')</small>' : '—'}</td><td class="n">${o.otM ? (o.sal ? '<b>' + fmt(o.pay) + '</b>' : '<small class="neg">اكتبي المرتب</small>') : '—'}</td><td class="n ${o.none ? 'neg' : ''}">${o.none || '—'}</td><td class="n">${o.otM ? `<button class="btn sm" data-act="hr-ot-doc" data-u="${o.u.id}" title="كشف السهر للموظف">📄</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <div class="card pad" style="margin-top:8px"><div class="row wrap" style="gap:8px;align-items:flex-end"><label class="small">معامل الإضافي (×)<input id="hr-otx" class="inp ltr" inputmode="decimal" value="${esc(hrCfg().otx || 1)}" style="width:90px"></label><label class="small">أيام الشهر للأجر<input id="hr-dm" class="inp ltr" inputmode="decimal" value="${esc(hrCfg().dm || 30)}" style="width:90px"></label><button class="btn sm pri" data-act="hr-ot-save">حفظ</button></div>
       <div class="small muted" style="margin-top:6px">الإضافي = ساعات السهر × (المرتب ÷ أيام الشهر ÷ ساعات اليوم) × المعامل. ساعات اليوم من موعدي الحضور والانصراف الرسميين (٨ لو مش مكتوبين). المعامل ١ = أجر الساعة العادي، وغيّريه لو الإضافي عندك بنسبة زيادة.</div></div>
     <p class="small muted" style="margin:8px 0">الاستئذان = الانصراف قبل الموعد الرسمي، والسهر = الانصراف بعده، والتأخير = الحضور بعد الموعد الرسمي (من «بيانات الموظفين»). «بدون تسجيل» = أيام عمل (غير الجمعة) ما اتسجّلش فيها حاجة.</p>
     ${HRR.det ? `<div class="card tblwrap"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th></tr></thead><tbody>${R.det.map(x => `<tr><td class="num">${esc(dA(x.d))}</td><td>${esc(bareName(x.u.name))}</td><td>${x.st}</td><td>${x.in ? outTm(x.in) : '—'}</td><td>${x.out ? outTm(x.out) : '—'}</td><td class="n">${hrFmtMin(x.lt)}</td><td class="n">${hrFmtMin(x.er)}</td><td class="n">${hrFmtMin(x.ov)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">لا توجد سجلات</td></tr>'}</tbody></table></div>` : ''}`;
+}
+/* كشف السهر والإضافي للموظف (يتسلّم له PDF أو واتساب) */
+function hrOtDoc(uid) {
+  const R = hrRepData(), o = R.sum.find(x => x.u.id === uid); if (!o) return null;
+  const P = hrGet('hr_p_' + uid) || {}, tout = P.tout || '17:00', x = hrCfg().otx || 1, per = `${dA(R.f)} ← ${dA(R.t)}`;
+  const L = R.det.filter(d => d.u.id === uid && d.ov > 0), rate = r2(o.hr * x), pay = m => r2(m / 60 * o.hr * x), tot = r2(L.reduce((s, d) => s + pay(d.ov), 0));
+  const d = { title: 'كشف السهر والإضافي', file: `كشف سهر - ${bareName(o.u.name)} - ${R.f}_${R.t}`, land: false,
+    info: [['الموظف', `<b>${esc(bareName(o.u.name))}</b>`], ['الفترة', per], ['الانصراف الرسمي', outTm(tout)], ...(o.hr ? [['أجر الساعة', `<span class="num">${fmt(rate)}</span> ج` + (x !== 1 ? ` (معامل ${x}×)` : '')]] : [])],
+    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'الانصراف الفعلي', c: 1 }, { h: 'ساعات السهر', c: 1 }, { h: 'القيمة', n: 1 }],
+    rows: L.map((e, i) => [i + 1, esc(dA(e.d)), e.out ? outTm(e.out) : '—', hrFmtMin(e.ov), o.hr ? fmt(pay(e.ov)) : '—']),
+    foot: [[`الإجمالي (${L.length} يوم — ${hrFmtMin(o.otM)})`, 4], null, null, null, o.hr ? `<b>${fmt(tot)}</b>` : '—'] };
+  if (o.hr && tot > 0) d.after = tqLine(tot);
+  return { d, L, ph: P.ph || '' };
+}
+function hrOtAsk(uid) {
+  const R = hrOtDoc(uid); if (!R) return; if (!R.L.length) return toast('مفيش سهر للموظف ده في الفترة دي', 'err');
+  const nm = hrName(uid), m = modal(`<h3>📄 كشف سهر — ${esc(nm)}</h3><p class="small muted">${R.L.length} يوم سهر${R.ph ? '' : ' · مفيش موبايل مسجّل للموظف (من «بيانات الموظفين»)'}</p>
+    <div class="btn-grid"><button class="btn pri" id="ot-w" ${R.ph ? '' : 'disabled'}>💬 واتساب للموظف (PDF)</button><button class="btn" id="ot-p">🖨️ طباعة / PDF</button><button class="btn" data-act="mclose">إغلاق</button></div>`);
+  m.querySelector('#ot-w').onclick = () => { closeModal(); sendPdf(R.ph, R.d); }; m.querySelector('#ot-p').onclick = () => { closeModal(); printDoc(R.d); };
 }
 function hrRepPdf() {
   const R = hrRepData(), per = `${dA(R.f)} ← ${dA(R.t)}`, c = (n, m) => n ? n + (m ? ` (${hrFmtMin(m)})` : '') : '—';
@@ -7260,6 +7279,7 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'hr-tab': el => { HR.tab = el.dataset.k; hrRefresh(); },
   'hr-rp': el => { HRR.p = el.dataset.p; hrRefresh(); }, 'hr-rp-det': () => { HRR.det = HRR.det ? 0 : 1; hrRefresh(); }, 'hr-rp-pdf': () => hrRepPdf(),
+  'hr-ot-doc': el => hrOtAsk(el.dataset.u),
   'hr-ot-save': () => { hrPut({ hr_cfg: { ...hrCfg(), otx: +$('#hr-otx').value || 1, dm: +$('#hr-dm').value || 30 } }); toast('تم حفظ معامل الإضافي'); hrRefresh(); },
   'hr-day': el => { HR.day = el.dataset.v; hrRefresh(); },
   'hr-per': el => { HR.per = el.dataset.k; hrRefresh(); },
@@ -9057,6 +9077,7 @@ const TIPS = {
   'cal-mine': ['مواعيدي', 'إظهار المواعيد المكلَّفة ليكي بس.'],
   'ap-rem': ['تذكير PDF', 'تذكير العميل بموعد السداد كملف PDF على واتساب.'],
   'hr-rp-pdf': ['PDF تقرير الحضور', 'طباعة تقرير الحضور والانصراف للفترة المعروضة.'],
+  'hr-ot-doc': ['كشف السهر', 'كشف بأيام السهر وقيمة الإضافي للموظف: واتساب PDF أو طباعة.'],
   'ap-done': ['تم', 'تعليم الموعد كمنتهي.'],
   'ap-edit': ['تعديل الموعد', 'تغيير التاريخ أو الوقت أو التكليف.'],
   'ap-del': ['حذف الموعد', 'حذف الموعد نهائيًا.'],
