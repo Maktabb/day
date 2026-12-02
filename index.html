@@ -1836,7 +1836,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-075000';
+const BUILD = '20261202-083000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4833,26 +4833,45 @@ function crBarPaint(id) {
 }
 /* ضبط الحساب على كشف المحاسب الذكي: بينزل الناقص، واي فرق باقي بيتسجل «تسوية»؛ حركات البرنامج بعد آخر تاريخ في الكشف بتفضل زي ما هي */
 function crAlignPlan(id) {
-  const A = crSA(id); if (!A.length) return null;
-  const cut = A.reduce((m, x) => x.d > m ? x.d : m, ''), target = r2(A.reduce((a, x) => a + x.cr - x.dr, 0));
-  const P = clientStatement(id).filter(x => x.t.date <= cut).map(x => ({ t: x.t, e: r2(x.cr - x.dr), u: 0 })).filter(x => x.e !== 0);
-  const S = A.map(a => ({ a, e: r2(a.cr - a.dr), m: 0 })).filter(x => x.e !== 0);
+  const A0 = crSA(id); if (!A0.length) return null;
+  const cut = A0.reduce((m, x) => x.d > m ? x.d : m, ''), target = r2(A0.reduce((a, x) => a + x.cr - x.dr, 0));
+  const st = clientStatement(id).filter(x => x.t.date <= cut);
+  const ws = st.filter(x => !/^SA[PS]-/.test(String(x.t.batchId))).reduce((m, x) => x.t.date < m ? x.t.date : m, '9999-99-99');
+  const P = st.map(x => ({ t: x.t, e: r2(x.cr - x.dr), u: 0 })).filter(x => x.e !== 0);
+  const mk = A => A.map(a => ({ a, e: r2(a.cr - a.dr), m: 0 })).filter(x => x.e !== 0);
   const dd = (a, b) => Math.abs(new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00'));
-  S.forEach(s => { const p = P.find(p => !p.u && p.e === s.e && p.t.date === s.a.d); if (p) { p.u = 1; s.m = 1; } });
-  S.forEach(s => { if (s.m) return; const c = P.filter(p => !p.u && p.t.date === s.a.d && Math.sign(p.e) === Math.sign(s.e)); for (let i = 0; i < c.length && !s.m; i++) for (let j = i + 1; j < c.length; j++) if (r2(c[i].e + c[j].e) === s.e) { c[i].u = c[j].u = 1; s.m = 1; break; } });
-  S.forEach(s => { if (s.m) return; let b = null; P.forEach(p => { if (!p.u && p.e === s.e && (!b || dd(p.t.date, s.a.d) < dd(b.t.date, s.a.d))) b = p; }); if (b) { b.u = 1; s.m = 1; } });
-  const few = S.length > 8 && S.filter(x => x.m).length < S.length * 0.5;   // الحركات مش متطابقة أصلًا: ننزّل تسوية واحدة بدل ما نكرر الحركات
-  const miss = few ? [] : S.filter(x => !x.m).map(x => ({ k: x.a.k, d: x.a.d, dir: x.e > 0 ? 'cr' : 'dr', a: Math.abs(x.e), det: x.a.det, typ: x.a.typ, st: 'miss' }));
-  const after = r2(P.reduce((a, p) => a + p.e, 0) + miss.reduce((a, r) => a + (r.dir === 'cr' ? r.a : -r.a), 0)), settle = r2(target - after);
-  const extra = P.filter(p => !p.u && !/^SAS-/.test(String(p.t.batchId)));
-  return { cut, target, miss, settle, extra: few ? [] : extra, few, bal: r2(cliStat(id).bal) };
+  const run = S => {
+    P.forEach(p => { p.u = 0; }); S.forEach(s => { s.m = 0; });
+    S.forEach(s => { const p = P.find(p => !p.u && p.e === s.e && p.t.date === s.a.d); if (p) { p.u = 1; s.m = 1; } });
+    S.forEach(s => { if (s.m) return; const c = P.filter(p => !p.u && p.t.date === s.a.d && Math.sign(p.e) === Math.sign(s.e)); for (let i = 0; i < c.length && !s.m; i++) for (let j = i + 1; j < c.length; j++) if (r2(c[i].e + c[j].e) === s.e) { c[i].u = c[j].u = 1; s.m = 1; break; } });
+    S.forEach(s => { if (s.m) return; const p = P.find(p => !p.u && p.t.date === s.a.d && Math.sign(p.e) === Math.sign(s.e) && Math.abs(p.e - s.e) <= 15 && Math.abs(s.e) >= 50); if (p) { p.u = 1; s.m = 1; } });   // نفس اليوم وفرق صغير (غلطة كتابة): نعتبرها نفس الحركة والفرق يروح للتسوية
+    S.forEach(s => { if (s.m) return; let b = null; P.forEach(p => { if (!p.u && p.e === s.e && (!b || dd(p.t.date, s.a.d) < dd(b.t.date, s.a.d))) b = p; }); if (b) { b.u = 1; s.m = 1; } });
+  };
+  let S = mk(A0); run(S);
+  let mode = '', pre = null;
+  const hasPre = P.some(p => /^SAP-PRE$/.test(String(p.t.batchId)));
+  if (hasPre || (S.length > 8 && S.filter(x => x.m).length < S.length * 0.5)) {   // الحركات مش متطابقة: يا كشف أقدم من البرنامج يا مختلفة أصلًا
+    const old = A0.filter(x => x.d < ws), neu = A0.filter(x => x.d >= ws);
+    if (old.length && ws < '9999') {   // الكشف بيبدأ قبل البرنامج: رصيد سابق واحد + مقارنة الفترة المشتركة
+      mode = 'win'; S = mk(neu); run(S);
+      const net = r2(old.reduce((a, x) => a + x.cr - x.dr, 0)), has = hasPre;
+      if (net !== 0 && !has) { const d0 = new Date(ws + 'T12:00:00'); d0.setDate(d0.getDate() - 1); pre = { k: 'PRE', d: d0.toLocaleDateString('en-CA'), dir: net > 0 ? 'cr' : 'dr', a: Math.abs(net), det: 'رصيد سابق قبل ' + dF(ws) + ' (من كشف المحاسب الذكي)', st: 'miss' }; }
+    } else mode = 'settle';
+  }
+  const miss = mode === 'settle' ? [] : S.filter(x => !x.m).map(x => ({ k: x.a.k, d: x.a.d, dir: x.e > 0 ? 'cr' : 'dr', a: Math.abs(x.e), det: x.a.det, typ: x.a.typ, st: 'miss' }));
+  if (pre) miss.unshift(pre);
+  const sg = r => r.dir === 'cr' ? r.a : -r.a;
+  const after = r2(P.reduce((a, p) => a + p.e, 0) + miss.reduce((a, r) => a + sg(r), 0)), settle = r2(target - after);
+  const extra = mode === 'settle' ? [] : P.filter(p => !p.u && !/^SA[PS]-/.test(String(p.t.batchId)) && p.t.date >= (mode === 'win' ? ws : ''));
+  return { cut, target, miss, settle, extra, few: mode === 'settle', win: mode === 'win' ? ws : '', bal: r2(cliStat(id).bal) };
 }
 async function crAlign(id) {
   const Pn = crAlignPlan(id); if (!Pn) return toast('مفيش كشف محاسب ذكي للعميل ده', 'err');
-  const { cut, target, miss, settle, extra, few, bal } = Pn, nb = r2(bal + miss.reduce((a, r) => a + (r.dir === 'cr' ? r.a : -r.a), 0) + settle);
+  const { cut, target, miss, settle, extra, few, win, bal } = Pn, nb = r2(bal + miss.reduce((a, r) => a + (r.dir === 'cr' ? r.a : -r.a), 0) + settle);
   if (!miss.length && Math.abs(settle) < 0.005) return toast('الحساب متطابق مع كشف المحاسب الذكي ✅');
   const L = r => `<div class="small">• ${esc(dA(r.d))} — ${crKind(r)} <b>${fmt(r.a)}</b> ${esc(String(r.det || '').slice(0, 50))}</div>`;
   const ok = await ask(`ضبط حساب «${esc(clientName(id))}» على كشف المحاسب الذكي (حتى ${esc(dA(cut))}، رصيده <b>${fmt(Math.abs(target))}</b> ${target < 0 ? 'عليه' : 'له'}):<br>
+    ${win ? `<div class="note info" style="margin:8px 0">الكشف بيبدأ قبل ما حساب العميل يبدأ في البرنامج (${esc(dA(win))}). هنسجل <b>رصيد سابق</b> واحد عن اللي قبل كده، وننزل الحركات الناقصة بعدها حركة حركة.</div>` : ''}
     ${few ? `<div class="note warn" style="margin:8px 0">حركات الحساب في البرنامج مختلفة كتير عن الكشف (مبالغ وتواريخ)، فمش هنزّل الكشف حركة حركة علشان ما يتكررش. هنسجل <b>تسوية واحدة</b> بالفرق.</div>` : ''}
     ${miss.length ? `<div style="margin:8px 0"><b>هتتنزل ${miss.length} حركة ناقصة:</b>${miss.map(L).join('')}</div>` : ''}
     ${Math.abs(settle) >= 0.005 ? `<div style="margin:8px 0"><b>تسوية ${fmt(Math.abs(settle))} ${settle > 0 ? 'له' : 'عليه'}</b> بتاريخ ${esc(dA(cut))} علشان الفرق الباقي${extra.length ? ` (حركات في البرنامج مش في الكشف: ${extra.map(p => fmt(Math.abs(p.e)) + ' ' + esc(String(p.t.category || p.t.description || '').slice(0, 20))).join('، ')})` : ''}</div>` : ''}
