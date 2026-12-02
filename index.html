@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-224500';
+const BUILD = '20261202-231500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2585,15 +2585,19 @@ const attCard = () => {
   return `<div class="card pad attc" style="margin:14px 0 10px"><div class="row" style="align-items:center;gap:8px"><b class="grow">${pi && po ? '🕘 حضوري وانصرافي اليوم' : pi ? '🟢 تسجيل حضوري اليوم' : '🔴 تسجيل انصرافي اليوم'}</b>${stt}</div>
     ${(pi && it) || (po && ot) ? `<div class="small muted">${pi && it ? 'الحضور الرسمي ' + it : ''}${pi && it && po && ot ? ' — ' : ''}${po && ot ? 'الانصراف الرسمي ' + ot : ''}</div>` : ''}
     ${pi ? row('in', 'الحضور', '🟢') : ''}${po ? row('out', 'الانصراف', '🔴') : ''}
+    ${po ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px"><b style="min-width:70px">🌙 سهر</b><input type="time" class="inp" id="at-sy" value="${esc(r.sy || '')}" style="width:auto;flex:1"><span class="small muted">لو هتسهر اكتبي لحد الساعة كام</span></div>` : ''}
     <button type="button" class="btn sm" data-act="att-save" style="margin-top:10px">${icon('check', 15)} حفظ</button></div>`;
 };
+/* السهر المعلَن: من موعد الانصراف الرسمي (أو ٥ م) لحد الوقت المكتوب */
+const hrSyMin = (u, r) => hrMins((hrGet('hr_p_' + u.id) || {}).tout || '17:00', r.sy);
+const hrSyTxt = (u, r) => { const m = hrSyMin(u, r); return m ? (m % 60 ? (m / 60).toFixed(1) : m / 60) + ' ساعة' : 'أقل من الموعد'; };
 /* كارت للأستاذة في الرئيسية: حضور وانصراف اليوم + اختصار لصفحة الموارد البشرية */
 const attToday = () => {
   if (!isFull()) return '';
   const td = today(), E = hrEmps().filter(u => u.id !== ME.id), rec = u => hrGet(`hr_a_${u.id}_${td}`) || {};
-  const rows = E.map(u => [u, rec(u)]).filter(([u, r]) => r.in || r.out);
+  const rows = E.map(u => [u, rec(u)]).filter(([u, r]) => r.in || r.out || r.sy);
   return `<div class="card pad" style="margin:14px 0 10px"><div class="row" style="align-items:center;gap:8px"><b class="grow">🕘 الحضور والانصراف اليوم</b><a class="btn sm pri" href="#settings/hr">${icon('edit', 15)} التسجيل والتقارير</a></div>
-    ${rows.length ? rows.map(([u, r]) => `<div class="lrow" style="cursor:default"><b class="grow">${esc(bareName(u.name))}</b><span class="small">${r.in ? '🟢 ' + outTm(r.in) : ''} ${r.out ? '🔴 ' + outTm(r.out) : ''}</span></div>`).join('') : '<div class="small muted" style="margin-top:6px">لسه محدش سجّل حضور أو انصراف النهارده. من «التسجيل والتقارير» تقدري تسجّليه بنفسك، وتشوفي ملخص الشهر.</div>'}</div>`;
+    ${rows.length ? rows.map(([u, r]) => `<div class="lrow" style="cursor:default"><b class="grow">${esc(bareName(u.name))}</b><span class="small">${r.in ? '🟢 ' + outTm(r.in) : ''} ${r.out ? '🔴 ' + outTm(r.out) : ''}${r.sy ? ' 🌙 سهر لحد ' + outTm(r.sy) + ' (' + hrSyTxt(u, r) + ')' : ''}</span></div>`).join('') : '<div class="small muted" style="margin-top:6px">لسه محدش سجّل حضور أو انصراف النهارده. من «التسجيل والتقارير» تقدري تسجّليه بنفسك، وتشوفي ملخص الشهر.</div>'}</div>`;
 };
 const attPend = () => hrAll('a_').filter(r => r.ap === 0 && (r.in || r.out)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
 const attQueue = () => {
@@ -2604,7 +2608,7 @@ const attSave = () => {
   const k = attKey(), cur = hrGet(k) || {}, i = canTab('attin') ? (($('#at-in') || {}).value || '') : (cur.in || ''), o = canTab('attout') ? (($('#at-out') || {}).value || '') : (cur.out || ''), tin = (hrGet('hr_p_' + ME.id) || {}).tin || '';
   if (!i && !o) return toast('اكتبي الحضور أو الانصراف الأول', 'err');
   const st = ['a', 'v'].includes(cur.st) ? cur.st : (i && tin && i > tin ? 'l' : 'p');
-  hrPut({ [k]: { ...cur, u: ME.id, d: today(), st, in: i, out: o, n: cur.n || '', ap: 0, apBy: '', apAt: '' } }); toast('اتسجّل وبعتناه للأستاذة للاعتماد'); render();
+  hrPut({ [k]: { ...cur, u: ME.id, d: today(), st, in: i, out: o, sy: canTab('attout') ? (($('#at-sy') || {}).value || '') : (cur.sy || ''), n: cur.n || '', ap: 0, apBy: '', apAt: '' } }); toast('اتسجّل وبعتناه للأستاذة للاعتماد'); render();
 };
 const balIcon = () => (!isPriv() && canTab('bal')) ? `<button type="button" class="gls bq-ic" data-act="bq-open" title="استعلام عن رصيد عميل" aria-label="استعلام عن رصيد عميل"><i>🔍</i></button>` : '';
 const balHome = () => false ? `<div class="card pad bq-home"><div class="bq-h">🔍 استعلام عن رصيد عميل</div><input id="bq-q" class="inp" type="search" placeholder="ابحثي باسم العميل…" autocomplete="off" enterkeyhint="search"><div id="bq-res" style="margin-top:8px"></div></div>` : '';
@@ -5546,7 +5550,8 @@ function hrRepData() {
   const days = []; for (let d = f; d <= t && d <= td; d = addDays(d, 1)) if (!hrFri(d)) days.push(d);
   const det = [], sum = E.map(u => {
     const P = hrGet('hr_p_' + u.id) || {}, tin = P.tin || '', tout = P.tout || '', L = A.filter(r => r.u === u.id).sort((a, b) => String(a.d).localeCompare(String(b.d)));
-    const o = { u, pr: 0, ab: 0, lv: 0, late: 0, lateM: 0, early: 0, earlyM: 0, ot: 0, otM: 0, mins: 0, none: 0 };
+    const sal = +(P.sal || 0), cfg = hrCfg(), dh = (tin && tout && hrMins(tin, tout) > 0) ? hrMins(tin, tout) / 60 : 8, hr = sal > 0 ? sal / (cfg.dm || 30) / dh : 0;
+    const o = { sal, hr, u, pr: 0, ab: 0, lv: 0, late: 0, lateM: 0, early: 0, earlyM: 0, ot: 0, otM: 0, mins: 0, none: 0 };
     L.forEach(r => {
       const here = r.st === 'p' || r.st === 'l' || (!r.st && (r.in || r.out));
       if (r.st === 'a') o.ab++; else if (r.st === 'v') o.lv++; else if (here) o.pr++;
@@ -5556,7 +5561,7 @@ function hrRepData() {
       det.push({ u, d: r.d, st: r.st === 'a' ? 'غائب' : r.st === 'v' ? 'إجازة' : r.st === 'l' || lt ? 'متأخر' : 'حاضر', in: r.in, out: r.out, lt, er, ov, n: r.n || '' });
     });
     const rec = new Set(L.map(r => r.d)); o.none = days.filter(d => !rec.has(d)).length; o.noOff = !(tin || tout);
-    return o; });
+    o.pay = r2(o.otM / 60 * hr * (hrCfg().otx || 1)); return o; });
   det.sort((a, b) => a.d.localeCompare(b.d) || a.u.name.localeCompare(b.u.name));
   return { f, t, sum, det, E };
 }
@@ -5568,9 +5573,11 @@ function hrRep() {
     <div class="row wrap" style="gap:8px;margin-top:8px;align-items:center"><select class="inp" id="hrr-u" style="width:auto"><option value="all">كل الموظفين</option>${hrEmps().map(u => `<option value="${u.id}" ${HRR.u === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select>
       <button class="chip ${HRR.det ? 'on' : ''}" data-act="hr-rp-det">${HRR.det ? '☑' : '☐'} تفصيل كل يوم</button><span class="sp"></span><button class="btn sm pri" data-act="hr-rp-pdf">${icon('print', 15)} PDF</button></div>
     <div class="small muted" style="margin-top:6px">الفترة: <b class="num">${esc(dA(R.f))}</b> ← <b class="num">${esc(dA(R.t))}</b></div></div>
-    <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">إجازة</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">بدون تسجيل</th></tr></thead>
+    <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">إجازة</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">الإضافي (ج)</th><th class="n">بدون تسجيل</th></tr></thead>
     <tbody>${R.sum.map(o => `<tr><td><b>${esc(bareName(o.u.name))}</b>${o.noOff ? '<div class="small muted">مفيش موعد رسمي</div>' : ''}</td><td class="n">${o.pr}</td><td class="n ${o.ab ? 'neg' : ''}">${o.ab || '—'}</td><td class="n">${o.lv || '—'}</td>
-      <td class="n">${o.late ? o.late + ' <small class="muted">(' + hrFmtMin(o.lateM) + ')</small>' : '—'}</td><td class="n">${o.early ? o.early + ' <small class="muted">(' + hrFmtMin(o.earlyM) + ')</small>' : '—'}</td><td class="n">${o.ot ? o.ot + ' <small class="muted">(' + hrFmtMin(o.otM) + ')</small>' : '—'}</td><td class="n ${o.none ? 'neg' : ''}">${o.none || '—'}</td></tr>`).join('')}</tbody></table></div>
+      <td class="n">${o.late ? o.late + ' <small class="muted">(' + hrFmtMin(o.lateM) + ')</small>' : '—'}</td><td class="n">${o.early ? o.early + ' <small class="muted">(' + hrFmtMin(o.earlyM) + ')</small>' : '—'}</td><td class="n">${o.ot ? o.ot + ' <small class="muted">(' + hrFmtMin(o.otM) + ')</small>' : '—'}</td><td class="n">${o.otM ? (o.sal ? '<b>' + fmt(o.pay) + '</b>' : '<small class="neg">اكتبي المرتب</small>') : '—'}</td><td class="n ${o.none ? 'neg' : ''}">${o.none || '—'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card pad" style="margin-top:8px"><div class="row wrap" style="gap:8px;align-items:flex-end"><label class="small">معامل الإضافي (×)<input id="hr-otx" class="inp ltr" inputmode="decimal" value="${esc(hrCfg().otx || 1)}" style="width:90px"></label><label class="small">أيام الشهر للأجر<input id="hr-dm" class="inp ltr" inputmode="decimal" value="${esc(hrCfg().dm || 30)}" style="width:90px"></label><button class="btn sm pri" data-act="hr-ot-save">حفظ</button></div>
+      <div class="small muted" style="margin-top:6px">الإضافي = ساعات السهر × (المرتب ÷ أيام الشهر ÷ ساعات اليوم) × المعامل. ساعات اليوم من موعدي الحضور والانصراف الرسميين (٨ لو مش مكتوبين). المعامل ١ = أجر الساعة العادي، وغيّريه لو الإضافي عندك بنسبة زيادة.</div></div>
     <p class="small muted" style="margin:8px 0">الاستئذان = الانصراف قبل الموعد الرسمي، والسهر = الانصراف بعده، والتأخير = الحضور بعد الموعد الرسمي (من «بيانات الموظفين»). «بدون تسجيل» = أيام عمل (غير الجمعة) ما اتسجّلش فيها حاجة.</p>
     ${HRR.det ? `<div class="card tblwrap"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th></tr></thead><tbody>${R.det.map(x => `<tr><td class="num">${esc(dA(x.d))}</td><td>${esc(bareName(x.u.name))}</td><td>${x.st}</td><td>${x.in ? outTm(x.in) : '—'}</td><td>${x.out ? outTm(x.out) : '—'}</td><td class="n">${hrFmtMin(x.lt)}</td><td class="n">${hrFmtMin(x.er)}</td><td class="n">${hrFmtMin(x.ov)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">لا توجد سجلات</td></tr>'}</tbody></table></div>` : ''}`;
 }
@@ -5581,13 +5588,13 @@ function hrRepPdf() {
     cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'الموظف' }, { h: 'الحالة', c: 1 }, { h: 'حضور', c: 1 }, { h: 'انصراف', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }],
     rows: R.det.map((x, i) => [i + 1, esc(dA(x.d)), esc(bareName(x.u.name)), x.st, x.in ? outTm(x.in) : '—', x.out ? outTm(x.out) : '—', hrFmtMin(x.lt), hrFmtMin(x.er), hrFmtMin(x.ov)]) });
   else printDoc({ ...base, title: 'تقرير الحضور والانصراف', file: 'حضور_' + R.f + '_' + R.t,
-    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'الموظف' }, { h: 'حضور', c: 1 }, { h: 'غياب', c: 1 }, { h: 'إجازة', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }, { h: 'بدون تسجيل', c: 1 }],
-    rows: R.sum.map((o, i) => [i + 1, esc(bareName(o.u.name)), o.pr, o.ab || '—', o.lv || '—', c(o.late, o.lateM), c(o.early, o.earlyM), c(o.ot, o.otM), o.none || '—']) });
+    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'الموظف' }, { h: 'حضور', c: 1 }, { h: 'غياب', c: 1 }, { h: 'إجازة', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }, { h: 'الإضافي (ج)', c: 1 }, { h: 'بدون تسجيل', c: 1 }],
+    rows: R.sum.map((o, i) => [i + 1, esc(bareName(o.u.name)), o.pr, o.ab || '—', o.lv || '—', c(o.late, o.lateM), c(o.early, o.earlyM), c(o.ot, o.otM), o.otM && o.sal ? fmt(o.pay) : '—', o.none || '—']) });
 }
 function hrAtt() {
   const d = HR.day, E = hrEmps();
   const rows = E.map(u => { const r = hrGet(`hr_a_${u.id}_${d}`) || {}; return `<div class="card pad hra" data-u="${u.id}" style="margin-top:8px"><div class="row wrap" style="gap:8px;align-items:center">
-      <b class="grow" style="min-width:110px">${esc(bareName(u.name))}${(n => hrFri(d) ? ' <span class="badge">جمعة — إجازة</span>' : n ? ` <span class="badge" style="background:#e6f6ec;color:#1f8a4c">🧾 ${n} مصروف — حضور</span>` : ' <span class="badge warn">⚠️ لا مصروفات — غياب؟</span>')(hrExpN(u.id, d))}</b>
+      <b class="grow" style="min-width:110px">${esc(bareName(u.name))}${(n => hrFri(d) ? ' <span class="badge">جمعة — إجازة</span>' : n ? ` <span class="badge" style="background:#e6f6ec;color:#1f8a4c">🧾 ${n} مصروف — حضور</span>` : ' <span class="badge warn">⚠️ لا مصروفات — غياب؟</span>')(hrExpN(u.id, d))}${r.sy ? ` <span class="badge" style="background:#eef2ff;color:#3b5bc4">🌙 سهر لحد ${outTm(r.sy)} (${hrSyTxt(u, r)})</span>` : ''}</b>
       <select class="inp" data-h="st" style="width:auto"><option value="">— لم يُسجَّل —</option>${HR_ST.map(([k, l]) => `<option value="${k}" ${r.st === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="small">حضور <input type="time" class="inp" data-h="in" value="${esc(r.in || '')}" style="width:auto"></label>
       <label class="small">انصراف <input type="time" class="inp" data-h="out" value="${esc(r.out || '')}" style="width:auto"></label>
@@ -7253,6 +7260,7 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'hr-tab': el => { HR.tab = el.dataset.k; hrRefresh(); },
   'hr-rp': el => { HRR.p = el.dataset.p; hrRefresh(); }, 'hr-rp-det': () => { HRR.det = HRR.det ? 0 : 1; hrRefresh(); }, 'hr-rp-pdf': () => hrRepPdf(),
+  'hr-ot-save': () => { hrPut({ hr_cfg: { ...hrCfg(), otx: +$('#hr-otx').value || 1, dm: +$('#hr-dm').value || 30 } }); toast('تم حفظ معامل الإضافي'); hrRefresh(); },
   'hr-day': el => { HR.day = el.dataset.v; hrRefresh(); },
   'hr-per': el => { HR.per = el.dataset.k; hrRefresh(); },
   'hr-allp': () => $$('.hra [data-h="st"]').forEach(s => { if (!s.value) s.value = 'p'; }),
@@ -7295,7 +7303,7 @@ Object.assign(ACT, {
     for (let d = from; d <= to; d = addDays(d, 1)) { const k = `hr_a_${u}_${d}`; if (!hrGet(k)) map[k] = { u, d, st: 'v', in: '', out: '', n: kind }; if (d > addDays(from, 60)) break; }
     hrPut(map); toast(`تم تسجيل إجازة ${days} يوم`); hrRefresh();
   },
-  'hr-cfg-save': () => { HR.yr = String($('#hr-yr').value || today().slice(0, 4)); hrPut({ hr_cfg: { ann: +$('#hr-ann').value || 0, cas: +$('#hr-cas').value || 0 } }); toast('تم الحفظ'); hrRefresh(); },
+  'hr-cfg-save': () => { HR.yr = String($('#hr-yr').value || today().slice(0, 4)); hrPut({ hr_cfg: { ...hrCfg(), ann: +$('#hr-ann').value || 0, cas: +$('#hr-cas').value || 0 } }); toast('تم الحفظ'); hrRefresh(); },
   'hr-av-add': () => {
     const a = parseAmount($('#av-a').value); if (!(a > 0)) return toast('اكتبي مبلغ السلفة', 'err');
     const id = uid('AV'); hrPut({ ['hr_s_' + id]: { id, u: $('#av-u').value, d: $('#av-d').value || today(), amt: a, inst: +$('#av-i').value || 1, n: $('#av-n').value.trim(), pays: [], by: ME.id } }); toast('تم تسجيل السلفة'); hrRefresh();
