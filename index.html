@@ -1057,7 +1057,7 @@ html{overscroll-behavior-y:none}
 .sr.selr{cursor:pointer}.sr.sel{background:#eaf1ff;box-shadow:inset 3px 0 0 var(--navy)}.sck{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);background:#fff;color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px;line-height:1}.sck.on{background:var(--navy);border-color:var(--navy)}
 .sel-bar{position:fixed;inset-inline:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:40;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0f274733;padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
 .pd-sum{margin:12px 0 0 auto;width:min(360px,100%);border:1px solid #cfd6e4;border-radius:8px;overflow:hidden}.pd-sum>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:6px 10px;border-bottom:1px solid #e6eaf2}.pd-sum small{width:100%;color:#667;font-size:11px}.pd-sum .big{background:#f3f6fc;font-size:15px;font-weight:700;border-bottom:0}.pd-sum .big.neg b{color:#c0392b}
-.pd-tq{margin:6px 0 0;padding:7px 12px;border:1px dashed #9aa6bd;border-radius:8px;font-size:13px;font-weight:700;color:#0f2747;text-align:center}.rcp .pd-tq{margin:2px 0 6px;font-size:15px}.pd-note{margin-top:10px;font-size:12px;color:#556}.rcp{border:2px solid #0f2747;border-radius:10px;padding:14px 18px;margin:6px 0 14px;font-size:15px;line-height:2}.rcp-a{font-size:22px}
+.pd-pay{margin-top:12px;padding:9px 12px;border:1px solid #c9cfdb;border-radius:10px;background:#fff;break-inside:avoid}.pd-pay .pp-h{font-weight:700;color:#0f2747;font-size:13px;margin-bottom:6px}.pd-pay .pp-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.pd-pay .pp-b{display:inline-flex;align-items:center;gap:6px;color:#fff;border-radius:999px;padding:4px 12px 4px 10px;font-size:12.5px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pd-pay .pp-n{font-size:14px;font-weight:700;color:#0f2747}.pd-tq{margin:6px 0 0;padding:7px 12px;border:1px dashed #9aa6bd;border-radius:8px;font-size:13px;font-weight:700;color:#0f2747;text-align:center}.rcp .pd-tq{margin:2px 0 6px;font-size:15px}.pd-note{margin-top:10px;font-size:12px;color:#556}.rcp{border:2px solid #0f2747;border-radius:10px;padding:14px 18px;margin:6px 0 14px;font-size:15px;line-height:2}.rcp-a{font-size:22px}
 .tk-sys{display:flex;align-items:center;gap:6px;cursor:pointer;background:var(--bg2,#f6f7fb);border-radius:10px;padding:8px 12px;margin-top:14px}.tk-sys i{font-style:normal;color:var(--muted)}
 .sx-sum{margin-top:10px;padding:10px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-inline-start:4px solid #c0392b}.sx-sum small{display:block;color:var(--muted);font-size:11.5px}.sx-sum b{font-size:16px}.sx-sum p{grid-column:1/-1;margin:2px 0 0}.sx-sum .bal b{font-size:18px}
 .me.meh{padding:0;border:0;background:transparent;width:38px;height:38px;border-radius:50%;color:#c7d2e6;display:grid;place-items:center;flex:none}.me.meh svg{display:block}.me.meh:active{opacity:.7}
@@ -1867,7 +1867,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261202-181500';
+const BUILD = '20261202-184500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4152,7 +4152,7 @@ function collInvDoc(x) {
   const body = `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th>البيان</th><th style="width:120px">المبلغ</th></tr></thead><tbody><tr><td class="c">1</td><td>${esc(desc)}</td><td class="n">${nm(a.amt)}</td></tr></tbody>
     <tfoot><tr><td colspan="2">إجمالي المطالبة</td><td class="n">${nm(a.amt)}</td></tr></tfoot></table>
     <div class="pd-sum"><div class="big neg"><span>المطلوب سداده</span><b class="num">${fmt(a.amt)}</b></div></div>${tqLine(a.amt)}${x.n && x.m !== 'amt' ? `<div class="pd-note">📝 ${esc(x.n)}</div>` : ''}
-    <div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق. شاكرين تعاونكم.</div>`;
+    <div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق. شاكرين تعاونكم.</div>${payBox()}`;
   const txt = [`السادة / ${c.name}`, `نرسل لكم مطالبة مالية رقم ${x.dn}:`, '', `• ${desc}: ${fmt(a.amt)} ج.م`, '', `المطلوب سداده: ${fmt(a.amt)} ج.م`, '', 'مع خالص الشكر — مكتب محمود سالم للمحاسبة والمراجعة.'].join('\n');
   return { k: 'clm', d: { title: 'مطالبة مالية', file: `مطالبة مالية - ${c.name} - ${x.dn}`, info, body }, txt };
 }
@@ -8338,7 +8338,7 @@ function agClaimDoc(cid, num, note) {
       <tr><td colspan="2">المتبقي</td><td class="n">${nm(Math.max(rem, 0))}</td></tr></tfoot></table>
     <div class="pd-sum"><div class="big ${rem > 0.004 ? 'neg' : 'pos'}"><span>${rem > 0.004 ? 'برجاء سداد' : 'لا يوجد مستحق'}</span><b class="num">${fmt(Math.max(rem, 0))}</b></div></div>${rem > 0.004 ? tqLine(rem) : ''}
     ${note ? `<div class="pd-note">📝 ${esc(note)}</div>` : ''}
-    <div class="pd-note" style="margin-top:6px">${rem > 0.004 ? 'برجاء التكرم بسداد المبلغ المتبقي. شاكرين تعاونكم.' : 'شاكرين تعاونكم.'}</div>`;
+    <div class="pd-note" style="margin-top:6px">${rem > 0.004 ? 'برجاء التكرم بسداد المبلغ المتبقي. شاكرين تعاونكم.' : 'شاكرين تعاونكم.'}</div>${rem > 0.004 ? payBox() : ''}`;
   const txt = [`السادة / ${c.name}`, `مطالبة مالية رقم ${num}:`, '',
     `• المبلغ الاتفاقي: ${fmt(bt)} ج.م`, ...ext.map(x => `• خدمة إضافية (${x.t || ''}): ${fmt(+x.amt || 0)} ج.م`),
     ...(ext.length ? [`• الإجمالي: ${fmt(o.tot)} ج.م`] : []), `• المدفوع: ${fmt(o.paid)} ج.م`, `• المتبقي: ${fmt(Math.max(rem, 0))} ج.م`, '',
@@ -8441,6 +8441,12 @@ function docData(cid, withOpen) {
   return { rows, op, dr, cr, opn, net: r2(cr - dr + opn) };
 }
 const docDesc = r => { const t = r.t; let d = t.type === 'OPENING' ? 'رصيد مرحّل' : (pdDesc(t) || t.category || (TYPES[t.type] || {}).n || ''); if (r.mg) d += ` (رسوم ${fmt(r.mg.g)} + أتعاب ${fmt(r.mg.f)})`; return d; };
+/* طرق الدفع (تظهر في الفاتورة والمطالبة) */
+const PAY_NO = '01006300945';
+const payBox = () => `<div class="pd-pay"><div class="pp-h">طرق الدفع</div><div class="pp-r">
+  <span class="pp-b" style="background:#5b2a86"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h9m0 0-3.5-3.5M14 12l-3.5 3.5M19 6v12" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>إنستاباي</span>
+  <span class="pp-b" style="background:#e60000"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9.5" fill="#fff"/><path d="M12 6.5c-2.6 0-4.4 2-4.4 4.6 0 2.9 2 5.4 4.4 6.4 2.4-1 4.4-3.5 4.4-6.4 0-2.6-1.8-4.6-4.4-4.6z" fill="#e60000"/></svg>فودافون كاش</span>
+  <span class="pp-n">على رقم: <b class="num">${PAY_NO}</b></span></div></div>`;
 /* التفقيط: المبلغ بالحروف (جنيه مصري) */
 const TQ = (() => {
   const U = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -8503,7 +8509,7 @@ function docBuild(cid, k, o) {
       <tfoot><tr><td colspan="3">إجمالي ${k === 'inv' ? 'الفاتورة' : 'المطالبة'}</td><td class="n">${nm(tot)}</td></tr></tfoot></table>
       <div class="pd-sum">${op.length && o.open ? `<div><span>رصيد سابق مرحّل ${opn < 0 ? '(عليه)' : '(له)'}</span><b class="num">${fmt(Math.abs(opn))}</b></div>` : ''}${paid ? `<div><span>المسدّد</span><b class="num">${fmt(paid)}</b>${pd.map(r => `<small>${esc(dA(r.t.date))} — ${esc(docDesc(r))}: ${fmt(r.cr)}</small>`).join('')}</div>` : ''}
         <div class="big ${due ? 'neg' : ''}"><span>${due ? (k === 'clm' ? 'المطلوب سداده' : 'المتبقي') : net > 0.004 ? 'رصيد دائن للعميل' : 'الحساب مسدَّد'}</span><b class="num">${fmt(Math.abs(net))}</b></div></div>${Math.abs(net) > 0.004 ? tqLine(net) : ''}${note}
-      ${k === 'clm' && due ? `<div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق${o.due ? ' في موعد أقصاه ' + esc(dA(o.due)) : ''}. شاكرين تعاونكم.</div>` : ''}`;
+      ${k === 'clm' && due ? `<div class="pd-note" style="margin-top:6px">برجاء التكرم بسداد المبلغ المستحق${o.due ? ' في موعد أقصاه ' + esc(dA(o.due)) : ''}. شاكرين تعاونكم.</div>` : ''}${due ? payBox() : ''}`;
   }
   return { title: DOC_T[k][0] + (k === 'rcp' ? (o.rk === 'fee' ? ' أتعاب' : ' سداد') : ''), file: `${DOC_T[k][0]}${k === 'rcp' ? (o.rk === 'fee' ? ' أتعاب' : ' سداد') : ''} - ${c.name} - ${o.num}`, info, body };
 }
