@@ -1875,7 +1875,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-024000';
+const BUILD = '20261203-030000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2396,7 +2396,9 @@ function renderLogin() {
     else if (e.key === 'Enter') tryLogin();
   };
   paint();
+  const lu = LS.get('lastUser', ''); if (userById(lu) && bioHas(lu) && !_bioBusy) { _loginUser = lu; paint(); _bioBusy = 1; bioLogin(lu).then(ok => { _bioBusy = 0; if (ok && !ME && _loginUser === lu) _bioFinish(userById(lu)); }); }
 }
+let _bioBusy = 0;
 
 /* ====== عنصر حركة في القائمة ====== */
 function txSign(t, acc) {
@@ -6775,7 +6777,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-024000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-030000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -6893,7 +6895,12 @@ function startIdleWatch() {
   const check = () => { if (ME && idleExceeded()) { try { syncNow(); } catch (e) { } ACT.logout('force'); AUTO_NOTE = 0; setTimeout(() => toast('خرج البرنامج تلقائيًا لعدم الاستخدام. ادخلي برمز الدخول.'), 100); } };
   setInterval(() => { check(); syncReminders(); apNotify(); autoNotif(); }, 30000);
   setTimeout(syncReminders, 1500); setTimeout(() => { autoNotif(); apNotify(); }, 2500);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  let hid = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hid = Date.now(); return; }
+    if (ME && hid && Date.now() - hid > 30000 && bioHas(ME.id)) { hid = 0; try { syncNow(); } catch (e) { } ACT.logout('force'); return; }
+    hid = 0; check();
+  });
   if (ME) LS.set('lastActive', String(Date.now()));
 }
 /* شبكة أمان: أي خطأ غير متوقع يُسجَّل ولا يوقف المزامنة أو يجمّد البرنامج */
@@ -6904,6 +6911,7 @@ async function boot() {
   if (_freshNow) { try { saveQueue(); await saveData(); } catch (e) { } }
   const s = LS.get('session', null);
   if (s && idleExceeded()) { LS.del('session'); AUTO_NOTE = 1; }
+  else if (s && bioHas(s.userId)) { LS.del('session'); }   // البصمة مفعّلة: كل فتح للبرنامج بالبصمة
   else if (s && userById(s.userId) && +userById(s.userId).active !== 0 && !+userById(s.userId).deleted) ME = userById(s.userId);
   bindEvents();
   try { applyFx(); } catch (e) { }
