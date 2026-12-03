@@ -1875,7 +1875,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-021000';
+const BUILD = '20261203-024000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2319,8 +2319,31 @@ function render() {
   }
 }
 
+/* ====== الدخول بالبصمة/الوجه (التليفون فقط) — بيتحقق على الجهاز، ومفيش رمز بيتخزّن ====== */
+const BIO_MOBILE = (() => { try { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } })();
+let BIO_AV = false;
+try { if (BIO_MOBILE && window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { BIO_AV = !!v; }).catch(() => { }); } catch (e) { }
+const b64e = b => btoa(String.fromCharCode(...new Uint8Array(b))), b64d = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const bioMap = () => LS.get('bio', {}) || {};
+const bioHas = id => BIO_MOBILE && !!bioMap()[id];
+async function bioReg(u) {
+  const cred = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'يومية المكتب', id: location.hostname }, user: { id: new TextEncoder().encode(String(u.id)), name: u.name, displayName: u.name }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+  const m = bioMap(); m[u.id] = b64e(cred.rawId); LS.set('bio', m);
+}
+async function bioLogin(id) {
+  try {
+    const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: b64d(bioMap()[id]) }], userVerification: 'required', timeout: 60000 } });
+    return !!a;
+  } catch (e) { return false; }
+}
+const bioCard = () => {
+  if (!ME || !BIO_MOBILE || !BIO_AV) return '';
+  return bioMap()[ME.id]
+    ? `<div class="card pad" style="margin:10px 0"><div class="row" style="align-items:center;gap:8px"><b class="grow">🔐 الدخول بالبصمة مفعّل على التليفون ده</b><button type="button" class="btn sm" data-act="bio-off">إيقاف</button></div></div>`
+    : `<div class="card pad" style="margin:10px 0"><div class="row" style="align-items:center;gap:8px"><b class="grow">🔐 ادخلي بالبصمة أو الوجه بدل الرمز</b><button type="button" class="btn sm pri" data-act="bio-on">تفعيل</button></div></div>`;
+};
 /* ====== الدخول ====== */
-let _loginUser = null, _pin = '';
+let _loginUser = null, _pin = '', _bioFinish = null;
 function renderLogin() {
   const users = liveUsers().filter(u => +u.active !== 0);
   _loginUser = null; _pin = '';
@@ -2338,18 +2361,22 @@ function renderLogin() {
         <div id="perr" class="small" style="text-align:center;color:var(--out);min-height:20px"></div>
         <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-p="${n}">${n}</button>`).join('')}
           <button data-p="back" style="font-size:14px">رجوع</button><button data-p="0">0</button><button data-p="ok" style="background:var(--navy);color:#fff;font-size:15px">دخول</button></div>
+        ${bioHas(u.id) ? `<button class="btn pri block" data-p="bio" style="margin-top:10px">🔐 الدخول بالبصمة / الوجه</button>` : ''}
         <button class="btn ghost block" data-p="other" style="margin-top:10px">مستخدم آخر</button>`;
     }
   };
   const tryLogin = () => {
     const u = userById(_loginUser);
-    if (String(u.code) === _pin) {
-      ME = u; LS.set('session', { userId: u.id, at: nowIso() }); LS.set('lastUser', u.id); LS.set('lastActive', String(Date.now())); try { syncReminders(); } catch (e) { }
-      $('#app').onclick = null; document.onkeydown = null;
-      _loginUser = null; _pin = ''; _tkPopFor = ''; _apPopFor = '';
-      renderShell(); if (!location.hash) location.hash = 'home'; render(); syncNow();
-    } else { _pin = ''; paint(); $('#perr').textContent = 'رمز الدخول غير صحيح'; }
+    if (String(u.code) === _pin) finishLogin(u);
+    else { _pin = ''; paint(); $('#perr').textContent = 'رمز الدخول غير صحيح'; }
   };
+  const finishLogin = u => {
+    ME = u; LS.set('session', { userId: u.id, at: nowIso() }); LS.set('lastUser', u.id); LS.set('lastActive', String(Date.now())); try { syncReminders(); } catch (e) { }
+    $('#app').onclick = null; document.onkeydown = null;
+    _loginUser = null; _pin = ''; _tkPopFor = ''; _apPopFor = '';
+    renderShell(); if (!location.hash) location.hash = 'home'; render(); syncNow();
+  };
+  _bioFinish = finishLogin;
   $('#app').onchange = e => { if (e.target.id === 'usel' && e.target.value) { _loginUser = e.target.value; _pin = ''; paint(); } };
   $('#app').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -2357,6 +2384,7 @@ function renderLogin() {
     const p = b.dataset.p; if (!p) return;
     if (p === 'other') { _loginUser = null; _pin = ''; }
     else if (p === 'back') _pin = _pin.slice(0, -1);
+    else if (p === 'bio') return bioLogin(_loginUser).then(ok => { if (ok) _bioFinish(userById(_loginUser)); else { const e = $('#perr'); if (e) e.textContent = 'ماتمش التحقق بالبصمة — اكتبي الرمز'; } });
     else if (p === 'ok') return tryLogin();
     else if (_pin.length < 8) { _pin += p; const u = userById(_loginUser); if (_pin.length === String(u.code).length && String(u.code) === _pin) return tryLogin(); }
     paint();
@@ -2546,11 +2574,11 @@ function vHome(r, el) {
     <div class="hops"></div>
 `;
   }
-  if (mine) { el.innerHTML = hello + outLine() + attQueue() + balHome() + reminderBanner() + notifBanner() + installBanner() + body + attCard() + incCard(); return; }
+  if (mine) { el.innerHTML = hello + outLine() + attQueue() + balHome() + reminderBanner() + notifBanner() + installBanner() + body + attCard() + incCard() + bioCard(); return; }
   el.innerHTML = hello + outLine() + attQueue() + incQueue() + attToday() + balHome() + reminderBanner() + notifBanner() + installBanner() + quick + ownSrcCard() + body + queueSection() + (isSup() ? '' : `
     <h2 class="sec">🕘 آخر الحركات<span class="sp"></span>${colBtn('recent', 1)}</h2>
     ${colOpen('recent', 1) ? `<div class="card">${recent.length ? recent.map(t => txRow(t, mine ? myAcc() : '')).join('') : `<div class="empty">لا توجد حركات بعد. ابدأ من «حركة جديدة».</div>`}
-    ${recent.length ? `<div class="totbar"><a href="#journal">عرض اليومية كاملة ←</a></div>` : ''}</div>` : ''}`) + attCard() + incCard();
+    ${recent.length ? `<div class="totbar"><a href="#journal">عرض اليومية كاملة ←</a></div>` : ''}</div>` : ''}`) + attCard() + incCard() + bioCard();
 }
 function bigBtn(em, title, hint, c, h, cls) {
   return `<button class="bigbtn ${cls || ''}" style="--c:${c}" data-act="go" data-h="${h}"><span class="em">${em}</span><span class="tx"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</span></button>`;
@@ -6747,7 +6775,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-021000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-024000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -7423,6 +7451,8 @@ Object.assign(ACT, {
   'hr-per': el => { HR.per = el.dataset.k; hrRefresh(); },
   'hr-allp': () => $$('.hra [data-h="st"]').forEach(s => { if (!s.value) s.value = 'p'; }),
   'hr-fromexp': () => { if (hrFri(HR.day)) return toast('الجمعة إجازة'); $$('.hra').forEach(c => { const s = c.querySelector('[data-h="st"]'); if (!s.value && hrExpN(c.dataset.u, HR.day)) s.value = 'p'; }); toast('اتعلّم حاضر لمن سجّل مصروفات. غير كده سيبه لتقرري'); },
+  'bio-on': async () => { try { await bioReg(ME); toast('اتفعّل الدخول بالبصمة على التليفون ده'); } catch (e) { toast('ماتفعّلتش: ' + (e && e.name === 'NotAllowedError' ? 'اتلغى التسجيل' : 'الجهاز مش داعم'), 'err'); } render(); },
+  'bio-off': () => { const m = bioMap(); delete m[ME.id]; LS.set('bio', m); toast('اتوقف الدخول بالبصمة'); render(); },
   'att-wk': el => { const v = {}; ['in', 'out', 'sy'].forEach(k => { const e = $('#at-' + k); if (e) v[k] = e.value; }); ATT_D = { k: attKey(), v: { ...v, wk: el.dataset.v } }; render(); },
   'att-now': el => { if (el.dataset.k !== 'in' && !canTab('attout')) return; const n = new Date(), v = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const i = $('#at-' + el.dataset.k); if (i) i.value = v; attSave(); },
   'att-save': () => attSave(),
@@ -9222,6 +9252,8 @@ const TIPS = {
   'inc-add': ['حافز', 'تسجيل حافز لموظف على عميل (حافز مدير، فاتورة إلكترونية…) ينزل على مرتبه.'],
   'inc-emp-add': ['إضافة حافز', 'الموظف يسجّل حافز على شركة، ويتبعت للأستاذة للاعتماد.'],
   'inc-ap': ['اعتماد الحافز', 'اعتماد أو رفض الحافز. المعتمد بس هو اللي بيدخل في المرتب.'],
+  'bio-on': ['الدخول بالبصمة', 'تفعيل الدخول بالبصمة أو الوجه على التليفون ده بدل كتابة الرمز.'],
+  'bio-off': ['إيقاف البصمة', 'إيقاف الدخول بالبصمة على الجهاز ده.'],
   'att-wk': ['نوع اليوم', 'اختيار: المكتب فقط (يكتب موعد حضوره وبيتحسب له ساعات محددة) أو عمل صباحي.'],
   'ap-done': ['تم', 'تعليم الموعد كمنتهي.'],
   'ap-edit': ['تعديل الموعد', 'تغيير التاريخ أو الوقت أو التكليف.'],
