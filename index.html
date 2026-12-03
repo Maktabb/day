@@ -135,6 +135,9 @@ h2.sec::before{content:"";width:4px;height:16px;border-radius:2px;background:var
 .pos{color:var(--in)}.neg{color:var(--out)}
 .kpi.hl .neg{color:#ffb4ae}
 
+.inctr{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px;font-size:12.5px}
+.inctr span{color:var(--mut,#888)}.inctr span.ok{color:#1f8a4c;font-weight:600}.inctr span.nx{color:#3b5bc4;font-weight:700}
+.inct{padding:8px 0;border-bottom:1px dashed var(--line)}.inct:last-of-type{border-bottom:0}
 .atg{display:grid;grid-template-columns:84px minmax(0,1fr) 64px;gap:8px;align-items:center;margin-top:8px}
 .atg b{white-space:nowrap;font-size:15px}
 .atg .inp{width:100%;min-width:0;text-align:center}
@@ -1876,7 +1879,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-040000';
+const BUILD = '20261203-190000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2619,7 +2622,7 @@ const attKey = () => `hr_a_${ME.id}_${today()}`;
 let ATT_D = null;   // مسودة الكارت قبل الحفظ (علشان تغيير نوع اليوم ما يمسحش اللي اتكتب)
 const attCard = () => {
   if (!ME || isFull()) return ''; const pi = canTab('attin'), po = canTab('attout'); if (!pi && !po) return '';
-  const r0 = hrGet(attKey()) || {}, r = ATT_D && ATT_D.k === attKey() ? { ...r0, ...ATT_D.v } : r0, wk = r.wk || '', P = hrGet('hr_p_' + ME.id) || {}, ot = outTm(P.tout), it = outTm(P.tin);
+  const r0 = hrGet(attKey()) || {}, r = ATT_D && ATT_D.k === attKey() ? { ...r0, ...ATT_D.v } : r0, wk = r.wk || '', P = hrGet('hr_p_' + ME.id) || {}, DC = hrDayCfg(today()), ot = outTm(DC.tout || P.tout), it = outTm(DC.tin || P.tin);
   const row = (k, l, em) => `<div class="atg"><b>${em} ${l}</b><input type="time" class="inp" id="at-${k}" value="${esc(r[k] || '')}"><button type="button" class="btn sm pri" data-act="att-now" data-k="${k}">الآن</button></div>`;
   const stt = !(r.in || r.out) ? '' : r.ap === 0 ? '<span class="badge warn">⏳ بانتظار الاعتماد</span>' : r.ap === 2 ? '<span class="badge" style="background:#fdeaea;color:#b91c1c">❌ غير معتمد</span>' : '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>';
   return `<div class="card pad attc" style="margin:14px 0 10px"><div class="row" style="align-items:center;gap:8px"><b class="grow">${pi && po ? '🕘 حضوري وانصرافي اليوم' : pi ? '🟢 تسجيل حضوري اليوم' : '🔴 تسجيل انصرافي اليوم'}</b>${stt}</div>
@@ -2630,7 +2633,7 @@ const attCard = () => {
     <button type="button" class="btn sm" data-act="att-save" style="margin-top:10px">${icon('check', 15)} حفظ</button></div>`;
 };
 /* السهر المعلَن: من موعد الانصراف الرسمي (أو ٥ م) لحد الوقت المكتوب */
-const hrSyMin = (u, r) => { if (r.wk === 'o' && r.in) { const [h, m] = r.in.split(':').map(Number), t = h * 60 + m + hrOH() * 60; return hrMins(String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'), r.sy); } return hrMins((hrGet('hr_p_' + u.id) || {}).tout || '17:00', r.sy); };
+const hrSyMin = (u, r) => { const dc = hrDayCfg(r.d); if (r.wk === 'o' && r.in) { const [h, m] = r.in.split(':').map(Number), t = h * 60 + m + dc.h * 60; return hrMins(String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'), r.sy); } return hrMins(dc.tout || (hrGet('hr_p_' + u.id) || {}).tout || '17:00', r.sy); };
 const hrSyTxt = (u, r) => { const m = hrSyMin(u, r); return m ? (m % 60 ? (m / 60).toFixed(1) : m / 60) + ' ساعة' : 'أقل من الموعد'; };
 /* كارت للأستاذة في الرئيسية: حضور وانصراف اليوم + اختصار لصفحة الموارد البشرية */
 const attToday = () => {
@@ -5586,15 +5589,48 @@ const hrExpN = (u, d) => listTx().filter(t => t.userId === u && String(t.date).s
 /* ===== تقرير الحضور والانصراف: شهري أو بمدة — غياب، سهر، استئذان، تأخير ===== */
 const HRR = { p: 'm', f: '', t: '', det: 0, u: 'all' };
 const hrOH = () => { const v = +hrCfg().oh; return v > 0 ? v : 7; };   // ساعات اليوم لمن يعمل بالمكتب فقط
+/* السبت ١٢→٥ (٥ ساعات)، الخميس لحد ٤ (٦ ساعات)، وباقي الأيام الساعات العادية */
+const hrDayCfg = d => { const c = hrCfg(), w = new Date((d || today()) + 'T12:00:00').getDay();
+  if (w === 6) return { h: +c.sah > 0 ? +c.sah : 5, tin: c.sai || '12:00', tout: c.sao || '17:00', nm: 'السبت' };
+  if (w === 4) return { h: +c.thh > 0 ? +c.thh : 6, tout: c.tho || '16:00', nm: 'الخميس' };
+  return { h: hrOH() }; };
 const hrOtCfg = () => { const c = hrCfg(); return { t1: c.t1h != null ? +c.t1h : 3, x1: c.t1x != null ? +c.t1x : 1, t2: c.t2h != null ? +c.t2h : 3, x2: c.t2x != null ? +c.t2x : 1.5 }; };
 const hrOtPay = (min, hr) => { const k = hrOtCfg(), h = min / 60, a = Math.min(h, k.t1), b = Math.min(Math.max(h - k.t1, 0), k.t2), c = Math.max(h - k.t1 - k.t2, 0); return r2(hr * (a * k.x1 + (b + c) * k.x2)); };
 /* ===== الحوافز: أنواع + حوافز مسجّلة (موظف + عميل + نوع) بتنزل على المرتب ===== */
-const INC_DEF = [{ id: 'mgr', n: 'حافز مدير', a: 0 }, { id: 'einv', n: 'حافز فاتورة إلكترونية', a: 0 }];
-const incTypes = () => { const v = hrGet('hr_incT'); return v && Array.isArray(v.items) && v.items.length ? v.items : INC_DEF; };
+/* tr = مراحل المتابعة (آخر مرحلة = استحقاق الحافز)، fx = بيانات إضافية، on = المسؤول الافتراضي بالاسم، wk = [من مرحلة، لمرحلة] المفروض خلال أسبوع */
+const INC_DEF = [
+  { id: 'mgr', n: 'حافز مدير', a: 0 },
+  { id: 'found', n: 'حافز تأسيس', a: 0, on: 'آلاء', tr: ['بداية التأسيس', 'استلام السجل التجاري'], fx: ['cr'] },
+  { id: 'form', n: 'حافز النماذج', a: 0, on: 'عماد', tr: ['رفع النموذج', 'المعاينة', 'استلام الوثيقة', 'استلام البطاقة الضريبية'], wk: [0, 2] },
+  { id: 'ins', n: 'حافز التأمينات', a: 0, on: 'محمد علي', tr: ['تقديم الملف', 'تجهيز الورق', 'المعاينة', 'استلام البرنت التأميني', 'تسجيل الرقم التأميني'], fx: ['ins'] },
+  { id: 'einv', n: 'حافز فاتورة إلكترونية', a: 0, on: 'أسامة', tr: ['بداية التسجيل', 'تسجيل الشركة', 'عمل البورتال', 'عمل الأكواد', 'استحقاق الحافز'] },
+  { id: 'tax', n: 'حافز الإقرارات الضريبية', a: 0, on: 'محمد مصطفى', fx: ['tax', 'mon', 'tk'] },
+  { id: 'exam', n: 'حافز الفحص الضريبي', a: 0, on: 'محمد مصطفى', fx: ['tax'] },
+  { id: 'mod', n: 'حافز التعديل', a: 0 }];
+const incTypes = () => {
+  const v = hrGet('hr_incT'), S = v && Array.isArray(v.items) && v.items.length ? v.items : [];
+  if (!S.length) return INC_DEF.map(t => ({ ...t }));
+  const out = S.map(t => { const d = INC_DEF.find(x => x.id === t.id); return d ? { ...d, ...t, tr: t.tr || d.tr, fx: t.fx || d.fx, wk: d.wk } : t; });
+  if (!v.v2) INC_DEF.forEach(d => { if (!out.some(t => t.id === d.id)) out.push({ ...d }); });
+  return out;
+};
+const incType = k => incTypes().find(t => t.id === k) || INC_DEF.find(t => t.id === k) || null;
+const incUsers = t => Array.isArray(t.us) ? t.us : t.on ? hrEmps().filter(u => nkey(u.name).includes(nkey(t.on))).map(u => u.id) : [];
+const incMine = () => incTypes().filter(t => { const U = incUsers(t); return !U.length || U.includes(ME.id); });
+const incTr = t => (t && Array.isArray(t.tr) ? t.tr : []).filter(Boolean);
+const incLast = r => { const sd = r.sd || {}; let i = -1; Object.keys(sd).forEach(k => { if (sd[k] && +k > i) i = +k; }); return i; };
+const incWeek = (r, t) => { if (!t || !t.wk || !r.sd) return null; const a = r.sd[t.wk[0]], b = r.sd[t.wk[1]]; if (!a) return null; const n = Math.round((new Date((b || today()) + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); return { n, done: !!b }; };
+const incWeekB = (r, t) => { const w = incWeek(r, t); if (!w) return ''; const T = incTr(t); return w.done ? `<span class="badge" style="${w.n > 7 ? 'background:#fdeaea;color:#b91c1c' : 'background:#e6f6ec;color:#1f8a4c'}">⏱ ${esc(T[t.wk[0]])} ← ${esc(T[t.wk[1]])}: ${w.n} يوم${w.n > 7 ? ' (أكتر من أسبوع)' : ''}</span>` : `<span class="badge ${w.n > 7 ? '' : 'warn'}" style="${w.n > 7 ? 'background:#fdeaea;color:#b91c1c' : ''}">⏱ ${w.n} يوم من ${esc(T[t.wk[0]])}${w.n <= 7 ? ` — فاضل ${7 - w.n} لـ${esc(T[t.wk[1]])}` : ' — عدّى الأسبوع'}</span>`; };
+const INC_FX = { cr: 'رقم السجل التجاري', ins: 'الرقم التأميني', tax: 'رقم التسجيل الضريبي', mon: 'عن شهر', tk: 'نوع العميل' };
+const incFxTxt = r => { const x = r.x || {}; return Object.keys(INC_FX).filter(k => x[k]).map(k => `${INC_FX[k]}: <b>${esc(k === 'mon' ? monthName(x[k]) : x[k])}</b>`).join(' · '); };
+const incTrHtml = (r, t) => { const T = incTr(t); if (!T.length) return ''; const sd = r.sd || {}, L = incLast(r);
+  return `<div class="inctr">${T.map((x, i) => `<span class="${sd[i] ? 'ok' : i === L + 1 ? 'nx' : ''}">${sd[i] ? '✅' : '○'} ${esc(x)}${sd[i] ? ` <small class="num">${esc(dShort(sd[i]))}</small>` : ''}</span>`).join('')}</div>`; };
+/* بيانات الشركة من قاعدة البيانات (لو متاحة على الجهاز) بالاسم */
+const incCo = cid => { try { const n = clientName(cid); return Object.values(CRM.c || {}).find(c => c && !+c.deleted && c.name && (nkey(c.name) === nkey(n) || tkSameName(c.name, n))) || null; } catch (e) { return null; } };
 const incAll = () => hrAll('i_').filter(r => r.u && r.a != null).sort((a, b) => String(b.d).localeCompare(String(a.d)));
 const incOk = r => r.ap == null || +r.ap === 1;
 const incIn = (u, f, t) => incAll().filter(r => incOk(r) && r.u === u && r.d >= f && r.d <= t);
-const incStat = r => incOk(r) ? '' : +r.ap === 2 ? '<span class="badge" style="background:#fdeaea;color:#b91c1c">❌ مرفوض</span>' : '<span class="badge warn">⏳ بانتظار الاعتماد</span>';
+const incStat = r => +r.ap === 3 ? `<span class="badge" style="background:#eef2ff;color:#3b5bc4">🔄 متابعة${(t => { const T = incTr(t), i = incLast(r); return T.length && i >= 0 ? ' — ' + esc(T[i]) : ''; })(incType(r.k))}</span>` : incOk(r) ? '' : +r.ap === 2 ? '<span class="badge" style="background:#fdeaea;color:#b91c1c">❌ مرفوض</span>' : '<span class="badge warn">⏳ بانتظار الاعتماد</span>';
 function incForm(pre = {}) {
   const T = incTypes(), E = hrEmps(); let pick = pre.c || '';
   const m = modal(`<h3>🎯 حافز جديد</h3>
@@ -5616,33 +5652,36 @@ function incForm(pre = {}) {
   };
 }
 function hrInc() {
-  const mon = HR.mon || today().slice(0, 7), f = mon + '-01', t = mon + '-31', E = hrEmps(), L = incAll().filter(r => r.d >= f && r.d <= t && (!HR.ie || r.u === HR.ie)), T = incTypes();
-  const LA = L.filter(incOk), tot = r2(LA.reduce((s, r) => s + (+r.a || 0), 0)), by = E.map(u => [u, r2(LA.filter(r => r.u === u.id).reduce((s, r) => s + (+r.a || 0), 0))]).filter(x => x[1]);
+  const mon = HR.mon || today().slice(0, 7), f = mon + '-01', t = mon + '-31', E = hrEmps(), L = incAll().filter(r => +r.ap !== 3 && r.d >= f && r.d <= t && (!HR.ie || r.u === HR.ie)), T = incTypes();
+  const OP = incAll().filter(r => +r.ap === 3 && (!HR.ie || r.u === HR.ie)), LA = L.filter(incOk), tot = r2(LA.reduce((s, r) => s + (+r.a || 0), 0)), by = E.map(u => [u, r2(LA.filter(r => r.u === u.id).reduce((s, r) => s + (+r.a || 0), 0))]).filter(x => x[1]);
   return `<div class="row wrap" style="gap:8px;align-items:center"><input type="month" class="inp" id="hr-mon" value="${mon}" style="width:auto"><select class="inp" id="hr-ie" style="width:auto"><option value="">كل الموظفين</option>${E.map(u => `<option value="${u.id}" ${HR.ie === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select><span class="sp"></span><button class="btn sm pri" data-act="inc-add">${icon('plus', 16)} حافز</button></div>
     <div class="grid gk" style="margin-top:10px"><div class="card kpi hl"><div class="l">إجمالي الحوافز المعتمدة</div><div class="v">${money(tot)} <small>ج.م</small></div></div><div class="card kpi"><div class="l">عدد الحوافز</div><div class="v">${L.length}${L.filter(r => r.ap === 0).length ? ` <small class="neg">(${L.filter(r => r.ap === 0).length} بانتظار الاعتماد)</small>` : ''}</div></div></div>
     ${by.length ? `<div class="chips" style="margin-top:8px">${by.map(([u, v]) => `<span class="chip">${esc(bareName(u.name))}: <b>${fmt(v)}</b></span>`).join('')}</div>` : ''}
     <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>العميل</th><th>الحافز</th><th class="n">المبلغ</th><th></th></tr></thead><tbody>
-      ${L.map(r => `<tr><td class="num">${esc(dA(r.d))}</td><td>${esc(hrName(r.u))}</td><td>${esc(clientName(r.c))}${r.n ? `<div class="small muted">${esc(r.n)}</div>` : ''}</td><td>${esc(r.kn || r.k)} ${incStat(r)}${r.an ? `<div class="small muted">📝 ${esc(r.an)}</div>` : ''}</td><td class="n"><b>${fmt(r.a)}</b>${+r.adj ? `<div class="small muted">الأساسي ${fmt(r.base)} (${r.adj > 0 ? '+' : '−'}${fmt(Math.abs(r.adj))})</div>` : ''}</td><td style="white-space:nowrap">${r.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button> <button class="btn sm" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button> ` : ''}<button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد حوافز في الشهر ده</td></tr>'}</tbody></table></div>
+      ${L.map(r => `<tr><td class="num">${esc(dA(r.d))}</td><td>${esc(hrName(r.u))}</td><td>${esc(clientName(r.c))}${r.n ? `<div class="small muted">${esc(r.n)}</div>` : ''}</td><td>${esc(r.kn || r.k)} ${incStat(r)}${incFxTxt(r) ? `<div class="small">${incFxTxt(r)}</div>` : ''}${incTrHtml(r, incType(r.k))}${incWeekB(r, incType(r.k))}${r.an ? `<div class="small muted">📝 ${esc(r.an)}</div>` : ''}</td><td class="n"><b>${fmt(r.a)}</b>${+r.adj ? `<div class="small muted">الأساسي ${fmt(r.base)} (${r.adj > 0 ? '+' : '−'}${fmt(Math.abs(r.adj))})</div>` : ''}</td><td style="white-space:nowrap">${r.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button> <button class="btn sm" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button> ` : ''}<button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد حوافز في الشهر ده</td></tr>'}</tbody></table></div>
+    ${OP.length ? `<h2 class="sec">🔄 حوافز تحت المتابعة (لسه ما استحقتش) <span class="cnt">${OP.length}</span></h2><div class="card">${OP.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:6px;align-items:flex-start"><div class="grow"><b>${esc(hrName(r.u))} — ${esc(r.kn || r.k)}</b><div class="small muted">${esc(clientName(r.c))}${incFxTxt(r) ? ' · ' + incFxTxt(r) : ''}</div>${incTrHtml(r, incType(r.k))}${incWeekB(r, incType(r.k))}</div><button class="btn sm danger" data-act="hr-del" data-k="hr_i_${esc(r.id)}">حذف</button></div>`).join('')}</div>` : ''}
     <h2 class="sec">أنواع الحوافز</h2><div class="card pad">
-      ${T.map((t, i) => `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><input class="inp grow" data-it="n" data-i="${i}" value="${esc(t.n)}"><input class="inp ltr num" data-it="a" data-i="${i}" inputmode="decimal" placeholder="مبلغ افتراضي" value="${esc(t.a || '')}" style="width:110px"><button class="btn sm danger" data-act="inc-t-del" data-i="${i}">✕</button></div>`).join('')}
+      ${T.map((t, i) => { const U = incUsers(t); return `<div class="inct"><div class="row" style="gap:8px;align-items:center"><input class="inp grow" data-it="n" data-i="${i}" value="${esc(t.n)}"><input class="inp ltr num" data-it="a" data-i="${i}" inputmode="decimal" placeholder="المبلغ" value="${esc(t.a || '')}" style="width:90px"><button class="btn sm danger" data-act="inc-t-del" data-i="${i}">✕</button></div>
+        <div class="row wrap" style="gap:8px;align-items:center;margin-top:6px"><label class="small">المسؤول <select class="inp" data-it="us" data-i="${i}" style="width:auto"><option value="">كل الفريق</option>${U.length > 1 ? `<option value="${esc(U.join(','))}" selected>${esc(U.map(hrName).join(' + '))}</option>` : ''}${hrEmps().map(u => `<option value="${u.id}" ${U.length === 1 && U[0] === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select></label><input class="inp grow" data-it="tr" data-i="${i}" placeholder="مراحل المتابعة (افصلي بينهم بـ ،) — سيبيها فاضية لو مفيش" value="${esc(incTr(t).join('، '))}" style="flex:1 1 220px"></div></div>`; }).join('')}
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-act="inc-t-add">➕ نوع حافز جديد</button><button class="btn sm pri" data-act="inc-t-save">حفظ الأنواع</button></div>
-      <div class="small muted" style="margin-top:6px">المبلغ الافتراضي بيتكتب تلقائي لما تختاري النوع، وتقدري تغيّريه وقت التسجيل.</div></div>`;
+      <div class="small muted" style="margin-top:6px">المبلغ الافتراضي بيتكتب تلقائي لما تختاري النوع، وتقدري تغيّريه وقت التسجيل. «المسؤول» هو اللي يظهر له النوع ده عنده. ولو للنوع مراحل، الحافز بيفضل «تحت المتابعة» لحد ما الزميل يسجّل آخر مرحلة بتاريخها، وبعدها يوصلك للاعتماد.</div></div>`;
 }
 const incPend = () => incAll().filter(r => r.ap === 0);
 const incQueue = () => {
   if (!isFull()) return ''; const L = incPend(); if (!L.length) return '';
-  return `<h2 class="sec">🎯 حوافز بانتظار اعتمادك <span class="cnt">${L.length}</span></h2><div class="card">${L.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px"><b class="grow">${esc(hrName(r.u))} — ${esc(r.kn || r.k)}<div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></b><b class="num" title="السعر الأساسي">${fmt(r.a)}</b><button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button><button class="btn sm danger" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button></div>`).join('')}</div>`;
+  return `<h2 class="sec">🎯 حوافز بانتظار اعتمادك <span class="cnt">${L.length}</span></h2><div class="card">${L.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px"><b class="grow">${esc(hrName(r.u))} — ${esc(r.kn || r.k)}<div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div>${incFxTxt(r) ? `<div class="small" style="font-weight:400">${incFxTxt(r)}</div>` : ''}${incWeekB(r, incType(r.k))}</b><b class="num" title="السعر الأساسي">${fmt(r.a)}</b><button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button><button class="btn sm danger" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button></div>`).join('')}</div>`;
 };
 /* الموظف يضيف حافز من الرئيسية (لو عنده الصلاحية) — السعر من النوع، والاعتماد من الأستاذة */
 function vIncent(r, el) {
   if (isFull() || !canTab('incadd')) return go('home');
-  const L = incAll().filter(x => x.u === ME.id).sort((a, b) => String(b.d).localeCompare(String(a.d)));
-  const mo = today().slice(0, 7), thisM = L.filter(x => String(x.d).slice(0, 7) === mo), old = L.filter(x => String(x.d).slice(0, 7) !== mo);
-  const row = x => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:6px"><div class="grow"><b>${esc(x.kn || x.k)}</b><div class="small muted">${esc(clientName(x.c))} · ${esc(dShort(x.d))}</div>${x.n ? `<div class="small">📝 ${esc(x.n)}</div>` : ''}${x.an ? `<div class="small muted">ملاحظة الأستاذة: ${esc(x.an)}</div>` : ''}</div>${incStat(x) || '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>'}</div>`;
+  const L = incAll().filter(x => x.u === ME.id).sort((a, b) => String(b.up || b.d).localeCompare(String(a.up || a.d)));
+  const open = L.filter(x => +x.ap === 3), rest = L.filter(x => +x.ap !== 3), mo = today().slice(0, 7), thisM = rest.filter(x => String(x.d).slice(0, 7) === mo), old = rest.filter(x => String(x.d).slice(0, 7) !== mo);
+  const row = x => { const t = incType(x.k), fx = incFxTxt(x); return `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:6px;align-items:flex-start"><div class="grow" style="min-width:200px"><b>${esc(x.kn || x.k)}</b> ${incStat(x) || '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>'}<div class="small muted">${esc(clientName(x.c))} · ${esc(dShort(x.d))}</div>${fx ? `<div class="small">${fx}</div>` : ''}${incTrHtml(x, t)}${incWeekB(x, t)}${x.n ? `<div class="small">📝 ${esc(x.n)}</div>` : ''}${x.an ? `<div class="small muted">ملاحظة الأستاذة: ${esc(x.an)}</div>` : ''}</div>${incTr(t).length || (t && t.fx) ? `<button class="btn sm ${+x.ap === 3 ? 'pri' : ''}" data-act="inc-up" data-id="${esc(x.id)}">${+x.ap === 3 ? '➡️ المرحلة الجاية' : '✏️ تعديل'}</button>` : ''}</div>`; };
   el.innerHTML = `<h1 class="pg">🎯 الحوافز</h1>
-    <div class="card pad"><div class="row" style="align-items:center;gap:8px"><b class="grow">إضافة حافز جديد</b><button class="btn sm pri" data-act="inc-emp-add">${icon('plus', 15)} إضافة حافز</button></div></div>
+    <div class="card pad"><div class="row" style="align-items:center;gap:8px"><div class="grow"><b>إضافة حافز جديد</b><div class="small muted">${incMine().map(t => esc(t.n)).join(' · ')}</div></div><button class="btn sm pri" data-act="inc-emp-add">${icon('plus', 15)} إضافة حافز</button></div></div>
+    ${open.length ? `<h2 class="sec">🔄 تحت المتابعة <span class="cnt">${open.length}</span></h2><div class="card">${open.map(row).join('')}</div>` : ''}
     <h2 class="sec">حوافز الشهر ده <span class="cnt">${thisM.length}</span></h2>
-    <div class="card">${thisM.length ? thisM.map(row).join('') : '<div class="empty">لسه ما سجّلتش حوافز الشهر ده.</div>'}</div>
+    <div class="card">${thisM.length ? thisM.map(row).join('') : '<div class="empty">لسه مفيش حوافز مستحقة الشهر ده.</div>'}</div>
     ${old.length ? `<h2 class="sec">شهور سابقة <span class="cnt">${old.length}</span></h2><div class="card">${old.map(row).join('')}</div>` : ''}`;
 }
 const incCard = () => {
@@ -5654,7 +5693,7 @@ const incCard = () => {
 function incApprove(id, v) {
   const r = hrGet('hr_i_' + id); if (!r) return; const base = r2(+(r.base != null ? r.base : r.a) || 0);
   const ok = v === 1, m = modal(`<h3>${ok ? '✅ اعتماد حافز' : '❌ رفض حافز'}</h3>
-    <p class="small"><b>${esc(hrName(r.u))}</b> — ${esc(r.kn || r.k)}<br>${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? '<br>📝 ' + esc(r.n) : ''}</p>
+    <p class="small"><b>${esc(hrName(r.u))}</b> — ${esc(r.kn || r.k)}<br>${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? '<br>📝 ' + esc(r.n) : ''}${incFxTxt(r) ? '<br>' + incFxTxt(r) : ''}</p>${incTrHtml(r, incType(r.k))}${incWeekB(r, incType(r.k))}
     ${ok ? `<div class="sumrow bill-g"><div><small>السعر الأساسي</small><b class="num">${fmt(base)}</b></div><div><small>التعديل</small><b class="num" id="ia-d">0</b></div><div class="bal"><small>المبلغ المعتمد</small><b class="num pos" id="ia-t">${fmt(base)}</b></div></div>
     ${fld('القرار', `<div class="chips" id="ia-m"><button type="button" class="chip on" data-m="0">✔ السعر الأساسي</button><button type="button" class="chip" data-m="1">➕ إضافة</button><button type="button" class="chip" data-m="-1">➖ خصم</button></div><input id="ia-a" class="inp ltr num" inputmode="decimal" placeholder="قيمة الإضافة / الخصم" style="margin-top:6px;display:none">`)}` : ''}
     ${fld('ملاحظتي', '<input id="ia-n" class="inp" placeholder="سبب الإضافة أو الخصم أو الرفض (اختياري)">')}
@@ -5669,21 +5708,50 @@ function incApprove(id, v) {
     closeModal(); toast(ok ? 'اتعتمد الحافز' : 'اترفض الحافز'); render();
   };
 }
-function incEmpForm() {
-  const T = incTypes(); let pick = '';
-  const m = modal(`<h3>🎯 إضافة حافز</h3>
-    ${fld('الشركة (العميل)', `<div class="search">${icon('search', 18)}<input id="ie-q" class="inp" placeholder="ابحثي عن الشركة"></div><div id="ie-l" class="card" style="margin-top:8px;max-height:170px;overflow:auto"></div><div id="ie-p" class="small" style="margin-top:6px"></div>`, { req: 1 })}
-    ${fld('نوع الحافز', `<select id="ie-k" class="inp">${T.map(t => `<option value="${esc(t.id)}">${esc(t.n)}</option>`).join('')}</select>`, { req: 1 })}
-    ${fld('ملاحظة (اختياري)', '<input id="ie-n" class="inp">')}
-    <div class="small muted">الحافز بيتبعت للأستاذة للمراجعة والاعتماد.</div>
-    <div class="acts"><button class="btn pri" id="ie-ok">إرسال للاعتماد</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
-  const paint = () => { const l = $('#ie-l'), q = $('#ie-q').value; l.style.display = q ? '' : 'none'; l.innerHTML = q ? (clientSearch(q, 8).map(x => `<div class="lrow" data-pick="${x.id}"><b class="grow">${esc(x.name)}</b></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; }; paint();
+function incEmpForm(id) {
+  const old = id ? hrGet('hr_i_' + id) : null, T = old ? [incType(old.k) || { id: old.k, n: old.kn }] : incMine();
+  if (!T.length) return toast('مفيش نوع حافز متاح لك — كلّمي الأستاذة', 'err');
+  let pick = old ? old.c : '', k = old ? old.k : T[0].id, tk = (old && old.x && old.x.tk) || '';
+  const prevM = (() => { const d = new Date(today().slice(0, 7) + '-01T12:00:00'); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('en-CA').slice(0, 7); })();
+  const m = modal(`<h3>🎯 ${old ? 'تحديث الحافز — ' + esc(old.kn || old.k) : 'إضافة حافز'}</h3>
+    ${old ? `<p class="small"><b>${esc(clientName(old.c))}</b></p>` : `${fld('نوع الحافز', `<select id="ie-k" class="inp">${T.map(t => `<option value="${esc(t.id)}">${esc(t.n)}</option>`).join('')}</select>`, { req: 1 })}
+    ${fld('الشركة (العميل)', `<div class="search">${icon('search', 18)}<input id="ie-q" class="inp" placeholder="ابحثي باسم الشركة"></div><div id="ie-l" class="card" style="margin-top:8px;max-height:170px;overflow:auto"></div><div id="ie-p" class="small" style="margin-top:6px"></div>`, { req: 1 })}`}
+    <div id="ie-co"></div><div id="ie-x"></div>
+    ${fld('ملاحظة (اختياري)', `<input id="ie-n" class="inp" value="${esc(old ? old.n || '' : '')}">`)}
+    <div class="small muted" id="ie-h"></div>
+    <div class="acts"><button class="btn pri" id="ie-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const t = () => T.find(x => x.id === k) || T[0];
+  const coBox = () => { const c = pick ? incCo(pick) : null; $('#ie-co').innerHTML = c ? `<div class="note info" style="margin:6px 0">📇 <div class="small">من قاعدة البيانات: ${[['الرقم الضريبي', c.tax], ['السجل التجاري', c.cr], ['التأسيس', c.founded], ['الرقم التأميني', c.ins], ['تسهيلات', /^(1|نعم|yes|true)$/i.test(String(c.simpl || '')) ? 'نعم' : '']].filter(x => x[1]).map(x => `${x[0]}: <b>${esc(x[1])}</b>`).join(' · ') || 'مفيش بيانات مسجلة'}</div></div>` : ''; return c; };
+  const paintX = () => {
+    const tt = t(), TR = incTr(tt), F = tt.fx || [], c = pick ? incCo(pick) : null, x = (old && old.x) || {}, L = old ? incLast(old) : -1, v = f => esc(x[f] || (c && { cr: c.cr, ins: c.ins, tax: c.tax }[f]) || '');
+    if (!tk && F.includes('tk') && c) tk = /^(1|نعم|yes|true)$/i.test(String(c.simpl || '')) ? 'تسهيلات' : 'شهري';
+    const showSt = TR.length && (!old || +old.ap === 3);
+    $('#ie-x').innerHTML = (old && TR.length ? incTrHtml(old, tt) : '') + (showSt ? `<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px">${fld('المرحلة', `<select id="ie-s" class="inp">${TR.map((n, i) => `<option value="${i}" ${i === Math.min(L + 1, TR.length - 1) ? 'selected' : ''}>${i + 1}. ${esc(n)}${i === TR.length - 1 ? ' (استحقاق الحافز)' : ''}</option>`).join('')}</select>`, { req: 1 })}${fld('تاريخها', `<input id="ie-d" type="date" class="inp" value="${today()}">`, { req: 1 })}</div>` : '')
+      + (F.includes('tax') ? fld('رقم التسجيل الضريبي', `<input id="ie-tax" class="inp ltr" inputmode="numeric" value="${v('tax')}">`) : '')
+      + (F.includes('mon') ? fld('الإقرار عن شهر', `<input id="ie-mon" type="month" class="inp" value="${esc(x.mon || prevM)}">`, { req: 1 }) : '')
+      + (F.includes('tk') ? fld('العميل', `<div class="chips" id="ie-tk">${['شهري', 'تسهيلات'].map(o => `<button type="button" class="chip ${tk === o ? 'on' : ''}" data-tk="${o}">${o === 'شهري' ? 'إقرار شهري' : 'تسهيلات'}</button>`).join('')}</div>`, { req: 1 }) : '')
+      + (F.includes('cr') ? fld('رقم السجل التجاري', `<input id="ie-cr" class="inp ltr" inputmode="numeric" value="${v('cr')}">`) : '')
+      + (F.includes('ins') ? fld('الرقم التأميني للشركة', `<input id="ie-ins" class="inp ltr" inputmode="numeric" value="${v('ins')}">`) : '');
+    $('#ie-h').textContent = TR.length ? `سجّلي كل مرحلة بتاريخها. أول ما تسجّلي «${TR[TR.length - 1]}» الحافز بيتبعت للأستاذة للاعتماد.${tt.wk ? ` والمفروض من «${TR[tt.wk[0]]}» لـ«${TR[tt.wk[1]]}» يبقى خلال أسبوع.` : ''}` : 'الحافز بيتبعت للأستاذة للمراجعة والاعتماد.';
+  };
+  const paint = () => { const l = $('#ie-l'); if (!l) return; const q = $('#ie-q').value; l.style.display = q ? '' : 'none'; l.innerHTML = q ? (clientSearch(q, 8).map(x => `<div class="lrow" data-pick="${x.id}"><b class="grow">${esc(x.name)}</b></div>`).join('') || '<div class="empty">لا نتائج</div>') : ''; };
+  paint(); coBox(); paintX();
   m.addEventListener('input', e => { if (e.target.id === 'ie-q') paint(); });
-  m.addEventListener('click', e => { const r = e.target.closest('[data-pick]'); if (!r) return; pick = r.dataset.pick; $('#ie-q').value = ''; paint(); $('#ie-p').innerHTML = 'المختارة: <b>' + esc(clientName(pick)) + '</b>'; });
+  m.addEventListener('change', e => { if (e.target.id === 'ie-k') { k = e.target.value; tk = ''; paintX(); } });
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-tk]'); if (b) { tk = b.dataset.tk; m.querySelectorAll('#ie-tk .chip').forEach(c => c.classList.toggle('on', c === b)); return; }
+    const r = e.target.closest('[data-pick]'); if (!r) return; pick = r.dataset.pick; $('#ie-q').value = ''; paint(); $('#ie-p').innerHTML = 'المختارة: <b>' + esc(clientName(pick)) + '</b>'; coBox(); paintX(); });
   m.querySelector('#ie-ok').onclick = () => {
-    const t = T.find(x => x.id === $('#ie-k').value) || T[0]; if (!pick) return toast('اختاري الشركة', 'err');
-    const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: ME.id, c: resCid(pick), k: t.id, kn: t.n, a: r2(+t.a || 0), base: r2(+t.a || 0), ap: 0, d: today(), n: ($('#ie-n').value || '').trim(), by: ME.id, at: nowIso() } });
-    closeModal(); toast('اتبعت للأستاذة للاعتماد'); render();
+    const tt = t(), TR = incTr(tt), F = tt.fx || []; if (!pick) return toast('اختاري الشركة', 'err');
+    const g = i => (($(i) || {}).value || '').trim(), x = { ...((old && old.x) || {}) };
+    F.forEach(f => { if (f === 'tk') { if (tk) x.tk = tk; } else if (g('#ie-' + f)) x[f] = g('#ie-' + f); });
+    if (F.includes('mon') && !x.mon) return toast('اختاري شهر الإقرار', 'err'); if (F.includes('tk') && !x.tk) return toast('اختاري شهري ولا تسهيلات', 'err');
+    const sd = { ...((old && old.sd) || {}) }; let ap = old ? +old.ap : 0, d = old ? old.d : today();
+    if (TR.length && $('#ie-s')) { const si = +g('#ie-s'), sdt = g('#ie-d'); if (!sdt) return toast('اكتبي تاريخ المرحلة', 'err'); sd[si] = sdt; const done = !!sd[TR.length - 1]; ap = done ? 0 : 3; d = done ? sd[TR.length - 1] : (sd[0] || sdt); }
+    if (old && (+old.ap === 1 || +old.ap === 2)) ap = old.ap;   // اتعتمد أو اترفض: التحديث للبيانات بس
+    const nid = old ? old.id : uid('INC'), base = old ? old.base != null ? old.base : old.a : r2(+tt.a || 0);
+    hrPut({ ['hr_i_' + nid]: { ...(old || {}), id: nid, u: old ? old.u : ME.id, c: resCid(pick), k: tt.id, kn: tt.n, a: old && +old.ap === 1 ? old.a : r2(+base || 0), base: r2(+base || 0), ap, d, sd, x, n: g('#ie-n'), by: old ? old.by : ME.id, at: old ? old.at : nowIso(), up: nowIso() } });
+    closeModal(); toast(ap === 3 ? 'اتسجّلت المرحلة — هتفضل في المتابعة لحد الاستحقاق' : ap === 0 ? 'اتبعت للأستاذة للاعتماد' : 'اتحفظ'); render();
   };
 }
 function clientIncBlock(c) {
@@ -5703,19 +5771,20 @@ function hrRepData() {
   const det = [], sum = E.map(u => {
     const P = hrGet('hr_p_' + u.id) || {}, tin = P.tin || '', tout = P.tout || '', L = A.filter(r => r.u === u.id).sort((a, b) => String(a.d).localeCompare(String(b.d)));
     const sal = +(P.sal || 0), cfg = hrCfg(), dh = (tin && tout && hrMins(tin, tout) > 0) ? hrMins(tin, tout) / 60 : 8, hr = sal > 0 ? sal / (cfg.dm || 30) / dh : 0;
-    const o = { sal, hr, u, pr: 0, ab: 0, lv: 0, late: 0, lateM: 0, early: 0, earlyM: 0, ot: 0, otM: 0, mins: 0, none: 0, pay: 0 };
+    const o = { sal, hr, u, pr: 0, ab: 0, lv: 0, ld: 0, late: 0, lateM: 0, early: 0, earlyM: 0, ot: 0, otM: 0, mins: 0, none: 0, pay: 0 };
     L.forEach(r => {
       const here = r.st === 'p' || r.st === 'l' || (!r.st && (r.in || r.out));
       if (r.st === 'a') o.ab++; else if (r.st === 'v') o.lv++; else if (here) o.pr++;
       let lt = 0, er = 0, ov = 0;
-      if (here && r.wk === 'o' && r.in && r.out) { const w = hrMins(r.in, r.out), need = hrOH() * 60; if (w > need) ov = w - need; else er = need - w; o.mins += w; }
-      else if (here) { if (r.in && tin && r.in > tin) lt = hrMins(tin, r.in); if (r.out && tout && r.out < tout) er = hrMins(r.out, tout); if (r.out && tout && r.out > tout) ov = hrMins(tout, r.out); o.mins += hrMins(r.in, r.out); }
+      const dc = hrDayCfg(r.d), ti = dc.tin || tin, to = dc.tout || tout; o.ld += +r.ld || 0;
+      if (here && r.wk === 'o' && r.in && r.out) { const w = hrMins(r.in, r.out), need = dc.h * 60; if (w > need) ov = w - need; else er = need - w; o.mins += w; }
+      else if (here) { if (r.in && ti && r.in > ti) lt = hrMins(ti, r.in); if (r.out && to && r.out < to) er = hrMins(r.out, to); if (r.out && to && r.out > to) ov = hrMins(to, r.out); o.mins += hrMins(r.in, r.out); }
       const pv = ov ? hrOtPay(ov, hr) : 0; o.pay += pv;
       if (lt) { o.late++; o.lateM += lt; } if (er) { o.early++; o.earlyM += er; } if (ov) { o.ot++; o.otM += ov; }
-      det.push({ u, d: r.d, st: r.st === 'a' ? 'غائب' : r.st === 'v' ? 'إجازة' : r.st === 'l' || lt ? 'متأخر' : 'حاضر', in: r.in, out: r.out, wk: r.wk || '', lt, er, ov, pv, n: r.n || '' });
+      det.push({ u, d: r.d, st: r.st === 'a' ? 'غائب' : r.st === 'v' ? 'إجازة' : r.st === 'l' || lt ? 'متأخر' : 'حاضر', in: r.in, out: r.out, wk: r.wk || '', lt, er, ov, pv, ld: +r.ld || 0, n: r.n || '' });
     });
     const rec = new Set(L.map(r => r.d)); o.none = days.filter(d => !rec.has(d)).length; o.noOff = !(tin || tout);
-    o.inc = incIn(u.id, f, t); o.incT = r2(o.inc.reduce((s, r) => s + (+r.a || 0), 0)); return o; });
+    o.inc = incIn(u.id, f, t); o.incT = r2(o.inc.reduce((s, r) => s + (+r.a || 0), 0)); o.ld = r2(o.ld); return o; });
   det.sort((a, b) => a.d.localeCompare(b.d) || a.u.name.localeCompare(b.u.name));
   return { f, t, sum, det, E };
 }
@@ -5727,13 +5796,13 @@ function hrRep() {
     <div class="row wrap" style="gap:8px;margin-top:8px;align-items:center"><select class="inp" id="hrr-u" style="width:auto"><option value="all">كل الموظفين</option>${hrEmps().map(u => `<option value="${u.id}" ${HRR.u === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select>
       <button class="chip ${HRR.det ? 'on' : ''}" data-act="hr-rp-det">${HRR.det ? '☑' : '☐'} تفصيل كل يوم</button><span class="sp"></span><button class="btn sm pri" data-act="hr-rp-pdf">${icon('print', 15)} PDF</button></div>
     <div class="small muted" style="margin-top:6px">الفترة: <b class="num">${esc(dA(R.f))}</b> ← <b class="num">${esc(dA(R.t))}</b></div></div>
-    <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">إجازة</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">الإضافي (ج)</th><th class="n">حوافز (ج)</th><th class="n">بدون تسجيل</th><th>كشف</th></tr></thead>
+    <div class="card tblwrap" style="margin-top:10px"><table class="tbl sm"><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">إجازة</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">الإضافي (ج)</th><th class="n">حوافز (ج)</th><th class="n">خصم تأخير</th><th class="n">بدون تسجيل</th><th>كشف</th></tr></thead>
     <tbody>${R.sum.map(o => `<tr><td><b>${esc(bareName(o.u.name))}</b>${o.noOff ? '<div class="small muted">مفيش موعد رسمي</div>' : ''}</td><td class="n">${o.pr}</td><td class="n ${o.ab ? 'neg' : ''}">${o.ab || '—'}</td><td class="n">${o.lv || '—'}</td>
-      <td class="n">${o.late ? o.late + ' <small class="muted">(' + hrFmtMin(o.lateM) + ')</small>' : '—'}</td><td class="n">${o.early ? o.early + ' <small class="muted">(' + hrFmtMin(o.earlyM) + ')</small>' : '—'}</td><td class="n">${o.ot ? o.ot + ' <small class="muted">(' + hrFmtMin(o.otM) + ')</small>' : '—'}</td><td class="n">${o.otM ? (o.sal ? '<b>' + fmt(o.pay) + '</b>' : '<small class="neg">اكتبي المرتب</small>') : '—'}</td><td class="n">${o.incT ? '<b>' + fmt(o.incT) + '</b>' : '—'}</td><td class="n ${o.none ? 'neg' : ''}">${o.none || '—'}</td><td class="n" style="white-space:nowrap"><button class="btn sm" data-act="hr-emp-rep" data-u="${o.u.id}" title="تقرير الموظف الشامل">📋</button> ${o.otM ? `<button class="btn sm" data-act="hr-ot-doc" data-u="${o.u.id}" title="كشف السهر للموظف">📄</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
-    <div class="card pad" style="margin-top:8px"><div class="row wrap" style="gap:8px;align-items:flex-end"><label class="small">أول (ساعة)<input id="hr-t1h" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().t1)}" style="width:70px"></label><label class="small">معاملها ×<input id="hr-t1x" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().x1)}" style="width:70px"></label><label class="small">وبعدها (ساعة)<input id="hr-t2h" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().t2)}" style="width:70px"></label><label class="small">معاملها ×<input id="hr-t2x" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().x2)}" style="width:70px"></label><label class="small">ساعات المكتب فقط<input id="hr-oh" class="inp ltr" inputmode="decimal" value="${esc(hrOH())}" style="width:70px"></label><label class="small">أيام الشهر<input id="hr-dm" class="inp ltr" inputmode="decimal" value="${esc(hrCfg().dm || 30)}" style="width:70px"></label><button class="btn sm pri" data-act="hr-ot-save">حفظ</button></div>
-      <div class="small muted" style="margin-top:6px">الإضافي بيتحسب لكل يوم: أول ${hrOtCfg().t1} ساعات بمعامل ${hrOtCfg().x1}، والساعات اللي بعدها (${hrOtCfg().t2} ساعات، وأي زيادة عليها بنفس المعامل) بمعامل ${hrOtCfg().x2}. اللي بيشتغل «المكتب فقط» بيتحسب له ${hrOH()} ساعات من وقت حضوره، وأي ساعات بعدها إضافي بنفس الشرايح (ونقص الساعات بيتحسب استئذان). واللي عنده «عمل صباحي» بيتحسب إضافيه من الانصراف الرسمي. أجر الساعة = المرتب ÷ أيام الشهر ÷ ساعات اليوم (من موعدي الحضور والانصراف الرسميين، ٨ لو مش مكتوبين).</div></div>
+      <td class="n">${o.late ? o.late + ' <small class="muted">(' + hrFmtMin(o.lateM) + ')</small>' : '—'}</td><td class="n">${o.early ? o.early + ' <small class="muted">(' + hrFmtMin(o.earlyM) + ')</small>' : '—'}</td><td class="n">${o.ot ? o.ot + ' <small class="muted">(' + hrFmtMin(o.otM) + ')</small>' : '—'}</td><td class="n">${o.otM ? (o.sal ? '<b>' + fmt(o.pay) + '</b>' : '<small class="neg">اكتبي المرتب</small>') : '—'}</td><td class="n">${o.incT ? '<b>' + fmt(o.incT) + '</b>' : '—'}</td><td class="n ${o.ld ? 'neg' : ''}">${o.ld ? '−' + fmt(o.ld) : '—'}</td><td class="n ${o.none ? 'neg' : ''}">${o.none || '—'}</td><td class="n" style="white-space:nowrap"><button class="btn sm" data-act="hr-emp-rep" data-u="${o.u.id}" title="تقرير الموظف الشامل">📋</button> ${o.otM ? `<button class="btn sm" data-act="hr-ot-doc" data-u="${o.u.id}" title="كشف السهر للموظف">📄</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card pad" style="margin-top:8px"><div class="row wrap" style="gap:8px;align-items:flex-end"><label class="small">أول (ساعة)<input id="hr-t1h" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().t1)}" style="width:70px"></label><label class="small">معاملها ×<input id="hr-t1x" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().x1)}" style="width:70px"></label><label class="small">وبعدها (ساعة)<input id="hr-t2h" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().t2)}" style="width:70px"></label><label class="small">معاملها ×<input id="hr-t2x" class="inp ltr" inputmode="decimal" value="${esc(hrOtCfg().x2)}" style="width:70px"></label><label class="small">ساعات المكتب فقط<input id="hr-oh" class="inp ltr" inputmode="decimal" value="${esc(hrOH())}" style="width:70px"></label><label class="small">السبت من<input id="hr-sai" type="time" class="inp" value="${esc(hrDayCfg('2026-12-05').tin)}" style="width:auto"></label><label class="small">لحد<input id="hr-sao" type="time" class="inp" value="${esc(hrDayCfg('2026-12-05').tout)}" style="width:auto"></label><label class="small">ساعات السبت<input id="hr-sah" class="inp ltr" inputmode="decimal" value="${esc(hrDayCfg('2026-12-05').h)}" style="width:60px"></label><label class="small">الخميس لحد<input id="hr-tho" type="time" class="inp" value="${esc(hrDayCfg('2026-12-03').tout)}" style="width:auto"></label><label class="small">ساعات الخميس<input id="hr-thh" class="inp ltr" inputmode="decimal" value="${esc(hrDayCfg('2026-12-03').h)}" style="width:60px"></label><label class="small">أيام الشهر<input id="hr-dm" class="inp ltr" inputmode="decimal" value="${esc(hrCfg().dm || 30)}" style="width:70px"></label><button class="btn sm pri" data-act="hr-ot-save">حفظ</button></div>
+      <div class="small muted" style="margin-top:6px">الإضافي بيتحسب لكل يوم: أول ${hrOtCfg().t1} ساعات بمعامل ${hrOtCfg().x1}، والساعات اللي بعدها (${hrOtCfg().t2} ساعات، وأي زيادة عليها بنفس المعامل) بمعامل ${hrOtCfg().x2}. اللي بيشتغل «المكتب فقط» بيتحسب له ${hrOH()} ساعات من وقت حضوره، وأي ساعات بعدها إضافي بنفس الشرايح (ونقص الساعات بيتحسب استئذان). واللي عنده «عمل صباحي» بيتحسب إضافيه من الانصراف الرسمي. يوم <b>السبت</b> ${hrDayCfg('2026-12-05').h} ساعات (من ${outTm(hrDayCfg('2026-12-05').tin)} لـ ${outTm(hrDayCfg('2026-12-05').tout)})، ويوم <b>الخميس</b> ${hrDayCfg('2026-12-03').h} ساعات (الانصراف ${outTm(hrDayCfg('2026-12-03').tout)})، وأي زيادة إضافي. أجر الساعة = المرتب ÷ أيام الشهر ÷ ساعات اليوم (من موعدي الحضور والانصراف الرسميين، ٨ لو مش مكتوبين).</div></div>
     <p class="small muted" style="margin:8px 0">الاستئذان = الانصراف قبل الموعد الرسمي، والسهر = الانصراف بعده، والتأخير = الحضور بعد الموعد الرسمي (من «بيانات الموظفين»). «بدون تسجيل» = أيام عمل (غير الجمعة) ما اتسجّلش فيها حاجة.</p>
-    ${HRR.det ? `<div class="card tblwrap"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th></tr></thead><tbody>${R.det.map(x => `<tr><td class="num">${esc(dA(x.d))}</td><td>${esc(bareName(x.u.name))}</td><td>${x.st}</td><td>${x.in ? outTm(x.in) : '—'}</td><td>${x.out ? outTm(x.out) : '—'}</td><td class="n">${hrFmtMin(x.lt)}</td><td class="n">${hrFmtMin(x.er)}</td><td class="n">${hrFmtMin(x.ov)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">لا توجد سجلات</td></tr>'}</tbody></table></div>` : ''}`;
+    ${HRR.det ? `<div class="card tblwrap"><table class="tbl sm"><thead><tr><th>التاريخ</th><th>الموظف</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th class="n">تأخير</th><th class="n">استئذان</th><th class="n">سهر</th><th class="n">خصم</th></tr></thead><tbody>${R.det.map(x => `<tr><td class="num">${esc(dA(x.d))}</td><td>${esc(bareName(x.u.name))}</td><td>${x.st}</td><td>${x.in ? outTm(x.in) : '—'}</td><td>${x.out ? outTm(x.out) : '—'}</td><td class="n">${hrFmtMin(x.lt)}</td><td class="n">${hrFmtMin(x.er)}</td><td class="n">${hrFmtMin(x.ov)}</td><td class="n ${x.ld ? 'neg' : ''}">${x.ld ? fmt(x.ld) : '—'}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">لا توجد سجلات</td></tr>'}</tbody></table></div>` : ''}`;
 }
 /* كشف السهر والإضافي للموظف (يتسلّم له PDF أو واتساب) */
 function hrOtDoc(uid) {
@@ -5752,15 +5821,15 @@ function hrOtDoc(uid) {
 function hrEmpDoc(uid) {
   const R = hrRepData(), o = R.sum.find(x => x.u.id === uid); if (!o) return null;
   const P = hrGet('hr_p_' + uid) || {}, per = `${dA(R.f)} ← ${dA(R.t)}`, mon = HRR.p !== 'c', D1 = R.det.filter(d => d.u.id === uid);
-  const net = r2((mon ? o.sal : 0) + o.pay + o.incT), n0 = v => v || 0;
+  const net = r2((mon ? o.sal : 0) + o.pay + o.incT - o.ld), n0 = v => v || 0;
   const inc = o.inc.slice().sort((a, b) => String(a.d).localeCompare(String(b.d)));
   const after = `${inc.length ? `<h3 style="margin:14px 0 6px;color:#0f2747">🎯 الحوافز</h3><table class="pd-t"><thead><tr><th style="width:32px">م</th><th style="width:110px">التاريخ</th><th>العميل</th><th>الحافز</th><th style="width:110px">المبلغ</th></tr></thead><tbody>${inc.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(dA(r.d))}</td><td>${esc(clientName(r.c))}</td><td>${esc(r.kn || r.k)}</td><td class="n">${fmt(r.a)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">إجمالي الحوافز</td><td class="n">${fmt(o.incT)}</td></tr></tfoot></table>` : ''}
-    <table class="pd-t" style="margin-top:14px"><tbody>${mon && o.sal ? `<tr><td>المرتب الأساسي</td><td class="n" style="width:130px">${fmt(o.sal)}</td></tr>` : ''}<tr><td>الإضافي (السهر)</td><td class="n">${fmt(o.pay)}</td></tr><tr><td>الحوافز</td><td class="n">${fmt(o.incT)}</td></tr></tbody><tfoot><tr><td>${mon ? 'إجمالي المستحق عن الفترة' : 'إجمالي الإضافي والحوافز'}</td><td class="n">${fmt(net)}</td></tr></tfoot></table>${net > 0.004 ? tqLine(net) : ''}`;
+    <table class="pd-t" style="margin-top:14px"><tbody>${mon && o.sal ? `<tr><td>المرتب الأساسي</td><td class="n" style="width:130px">${fmt(o.sal)}</td></tr>` : ''}<tr><td>الإضافي (السهر)</td><td class="n">${fmt(o.pay)}</td></tr><tr><td>الحوافز</td><td class="n">${fmt(o.incT)}</td></tr>${o.ld ? `<tr><td>خصم التأخير</td><td class="n">−${fmt(o.ld)}</td></tr>` : ''}</tbody><tfoot><tr><td>${mon ? 'إجمالي المستحق عن الفترة' : 'إجمالي الإضافي والحوافز'}</td><td class="n">${fmt(net)}</td></tr></tfoot></table>${net > 0.004 ? tqLine(net) : ''}`;
   return { d: { title: 'تقرير الموظف', file: `تقرير موظف - ${bareName(o.u.name)} - ${R.f}_${R.t}`,
     info: [['الموظف', `<b>${esc(bareName(o.u.name))}</b>`], ['الفترة', per], ...(P.job ? [['الوظيفة', esc(P.job)]] : [])],
-    kpis: [['أيام الحضور', o.pr], ['غياب', o.ab, o.ab ? 'neg' : ''], ['إجازة', o.lv], ['تأخير', o.late], ['استئذان', o.early], ['سهر (ساعات)', o.otM ? (o.otM / 60).toFixed(1) : 0], ['حوافز', fmt(o.incT)]],
-    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'الحالة', c: 1 }, { h: 'حضور', c: 1 }, { h: 'انصراف', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }, { h: 'قيمة السهر', n: 1 }],
-    rows: D1.map((x, i) => [i + 1, esc(dA(x.d)), x.st, x.in ? outTm(x.in) : '—', x.out ? outTm(x.out) : '—', hrFmtMin(x.lt), hrFmtMin(x.er), hrFmtMin(x.ov), x.pv ? fmt(x.pv) : '—']), after }, ph: P.ph || '' };
+    kpis: [['أيام الحضور', o.pr], ['غياب', o.ab, o.ab ? 'neg' : ''], ['إجازة', o.lv], ['تأخير', o.late], ['استئذان', o.early], ['سهر (ساعات)', o.otM ? (o.otM / 60).toFixed(1) : 0], ['حوافز', fmt(o.incT)], ...(o.ld ? [['خصم تأخير', fmt(o.ld), 'neg']] : [])],
+    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'الحالة', c: 1 }, { h: 'حضور', c: 1 }, { h: 'انصراف', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }, { h: 'قيمة السهر', n: 1 }, ...(o.ld ? [{ h: 'خصم تأخير', n: 1 }] : [])],
+    rows: D1.map((x, i) => [i + 1, esc(dA(x.d)), x.st + (x.n ? `<div style="font-size:10px;color:#666">${esc(x.n)}</div>` : ''), x.in ? outTm(x.in) : '—', x.out ? outTm(x.out) : '—', hrFmtMin(x.lt), hrFmtMin(x.er), hrFmtMin(x.ov), x.pv ? fmt(x.pv) : '—', ...(o.ld ? [x.ld ? fmt(x.ld) : '—'] : [])]), after }, ph: P.ph || '' };
 }
 function hrEmpAsk(uid) {
   const R = hrEmpDoc(uid); if (!R) return;
@@ -5781,8 +5850,8 @@ function hrRepPdf() {
     cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'التاريخ', c: 1 }, { h: 'الموظف' }, { h: 'الحالة', c: 1 }, { h: 'حضور', c: 1 }, { h: 'انصراف', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }],
     rows: R.det.map((x, i) => [i + 1, esc(dA(x.d)), esc(bareName(x.u.name)), x.st, x.in ? outTm(x.in) : '—', x.out ? outTm(x.out) : '—', hrFmtMin(x.lt), hrFmtMin(x.er), hrFmtMin(x.ov)]) });
   else printDoc({ ...base, title: 'تقرير الحضور والانصراف', file: 'حضور_' + R.f + '_' + R.t,
-    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'الموظف' }, { h: 'حضور', c: 1 }, { h: 'غياب', c: 1 }, { h: 'إجازة', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }, { h: 'الإضافي (ج)', c: 1 }, { h: 'حوافز (ج)', c: 1 }, { h: 'بدون تسجيل', c: 1 }],
-    rows: R.sum.map((o, i) => [i + 1, esc(bareName(o.u.name)), o.pr, o.ab || '—', o.lv || '—', c(o.late, o.lateM), c(o.early, o.earlyM), c(o.ot, o.otM), o.otM && o.sal ? fmt(o.pay) : '—', o.incT ? fmt(o.incT) : '—', o.none || '—']) });
+    cols: [{ h: 'م', c: 1, w: '32px' }, { h: 'الموظف' }, { h: 'حضور', c: 1 }, { h: 'غياب', c: 1 }, { h: 'إجازة', c: 1 }, { h: 'تأخير', c: 1 }, { h: 'استئذان', c: 1 }, { h: 'سهر', c: 1 }, { h: 'الإضافي (ج)', c: 1 }, { h: 'حوافز (ج)', c: 1 }, { h: 'خصم تأخير', c: 1 }, { h: 'بدون تسجيل', c: 1 }],
+    rows: R.sum.map((o, i) => [i + 1, esc(bareName(o.u.name)), o.pr, o.ab || '—', o.lv || '—', c(o.late, o.lateM), c(o.early, o.earlyM), c(o.ot, o.otM), o.otM && o.sal ? fmt(o.pay) : '—', o.incT ? fmt(o.incT) : '—', o.ld ? fmt(o.ld) : '—', o.none || '—']) });
 }
 function hrAtt() {
   const d = HR.day, E = hrEmps();
@@ -5792,7 +5861,7 @@ function hrAtt() {
       <select class="inp" data-h="st" style="width:auto"><option value="">— لم يُسجَّل —</option>${HR_ST.map(([k, l]) => `<option value="${k}" ${r.st === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="small">حضور <input type="time" class="inp" data-h="in" value="${esc(r.in || '')}" style="width:auto"></label>
       <label class="small">انصراف <input type="time" class="inp" data-h="out" value="${esc(r.out || '')}" style="width:auto"></label>
-      <input class="inp" data-h="n" placeholder="ملاحظة" value="${esc(r.n || '')}" style="flex:1 1 140px"></div></div>`; }).join('');
+      <input class="inp" data-h="n" placeholder="ملاحظة" value="${esc(r.n || '')}" style="flex:1 1 140px"><label class="small">⏰ خصم تأخير (ج)<input class="inp ltr num" data-h="ld" inputmode="decimal" placeholder="0" value="${esc(+r.ld ? r.ld : '')}" style="width:90px"></label></div></div>`; }).join('');
   // ملخص الشهر
   const m = d.slice(0, 7), A = hrAll('a_').filter(r => String(r.d).startsWith(m));
   const sum = E.map(u => { const L = A.filter(r => r.u === u.id); const c = k => L.filter(r => r.st === k).length; const mins = L.reduce((s, r) => s + hrMins(r.in, r.out), 0); return [u, c('p'), c('l'), c('a'), c('v'), mins]; });
@@ -6789,7 +6858,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-040000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-190000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -7461,12 +7530,12 @@ Object.assign(ACT, {
   'hr-tab': el => { HR.tab = el.dataset.k; hrRefresh(); },
   'hr-rp': el => { HRR.p = el.dataset.p; hrRefresh(); }, 'hr-rp-det': () => { HRR.det = HRR.det ? 0 : 1; hrRefresh(); }, 'hr-rp-pdf': () => hrRepPdf(),
   'hr-ot-doc': el => hrOtAsk(el.dataset.u), 'hr-emp-rep': el => hrEmpAsk(el.dataset.u),
-  'inc-add': el => incForm({ c: el.dataset.c || '' }), 'inc-emp-add': () => incEmpForm(),
+  'inc-add': el => incForm({ c: el.dataset.c || '' }), 'inc-emp-add': () => incEmpForm(), 'inc-up': el => incEmpForm(el.dataset.id),
   'inc-ap': el => incApprove(el.dataset.id, +el.dataset.v),
-  'inc-t-add': () => { const T = incTypes().map(t => ({ ...t })); T.push({ id: 'k' + Date.now().toString(36), n: 'حافز جديد', a: 0 }); hrPut({ hr_incT: { items: T } }); hrRefresh(); },
-  'inc-t-del': async el => { const T = incTypes().filter((t, i) => i !== +el.dataset.i); if (!T.length) return toast('لازم يفضل نوع واحد على الأقل', 'err'); if (!(await ask('حذف نوع الحافز؟ الحوافز المسجّلة بيه فضلت زي ما هي.', 'حذف'))) return; hrPut({ hr_incT: { items: T } }); hrRefresh(); },
-  'inc-t-save': () => { const T = incTypes().map(t => ({ ...t })); document.querySelectorAll('[data-it]').forEach(i => { const t = T[+i.dataset.i]; if (!t) return; if (i.dataset.it === 'n') t.n = i.value.trim() || t.n; else t.a = r2(+i.value || 0); }); hrPut({ hr_incT: { items: T } }); toast('تم حفظ أنواع الحوافز'); hrRefresh(); },
-  'hr-ot-save': () => { const nv = id => { const v = parseFloat($(id).value); return isNaN(v) ? null : v; }; hrPut({ hr_cfg: { ...hrCfg(), t1h: nv('#hr-t1h') ?? 3, t1x: nv('#hr-t1x') ?? 1, t2h: nv('#hr-t2h') ?? 3, t2x: nv('#hr-t2x') ?? 1.5, oh: nv('#hr-oh') || 7, dm: nv('#hr-dm') || 30 } }); toast('تم حفظ معاملات الإضافي'); hrRefresh(); },
+  'inc-t-add': () => { const T = incTypes().map(t => ({ ...t })); T.push({ id: 'k' + Date.now().toString(36), n: 'حافز جديد', a: 0, us: [] }); hrPut({ hr_incT: { items: T, v2: 1 } }); hrRefresh(); },
+  'inc-t-del': async el => { const T = incTypes().filter((t, i) => i !== +el.dataset.i); if (!T.length) return toast('لازم يفضل نوع واحد على الأقل', 'err'); if (!(await ask('حذف نوع الحافز؟ الحوافز المسجّلة بيه فضلت زي ما هي.', 'حذف'))) return; hrPut({ hr_incT: { items: T, v2: 1 } }); hrRefresh(); },
+  'inc-t-save': () => { const T = incTypes().map(t => ({ ...t })); document.querySelectorAll('[data-it]').forEach(i => { const t = T[+i.dataset.i]; if (!t) return; const f = i.dataset.it; if (f === 'n') t.n = i.value.trim() || t.n; else if (f === 'us') t.us = i.value ? i.value.split(',') : []; else if (f === 'tr') t.tr = i.value.split(/[،,]/).map(x => x.trim()).filter(Boolean); else t.a = r2(+i.value || 0); }); hrPut({ hr_incT: { items: T, v2: 1 } }); toast('تم حفظ أنواع الحوافز'); hrRefresh(); },
+  'hr-ot-save': () => { const nv = id => { const v = parseFloat($(id).value); return isNaN(v) ? null : v; }; hrPut({ hr_cfg: { ...hrCfg(), t1h: nv('#hr-t1h') ?? 3, t1x: nv('#hr-t1x') ?? 1, t2h: nv('#hr-t2h') ?? 3, t2x: nv('#hr-t2x') ?? 1.5, oh: nv('#hr-oh') || 7, dm: nv('#hr-dm') || 30, sah: nv('#hr-sah') || 5, thh: nv('#hr-thh') || 6, sai: $('#hr-sai').value || '12:00', sao: $('#hr-sao').value || '17:00', tho: $('#hr-tho').value || '16:00' } }); toast('تم حفظ معاملات الإضافي'); hrRefresh(); },
   'hr-day': el => { HR.day = el.dataset.v; hrRefresh(); },
   'hr-per': el => { HR.per = el.dataset.k; hrRefresh(); },
   'hr-allp': () => $$('.hra [data-h="st"]').forEach(s => { if (!s.value) s.value = 'p'; }),
@@ -7480,8 +7549,8 @@ Object.assign(ACT, {
   'att-ap-all': () => { if (!isFull()) return; const m = {}; attPend().forEach(r => m[r._k] = { ...r, _k: undefined, ap: 1, apBy: ME.id, apAt: nowIso() }); hrPut(m); toast('تم اعتماد الكل'); render(); },
   'hr-att-save': () => {
     const d = HR.day, map = {}; let n = 0;
-    $$('.hra').forEach(c => { const g = k => c.querySelector(`[data-h="${k}"]`).value.trim(); const k = `hr_a_${c.dataset.u}_${d}`, o = { ...(hrGet(k) || {}), u: c.dataset.u, d, st: g('st'), wk: g('wk'), in: g('in'), out: g('out'), n: g('n') };
-      if (!o.st && !o.in && !o.out && !o.n) { if (hrGet(k)) map[k] = { del: 1 }; return; }
+    $$('.hra').forEach(c => { const g = k => c.querySelector(`[data-h="${k}"]`).value.trim(); const k = `hr_a_${c.dataset.u}_${d}`, o = { ...(hrGet(k) || {}), u: c.dataset.u, d, st: g('st'), wk: g('wk'), in: g('in'), out: g('out'), n: g('n'), ld: r2(Math.abs(+g('ld') || 0)) };
+      if (!o.st && !o.in && !o.out && !o.n && !o.ld) { if (hrGet(k)) map[k] = { del: 1 }; return; }
       if (!o.st) o.st = 'p'; map[k] = o; n++; });
     if (!Object.keys(map).length) return toast('مفيش حاجة تتحفظ', 'err');
     hrPut(map); toast(`تم حفظ حضور ${n} موظف`); hrRefresh();
@@ -9270,6 +9339,7 @@ const TIPS = {
   'hr-ot-doc': ['كشف السهر', 'كشف بأيام السهر وقيمة الإضافي للموظف: واتساب PDF أو طباعة.'],
   'hr-emp-rep': ['تقرير الموظف', 'تقرير شامل للموظف: أيام العمل والغياب والسهر والحوافز والمرتب.'],
   'inc-add': ['حافز', 'تسجيل حافز لموظف على عميل (حافز مدير، فاتورة إلكترونية…) ينزل على مرتبه.'],
+  'inc-up': ['تحديث الحافز', 'تسجيل المرحلة اللي وصلتيلها بتاريخها، أو تعديل بيانات الحافز.'],
   'inc-emp-add': ['إضافة حافز', 'الموظف يسجّل حافز على شركة، ويتبعت للأستاذة للاعتماد.'],
   'inc-ap': ['اعتماد الحافز', 'اعتماد أو رفض الحافز. المعتمد بس هو اللي بيدخل في المرتب.'],
   'bio-on': ['الدخول بالبصمة', 'تفعيل الدخول بالبصمة أو الوجه على التليفون ده بدل كتابة الرمز.'],
