@@ -135,6 +135,14 @@ h2.sec::before{content:"";width:4px;height:16px;border-radius:2px;background:var
 .pos{color:var(--in)}.neg{color:var(--out)}
 .kpi.hl .neg{color:#ffb4ae}
 
+.atg{display:grid;grid-template-columns:84px minmax(0,1fr) 64px;gap:8px;align-items:center;margin-top:8px}
+.atg b{white-space:nowrap;font-size:15px}
+.atg .inp{width:100%;min-width:0;text-align:center}
+.atg .btn{width:100%;justify-content:center;padding-inline:0}
+.atw{display:grid;grid-template-columns:1fr;gap:6px;margin-top:10px}
+.atw b{white-space:nowrap;font-size:15px}
+.atc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.atc .chip{justify-content:center;white-space:normal;text-align:center;line-height:1.3;padding:10px 6px;font-size:14px;min-width:0;min-height:44px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;
   padding:6px 12px;font-size:13.5px;color:var(--ink-2);white-space:nowrap}
 .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -1867,7 +1875,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-013000';
+const BUILD = '20261203-021000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2581,13 +2589,13 @@ let ATT_D = null;   // مسودة الكارت قبل الحفظ (علشان ت�
 const attCard = () => {
   if (!ME || isFull()) return ''; const pi = canTab('attin'), po = canTab('attout'); if (!pi && !po) return '';
   const r0 = hrGet(attKey()) || {}, r = ATT_D && ATT_D.k === attKey() ? { ...r0, ...ATT_D.v } : r0, wk = r.wk || '', P = hrGet('hr_p_' + ME.id) || {}, ot = outTm(P.tout), it = outTm(P.tin);
-  const row = (k, l, em) => `<div class="row" style="gap:8px;align-items:center;margin-top:8px"><b style="min-width:70px">${em} ${l}</b><input type="time" class="inp" id="at-${k}" value="${esc(r[k] || '')}" style="width:auto;flex:1"><button type="button" class="btn sm pri" data-act="att-now" data-k="${k}">الآن</button></div>`;
+  const row = (k, l, em) => `<div class="atg"><b>${em} ${l}</b><input type="time" class="inp" id="at-${k}" value="${esc(r[k] || '')}"><button type="button" class="btn sm pri" data-act="att-now" data-k="${k}">الآن</button></div>`;
   const stt = !(r.in || r.out) ? '' : r.ap === 0 ? '<span class="badge warn">⏳ بانتظار الاعتماد</span>' : r.ap === 2 ? '<span class="badge" style="background:#fdeaea;color:#b91c1c">❌ غير معتمد</span>' : '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>';
   return `<div class="card pad attc" style="margin:14px 0 10px"><div class="row" style="align-items:center;gap:8px"><b class="grow">${pi && po ? '🕘 حضوري وانصرافي اليوم' : pi ? '🟢 تسجيل حضوري اليوم' : '🔴 تسجيل انصرافي اليوم'}</b>${stt}</div>
     ${(pi && it) || (po && ot) ? `<div class="small muted">${pi && it ? 'الحضور الرسمي ' + it : ''}${pi && it && po && ot ? ' — ' : ''}${po && ot ? 'الانصراف الرسمي ' + ot : ''}</div>` : ''}
-    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><b style="min-width:70px">📌 يومك</b><button type="button" class="chip ${wk === 'o' ? 'on' : ''}" data-act="att-wk" data-v="o">🏢 المكتب فقط</button><button type="button" class="chip ${wk === 'f' ? 'on' : ''}" data-act="att-wk" data-v="f">🚗 عندي عمل صباحي</button></div>
+    <div class="atw"><b>📌 يومك</b><div class="atc"><button type="button" class="chip ${wk === 'o' ? 'on' : ''}" data-act="att-wk" data-v="o">🏢 المكتب فقط</button><button type="button" class="chip ${wk === 'f' ? 'on' : ''}" data-act="att-wk" data-v="f">🚗 عندي عمل صباحي</button></div></div>
     ${wk === 'o' ? row('in', 'الحضور', '🟢') : ''}${wk && po ? row('out', 'الانصراف', '🔴') : ''}
-    ${wk && po ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px"><b style="min-width:70px">🌙 سهر</b><input type="time" class="inp" id="at-sy" value="${esc(r.sy || '')}" style="width:auto;flex:1"><span class="small muted">لو هتسهر اكتبي لحد الساعة كام</span></div>` : ''}
+    ${wk && po ? `<div class="atg"><b>🌙 سهر</b><input type="time" class="inp" id="at-sy" value="${esc(r.sy || '')}"><span></span></div><div class="small muted" style="margin-top:4px">لو هتسهر اكتبي لحد الساعة كام</div>` : ''}
     <button type="button" class="btn sm" data-act="att-save" style="margin-top:10px">${icon('check', 15)} حفظ</button></div>`;
 };
 /* السهر المعلَن: من موعد الانصراف الرسمي (أو ٥ م) لحد الوقت المكتوب */
@@ -6739,7 +6747,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '" + v + "'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-021000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
