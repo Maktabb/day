@@ -1313,6 +1313,7 @@ h2.sec .gls{margin-inline-start:6px}
 .tk-ig{white-space:nowrap}
 
 .bq-b{font-weight:700;white-space:nowrap}.bq-b small{font-weight:400;opacity:.7}
+.ak-incent{--g1:#fff3c9;--g2:#ffd45e;--gs:rgba(230,170,0,.4)}
 .ak-balq{--g1:#ffe9d6;--g2:#ffb878;--gs:rgba(255,140,0,.4)}
 .bq-home{margin:10px 0}.bq-h{font-weight:700;margin-bottom:8px}
 h1.pg:has(.bq-ic){display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}h1.pg:has(.bq-ic) .hw{order:1;flex:1 1 0;min-width:0}h1.pg:has(.bq-ic) .bq-ic{order:2;flex:none}h1.pg:has(.bq-ic)>small{order:3;flex-basis:100%}
@@ -1457,7 +1458,7 @@ const IC = {
 const icon = (n, s = 20, w = 1.8) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n] || ''}"/></svg>`;
 
 /* ====== أيقونات إيموجي بأسلوب أيقونات الآيفون (مربع بزوايا ناعمة وتدرّج لوني) ====== */
-const EMO = { balq: '🔍', calendar: '📅', work: '📂', formation: '🏗️', crm: '🗂️', taxes: '🏛️', hr: '🧑‍💼', home: '🏠', tasks: '📋', journal: '📒', clients: '👥', collect: '💰', deliver: '📦', accounts: '🏦', account: '🏦', review: '✅', reports: '📊', analytics: '📈', dups: '🧩', recon: '🧮', settings: '⚙️', gen: '🛠️', logout: '🚪', entry: '➕', more: '🧰',
+const EMO = { incent: '🎯', balq: '🔍', calendar: '📅', work: '📂', formation: '🏗️', crm: '🗂️', taxes: '🏛️', hr: '🧑‍💼', home: '🏠', tasks: '📋', journal: '📒', clients: '👥', collect: '💰', deliver: '📦', accounts: '🏦', account: '🏦', review: '✅', reports: '📊', analytics: '📈', dups: '🧩', recon: '🧮', settings: '⚙️', gen: '🛠️', logout: '🚪', entry: '➕', more: '🧰',
   acct: '👤', conn: '🔗', team: '🧑‍🤝‍🧑', lists: '🗂️', rem: '🔔', sec: '🔐', xl: '📥', bk: '💾', look: '🎨' };
 const appic = (k, s = 40, em) => `<span class="appic ak-${k}" style="--s:${s}px" aria-hidden="true">${em || EMO[k] || '•'}</span>`;
 const txEm = t => (TYPES[t] || {}).em || '•';
@@ -1875,7 +1876,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261203-033000';
+const BUILD = '20261203-040000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2229,6 +2230,7 @@ function navItems() {
     ...(canTab('formation') ? [['formation', 'مشاريع التأسيس', 'archive']] : []),
     ...(canTab('work') ? [['work', 'الملفات الشغالة', 'list']] : []),
     ...(priv ? [] : [['journal', 'حركاتي', 'list'], ['accounts', 'عهدتي', 'wallet']]),
+    ...(!isFull() && canTab('incadd') ? [['incent', 'الحوافز', 'star']] : []),
     ['settings', 'الإعدادات', 'sliders']
   ];
 }
@@ -2259,7 +2261,7 @@ function paintNav() {
     ${isPriv() ? `<a href="#tasks" class="${on('tasks')}"><i class="ne">${EMO.tasks || '✅'}</i>المهام</a>` : `<a href="#journal" class="${on('journal')}"><i class="ne">${EMO.journal}</i>حركاتي</a>`}
     <a href="#entry" class="plus ${on('entry')}"><span>${icon('plus', 24, 2.4)}</span>حركة</a>
     ${isPriv() ? `<a href="#clients" class="${on('clients')}"><i class="ne">${EMO.clients}</i>العملاء</a>` : `<a href="#account/${myAcc()}" class="${on('accounts')}"><i class="ne">👛</i>عهدتي</a>`}
-    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'review', 'tasks'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
+    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'review', 'tasks', 'incent'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || 'home');
@@ -2296,7 +2298,7 @@ function render() {
   paintNav();
   const r = route();
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
-    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, crev: vCrev, settings: vSettings, more: vMore, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
+    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
   if (((r.name === 'analytics' && !isFull()) || r.name === 'reports' || r.name === 'review' || r.name === 'dups' || r.name === 'clients' || r.name === 'client') && !isPriv()) return go('home');
   if ((r.name === 'collect' || r.name === 'deliver' || r.name === 'tasks') && !canTab(r.name)) return go('home');
@@ -2575,11 +2577,11 @@ function vHome(r, el) {
     <div class="hops"></div>
 `;
   }
-  if (mine) { el.innerHTML = hello + outLine() + attCard() + attQueue() + balHome() + reminderBanner() + notifBanner() + installBanner() + body + incCard(); return; }
+  if (mine) { el.innerHTML = hello + outLine() + attCard() + attQueue() + balHome() + reminderBanner() + notifBanner() + installBanner() + body; return; }
   el.innerHTML = hello + outLine() + attCard() + attQueue() + incQueue() + attToday() + balHome() + reminderBanner() + notifBanner() + installBanner() + quick + ownSrcCard() + body + queueSection() + (isSup() ? '' : `
     <h2 class="sec">🕘 آخر الحركات<span class="sp"></span>${colBtn('recent', 1)}</h2>
     ${colOpen('recent', 1) ? `<div class="card">${recent.length ? recent.map(t => txRow(t, mine ? myAcc() : '')).join('') : `<div class="empty">لا توجد حركات بعد. ابدأ من «حركة جديدة».</div>`}
-    ${recent.length ? `<div class="totbar"><a href="#journal">عرض اليومية كاملة ←</a></div>` : ''}</div>` : ''}`) + incCard();
+    ${recent.length ? `<div class="totbar"><a href="#journal">عرض اليومية كاملة ←</a></div>` : ''}</div>` : ''}`);
 }
 function bigBtn(em, title, hint, c, h, cls) {
   return `<button class="bigbtn ${cls || ''}" style="--c:${c}" data-act="go" data-h="${h}"><span class="em">${em}</span><span class="tx"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</span></button>`;
@@ -5632,6 +5634,17 @@ const incQueue = () => {
   return `<h2 class="sec">🎯 حوافز بانتظار اعتمادك <span class="cnt">${L.length}</span></h2><div class="card">${L.map(r => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:8px"><b class="grow">${esc(hrName(r.u))} — ${esc(r.kn || r.k)}<div class="small muted">${esc(clientName(r.c))} · ${esc(dShort(r.d))}${r.n ? ' · ' + esc(r.n) : ''}</div></b><b class="num" title="السعر الأساسي">${fmt(r.a)}</b><button class="btn sm pri" data-act="inc-ap" data-id="${esc(r.id)}" data-v="1">اعتماد</button><button class="btn sm danger" data-act="inc-ap" data-id="${esc(r.id)}" data-v="2">رفض</button></div>`).join('')}</div>`;
 };
 /* الموظف يضيف حافز من الرئيسية (لو عنده الصلاحية) — السعر من النوع، والاعتماد من الأستاذة */
+function vIncent(r, el) {
+  if (isFull() || !canTab('incadd')) return go('home');
+  const L = incAll().filter(x => x.u === ME.id).sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const mo = today().slice(0, 7), thisM = L.filter(x => String(x.d).slice(0, 7) === mo), old = L.filter(x => String(x.d).slice(0, 7) !== mo);
+  const row = x => `<div class="lrow" style="cursor:default;flex-wrap:wrap;gap:6px"><div class="grow"><b>${esc(x.kn || x.k)}</b><div class="small muted">${esc(clientName(x.c))} · ${esc(dShort(x.d))}</div>${x.n ? `<div class="small">📝 ${esc(x.n)}</div>` : ''}${x.an ? `<div class="small muted">ملاحظة الأستاذة: ${esc(x.an)}</div>` : ''}</div>${incStat(x) || '<span class="badge" style="background:#e6f6ec;color:#1f8a4c">✅ معتمد</span>'}</div>`;
+  el.innerHTML = `<h1 class="pg">🎯 الحوافز</h1>
+    <div class="card pad"><div class="row" style="align-items:center;gap:8px"><b class="grow">إضافة حافز جديد</b><button class="btn sm pri" data-act="inc-emp-add">${icon('plus', 15)} إضافة حافز</button></div></div>
+    <h2 class="sec">حوافز الشهر ده <span class="cnt">${thisM.length}</span></h2>
+    <div class="card">${thisM.length ? thisM.map(row).join('') : '<div class="empty">لسه ما سجّلتش حوافز الشهر ده.</div>'}</div>
+    ${old.length ? `<h2 class="sec">شهور سابقة <span class="cnt">${old.length}</span></h2><div class="card">${old.map(row).join('')}</div>` : ''}`;
+}
 const incCard = () => {
   if (!ME || isFull() || !canTab('incadd')) return '';
   const mine = incAll().filter(r => r.u === ME.id && r.d >= today().slice(0, 7) + '-01');
@@ -6776,7 +6789,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-033000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261203-040000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
