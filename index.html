@@ -1907,7 +1907,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261204-171500';
+const BUILD = '20261204-172500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2272,7 +2272,7 @@ function renderShell() {
       <div class="sp"></div>
       <div id="sync" class="sync"></div>
       <button class="themebtn hcbtn" data-act="calc-open" title="آلة حاسبة" aria-label="آلة حاسبة"><svg class="hc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" fill="currentColor" stroke="none" opacity=".85"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="13" r="1.05"/><circle cx="12" cy="13" r="1.05"/><circle cx="15.5" cy="13" r="1.05"/><circle cx="8.5" cy="16.5" r="1.05"/><circle cx="12" cy="16.5" r="1.05"/><circle cx="15.5" cy="16.5" r="1.05"/><circle cx="8.5" cy="19.5" r=".01"/></g></svg></button>
-      <button class="themebtn" data-act="look-open" title="حجم الخط ونوعه" aria-label="حجم الخط ونوعه"><b style="font-size:15px;letter-spacing:0">Aa</b></button>
+      <button class="themebtn hcbtn" data-act="look-open" title="حجم الخط ونوعه" aria-label="حجم الخط ونوعه"><b style="font-size:15px;letter-spacing:0">Aa</b></button>
       <button class="themebtn" data-act="theme-toggle" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع الداكن">${themeIsDark() ? '☀️' : '🌙'}</button>
       <button class="me meh" data-act="user-menu" title="${esc(ME.name)}" aria-label="حسابي"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor" opacity=".16"/><circle cx="20" cy="15.5" r="6.6" fill="currentColor"/><path d="M6.8 33.2c1.6-6.5 7-9.9 13.2-9.9s11.6 3.4 13.2 9.9A19.9 19.9 0 0 1 20 40a19.9 19.9 0 0 1-13.2-6.8z" fill="currentColor"/></svg></button>
     </header>
@@ -6907,7 +6907,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-171500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-172500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
