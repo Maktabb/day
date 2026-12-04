@@ -1329,6 +1329,37 @@ h2.sec .gls{margin-inline-start:6px}
 .ak-balq{--g1:#ffe9d6;--g2:#ffb878;--gs:rgba(255,140,0,.4)}
 .bq-home{margin:10px 0}.bq-h{font-weight:700;margin-bottom:8px}
 h1.pg:has(.bq-ic){display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}h1.pg:has(.bq-ic) .hw{order:1;flex:1 1 0;min-width:0}h1.pg:has(.bq-ic) .bq-ic{order:2;flex:none}h1.pg:has(.bq-ic)>small{order:3;flex-basis:100%}
+/* ===== ثيم ليكويد: زجاج سائل + أزرار ثلاثية الأبعاد + إشارة مرور رأسية ===== */
+:root{--glass:rgba(255,255,255,.52);--glass-b:rgba(255,255,255,.75);--gsh:0 8px 28px rgba(15,39,71,.12),0 1px 0 rgba(255,255,255,.9) inset,0 -1px 0 rgba(15,39,71,.05) inset}
+:root[data-theme=dark]{--glass:rgba(40,44,58,.5);--glass-b:rgba(255,255,255,.14);--gsh:0 8px 28px rgba(0,0,0,.4),0 1px 0 rgba(255,255,255,.12) inset}
+html{background:#e9eef8}
+body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),transparent 60%),radial-gradient(55vmax 45vmax at -5% 35%,rgba(255,200,120,.45),transparent 60%),radial-gradient(60vmax 50vmax at 70% 105%,rgba(150,120,255,.4),transparent 60%),linear-gradient(160deg,#eef3fb,#e6ecf7) fixed}
+:root[data-theme=dark] body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(60,100,200,.45),transparent 60%),radial-gradient(55vmax 45vmax at -5% 40%,rgba(160,110,40,.3),transparent 60%),linear-gradient(160deg,#0c1120,#141a2c) fixed}
+.card,.grptabs,.tblwrap,.setcat,.tile,.bigbtn,.modal .box,.sheet{background:var(--glass)!important;-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border:1px solid var(--glass-b)!important;box-shadow:var(--gsh)!important;border-radius:20px}
+.card.kpi.hl{background:linear-gradient(145deg,rgba(36,70,122,.92),rgba(15,39,71,.95))!important;color:#fff}
+.card.kpi.hl .l,.card.kpi.hl .v,.card.kpi.hl small{color:#fff!important}
+.top,.bnav{background:var(--glass)!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-color:var(--glass-b)!important;box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 6px 24px rgba(15,39,71,.08)}
+.bnav{border-radius:24px 24px 0 0;border-top:1px solid var(--glass-b)}
+.inp,select.inp,textarea.inp{background:rgba(255,255,255,.6)!important;border:1px solid rgba(255,255,255,.8)!important;box-shadow:inset 0 2px 5px rgba(15,39,71,.1);border-radius:14px}
+/* أزرار ثلاثية الأبعاد */
+.btn,.chip,.keypad button{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(232,238,248,.85));border:1px solid rgba(255,255,255,.9);border-radius:14px;
+  box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(15,39,71,.12) inset,0 5px 10px rgba(15,39,71,.16);transition:transform .08s,box-shadow .08s;position:relative}
+.btn:active,.chip:active,.keypad button:active{transform:translateY(3px);box-shadow:0 1px 0 #fff inset,0 0 0 rgba(0,0,0,0) inset,0 1px 3px rgba(15,39,71,.2)}
+.btn.pri,.chip.on{background:linear-gradient(180deg,#3d6bb3,#173561 55%,#0f2747);color:#fff;border-color:rgba(255,255,255,.25);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -3px 0 rgba(0,0,0,.35) inset,0 6px 12px rgba(15,39,71,.38)}
+.btn.gold{background:linear-gradient(180deg,#f0d27a,#c49a2c 60%,#a47d18);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 -3px 0 rgba(90,60,0,.35) inset,0 6px 12px rgba(160,120,20,.35)}
+.btn.danger{color:#b3261e}
+.btn.ghost{background:transparent;box-shadow:none;border-color:transparent}
+.btn.pri:active,.chip.on:active{box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 1px 3px rgba(15,39,71,.4)}
+.bnav .plus span{background:linear-gradient(180deg,#4a7bc4,#173561 60%,#0f2747)!important;box-shadow:0 2px 0 rgba(255,255,255,.4) inset,0 -4px 0 rgba(0,0,0,.35) inset,0 10px 18px rgba(15,39,71,.4)!important}
+.btn.sm,.chip{border-radius:12px}
+:root[data-theme=dark] .btn,:root[data-theme=dark] .chip{background:linear-gradient(180deg,rgba(90,98,120,.7),rgba(50,56,76,.8));border-color:rgba(255,255,255,.14);color:#eef}
+:root[data-theme=dark] .inp{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.15)!important}
+/* إشارة المرور رأسية */
+.tl{flex-direction:column!important;gap:5px!important;padding:6px 5px!important;border-radius:12px!important;background:linear-gradient(90deg,#0b1626,#1d2b44 50%,#0b1626)!important;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 3px 8px rgba(0,0,0,.35)!important}
+.tl b{width:11px!important;height:11px!important;box-shadow:inset 0 -2px 3px rgba(0,0,0,.45),inset 0 1px 1px rgba(255,255,255,.3)}
+.tl .r.on,.tl .y.on,.tl .g.on{box-shadow:0 0 9px 2px currentColor,inset 0 1px 2px rgba(255,255,255,.6)}
+.tl .r.on{color:rgba(239,68,68,.8)}.tl .y.on{color:rgba(250,204,21,.8)}.tl .g.on{color:rgba(34,197,94,.8)}
 </style>
 </head>
 <body>
@@ -1909,7 +1940,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261204-200000';
+const BUILD = '20261204-213000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7058,7 +7089,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-200000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-213000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
