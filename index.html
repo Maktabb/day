@@ -135,6 +135,8 @@ h2.sec::before{content:"";width:4px;height:16px;border-radius:2px;background:var
 .pos{color:var(--in)}.neg{color:var(--out)}
 .kpi.hl .neg{color:#ffb4ae}
 
+.grptabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff)}
+.grptabs b{font-size:15px}.grptabs .chips{display:flex;flex-wrap:wrap;gap:6px}
 .inctr{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px;font-size:12.5px}
 .inctr span{color:var(--mut,#888)}.inctr span.ok{color:#1f8a4c;font-weight:600}.inctr span.nx{color:#3b5bc4;font-weight:700}
 .inct{padding:8px 0;border-bottom:1px dashed var(--line)}.inct:last-of-type{border-bottom:0}
@@ -1879,7 +1881,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261204-130000';
+const BUILD = '20261204-160000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2255,7 +2257,7 @@ function renderShell() {
 }
 function paintNav() {
   const r = route().name;
-  const on = h => (r === h || (h === 'clients' && r === 'client') || (h === 'accounts' && r === 'account') || (h === 'settings' && isPriv() && ['journal', 'accounts', 'account', 'review', 'reports', 'analytics', 'dups'].includes(r))) ? 'on' : '';
+  const on = h => (r === h || (h === 'clients' && r === 'client') || (h === 'accounts' && r === 'account') || (h === 'settings' && isPriv() && ['journal', 'accounts', 'account', 'review', 'reports', 'analytics', 'dups', 'recon'].includes(r))) ? 'on' : '';
   $('#side').innerHTML = `<a class="cta" href="#entry">${icon('plus', 18, 2.2)} حركة جديدة</a>` +
     navItems().map(([h, l, i]) => `<a href="#${h}" class="${on(h)}">${appic(h, 28, h === 'accounts' && !isPriv() ? '👛' : '')} ${l}${h === 'review' && queueTxs().length ? ` <span class="cnt">${queueTxs().length}</span>` : ''}${h === 'tasks' && tkMyOpen().length ? ` <span class="cnt">${tkMyOpen().length}</span>` : ''}${h === 'collect' && collBadge().tot ? ` <span class="cnt" title="المطلوب تحصيله">${fmt(collBadge().tot)}</span>` : ''}</a>`).join('') +
     `<hr><a href="#" data-act="logout">${appic('logout', 28)} تسجيل الخروج</a>`;
@@ -2264,7 +2266,7 @@ function paintNav() {
     ${isPriv() ? `<a href="#tasks" class="${on('tasks')}"><i class="ne">${EMO.tasks || '✅'}</i>المهام</a>` : `<a href="#journal" class="${on('journal')}"><i class="ne">${EMO.journal}</i>حركاتي</a>`}
     <a href="#entry" class="plus ${on('entry')}"><span>${icon('plus', 24, 2.4)}</span>حركة</a>
     ${isPriv() ? `<a href="#clients" class="${on('clients')}"><i class="ne">${EMO.clients}</i>العملاء</a>` : `<a href="#account/${myAcc()}" class="${on('accounts')}"><i class="ne">👛</i>عهدتي</a>`}
-    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'review', 'tasks', 'incent'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
+    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'incent'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || 'home');
@@ -2295,6 +2297,19 @@ function pgBack(vw, r) {
   if (['home', 'more'].includes(r.name) || vw.querySelector('.bkx, .pgbk')) return;
   vw.insertAdjacentHTML('afterbegin', `<button type="button" class="gls pgbk no-print" data-act="pg-back" title="رجوع" aria-label="رجوع"><i>↩️</i></button>`);
 }
+/* سكاشن بتجمّع شاشات في شاشة واحدة بتابات */
+const GRP = { books: ['الخزينة والعهد واليومية', [['accounts', 'الخزينة والعهد'], ['journal', 'اليومية']]],
+  cmatch: ['مراجعة ومطابقة العملاء', [['dups', 'مراجعة التكرار'], ['recon', 'المطابقة مع اليومية']]],
+  office: ['حسابات المكتب', [['reports', 'التقارير'], ['analytics', 'التحليلات المالية']]] };
+const grpOk = n => n === 'accounts' || n === 'journal' ? isPriv() : n === 'dups' || n === 'reports' ? isPriv() && !isSup() : isFull();
+const grpOf = n => Object.keys(GRP).find(k => GRP[k][1].some(t => t[0] === n));
+function grpWrap(fn, r, vw) {
+  const k = grpOf(r.name); if (!k) return fn(r, vw);
+  const T = GRP[k][1].filter(t => grpOk(t[0]));
+  if (T.length < 2) return fn(r, vw);
+  vw.innerHTML = `<div class="grptabs no-print"><b>${GRP[k][0]}</b><div class="chips">${T.map(([n, l]) => `<button type="button" class="chip ${n === r.name ? 'on' : ''}" data-act="go" data-h="${n}">${l}</button>`).join('')}</div></div><div id="grp-b"></div>`;
+  return fn(r, vw.querySelector('#grp-b'));
+}
 function render() {
   if (!ME) return renderLogin();
   if (!$('#view')) renderShell();
@@ -2309,7 +2324,7 @@ function render() {
   if (isSup() && (r.name === 'reports' || r.name === 'dups')) return go('home');
   const vw = $('#view');
   vw.innerHTML = '';
-  try { fn(r, vw); balqWire(); pgBack(vw, r); if (fn !== vHome) setTimeout(startPops, 250); if (fn === vHome) { setTimeout(startPops, 200); setTimeout(apHomeTick, 0); if (isFull()) { dsumHomeCard(vw); } acHomeCard(vw); apHomeCard(vw); if (canTab('tasks') || canAddTask()) opsHomeCard(vw); if (canTab('collect')) collHomeCard(vw); if (canTab('deliver')) dlHomeCard(vw); hopsFold(vw); } }
+  try { grpWrap(fn, r, vw); balqWire(); pgBack(vw, r); if (fn !== vHome) setTimeout(startPops, 250); if (fn === vHome) { setTimeout(startPops, 200); setTimeout(apHomeTick, 0); if (isFull()) { dsumHomeCard(vw); } acHomeCard(vw); apHomeCard(vw); if (canTab('tasks') || canAddTask()) opsHomeCard(vw); if (canTab('collect')) collHomeCard(vw); if (canTab('deliver')) dlHomeCard(vw); hopsFold(vw); } }
   catch (e) {
     /* خطأ في صفحة واحدة لا يُسقط البرنامج كله: تظهر رسالة واضحة بدل صفحة بيضاء */
     console.error(e);
@@ -6038,18 +6053,18 @@ function vSettings(r, el) {
     <p class="small muted" style="margin:12px 0 0">هذه الاختيارات تُحفظ على هذا الجهاز فقط.</p></div>`);
   if (isFull()) push('hr', hrView());
   if (isSup()) Object.keys(secs).forEach(k => { if (!['lists', 'acct', 'alerts'].includes(k)) delete secs[k]; });
-  const GEN = ['acct', 'alerts', 'ai', 'look', 'conn', 'rem', 'xl', 'bk', 'log'];
+  const GEN = ['acct', 'alerts', 'ai', 'look', 'sec', 'conn', 'rem', 'xl', 'bk', 'log'];
   if (isFull()) secs.ntl = `<h2 class="sec">سجل الإشعارات</h2><div class="card pad"><p class="small muted" style="margin:0 0 10px">الإشعارات المرسلة للفريق ومين شافها.</p><button class="btn" data-act="nt-log">${icon('list', 17)} فتح سجل الإشعارات</button></div>`;
   if (secs.xl) secs.xl = '<h2 class="sec">ترحيل حركات الإكسيل</h2>' + secs.xl;
   const genOrder = [...GEN, 'ntl'].filter(k => secs[k]);
   if (genOrder.length) secs.gen = genOrder.map(k => secs[k]).join('');
   const GENSET = new Set([...GEN, 'ntl']), argK = GENSET.has(r.arg) ? 'gen' : r.arg;
-  const CATS = [['gen', 'إعدادات التطبيق', 'sliders', 'حسابي · التنبيهات · المظهر · الاتصال بالشيت · التذكير · ترحيل الإكسيل · النسخ الاحتياطي · سجل التعديلات والإشعارات'], ['team', 'الفريق والصلاحيات', 'users', 'إضافة وتعديل وحذف الزملاء ومين يسجّل وارد'],
-    ['lists', 'القوائم', 'list', 'البنود وأنواع الرسوم والأماكن'], ['sec', 'الأمان', 'key', 'تسجيل الخروج التلقائي وكود الحذف'], ['hr', 'الموارد البشرية HR', 'users', 'الحضور والإجازات والسلف والتقييم والمسحوبات']].filter(c => secs[c[0]]);
+  const CATS = [['gen', 'إعدادات التطبيق', 'sliders', 'حسابي · التنبيهات · المظهر · الأمان (الخروج التلقائي وأكواد الحذف والتعديل) · الاتصال بالشيت · التذكير · ترحيل الإكسيل · النسخ الاحتياطي · سجل التعديلات والإشعارات'], ['team', 'الفريق والصلاحيات', 'users', 'إضافة وتعديل وحذف الزملاء ومين يسجّل وارد'],
+    ['lists', 'القوائم', 'list', 'البنود وأنواع الرسوم والأماكن'], ['hr', 'الموارد البشرية HR', 'users', 'الحضور والإجازات والسلف والتقييم والمسحوبات']].filter(c => secs[c[0]]);
   if (argK && secs[argK]) { el.innerHTML = `<div class="row" style="margin-bottom:6px"><a href="#settings" class="btn ghost sm"><span class="bkx">↩️</span> الإعدادات</a></div><h1 class="pg">${CATS.find(c => c[0] === argK)[1]}</h1>` + (argK === 'gen' ? secs.gen : secs[argK].replace(/<h2 class="sec">(القوائم|كود الحذف|كود التعديل)<\/h2>/, '')); if (argK === 'gen' && secs.log || argK === 'log') setTimeout(logLoad, 0); return; }
   el.innerHTML = `<h1 class="pg">الإعدادات</h1>${FAILED.length ? `<div class="note err" style="margin-bottom:10px">${icon('alert', 18)}<div>${FAILED.length} عملية لم تُحفظ على الشيت. <a href="#settings/conn">التفاصيل</a></div></div>` : ''}
     <div class="setcats">${CATS.map(([k, l, i, d]) => `<div class="setcat" data-act="go" data-h="settings/${k}">${appic(k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}
-    ${[...(isPriv() ? [['journal', 'اليومية', 'كل الحركات والبحث والتصدير'], ['accounts', 'الخزينة والعهد', 'الأرصدة وحركات العهد'], ['review', 'مراجعة الاعتماد', 'المعتمد وبانتظار الاعتماد']] : []), ...(isPriv() && !isSup() ? [['reports', 'التقارير', 'ملخصات الفترات والفرق']] : []), ...(isFull() ? [['analytics', 'التحليلات المالية', 'الاتجاهات والمقارنات'], ['dups', 'مراجعة تكرار العملاء', 'دمج العملاء المتشابهين'], ['recon', 'مطابقة اليومية مع حسابات العملاء', 'حركات في اليومية مش ظاهرة في حساب عميلها']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
+    ${[...(isPriv() ? [['accounts', 'الخزينة والعهد واليومية', 'الأرصدة وحركات العهد وكل الحركات والبحث والتصدير'], ['review', 'مراجعة الاعتماد', 'المعتمد وبانتظار الاعتماد']] : []), ...(isPriv() && !isSup() ? [['reports', 'حسابات المكتب', 'التقارير وملخصات الفترات' + (isFull() ? ' والتحليلات المالية' : '')]] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
     <div style="text-align:center;margin-top:18px">${canInstallUI() ? `<button class="btn pri sm" data-act="pwa-install" style="margin-inline-end:8px">${icon('download', 15)} تثبيت التطبيق على هذا الجهاز</button>` : ''}<button class="btn sm" data-act="app-update">${icon('sync', 15)} تحديث البرنامج لآخر نسخة</button>
     <p class="small muted" style="margin-top:8px">إصدار التطبيق ${APP_VER} · ${BUILD}</p></div>`;
 }
@@ -6865,7 +6880,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-130000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-160000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
