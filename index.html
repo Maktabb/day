@@ -1372,6 +1372,7 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .rb.more{font-weight:800;font-size:20px}
 .rbd{position:absolute;top:-2px;inset-inline-end:-2px;width:13px;height:13px;border-radius:50%;border:2px solid #fff}.rbd.w{background:#f59e0b}.rbd.ok{background:#1f8a4c}.rbd.q{background:#9aa3b5}
 .rb.x{background:linear-gradient(180deg,#fff,#fde4e2);color:#c0392b;font-weight:800}.rb.sm{width:32px;height:32px;font-size:14px;margin-inline-start:6px}.cl-cb.in{background:linear-gradient(180deg,#e9fbef,#c9efd7)}.cl-cb.pr{background:linear-gradient(180deg,#fff8e6,#fde6b0)}
+.ai-mic.on{background:linear-gradient(180deg,#ff6b5f,#e0261c 60%,#a8130e);color:#fff;animation:pulse 1s infinite}
 .rbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rbs .rb{width:37px;height:37px;font-size:17px}.co-top-acts{flex-wrap:nowrap!important}
 .co-top-acts{align-items:center}
 .dlp{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:rgba(118,118,128,.12);color:var(--ink-2)}.dlp.w{background:#fff1d6;color:#8a5a00}.dlp.ok{background:#dff3e6;color:#1f7a45}
@@ -1967,7 +1968,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261205-000000';
+const BUILD = '20261205-003000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7245,7 +7246,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-000000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-003000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -9549,10 +9550,12 @@ function aiParse(msg) {
   const intent = wantRev ? 'rev' : wantOpen ? 'open' : (wantAp && !(wantColl && !/موعد|ميعاد/.test(t) && amt)) ? 'ap' : wantColl ? 'coll' : '';
   return { intent, q, date, time, who, amb, amt, agree, kind, msg };
 }
+const AI_PAGES = [['حسابات المكتب', 'office'], ['التحصيل', 'collect'], ['التسليم', 'deliver'], ['التقويم', 'calendar'], ['المواعيد', 'calendar'], ['تقرير المهام', 'tkrep'], ['المهام', 'tasks'], ['العملاء', 'clients'], ['الرئيسيه', 'home'], ['الرئيسية', 'home'], ['الاعدادات', 'settings'], ['الإعدادات', 'settings'], ['اليوميه', 'review'], ['اليومية', 'review'], ['الخزينه', 'review'], ['الخزينة', 'review'], ['الحوافز', 'incent'], ['مشاريع التاسيس', 'formation'], ['قاعده البيانات', 'crm'], ['قاعدة البيانات', 'crm']];
 function aiPlan(msg, pickId) {
   const P = aiParse(msg); const say = x => ({ say: x, calls: [] });
   if (!P.intent) return say('ما فهمتش الطلب. جرّبي مثلًا: «ضيفي موعد لشركة كذا بكرة الساعة 11»، أو «ابعتي كذا للتحصيل 5000 وكلفي سارة»، أو «افتحي كذا»، أو «راجعي رصيد كذا».');
   let cid = pickId || '';
+  if (!cid && P.intent === 'open') { const qk = nkey(P.q || msg); const pg = AI_PAGES.find(([k]) => qk.includes(nkey(k))); if (pg) return { calls: [{ n: 'open_page', a: { h: pg[1], l: pg[0] } }] }; }
   if (!cid) {
     if (!P.q) return say('أنهي عميل؟ اكتبي اسمه في الأمر.');
     const L = clientSearch(P.q, 5);
@@ -9575,11 +9578,13 @@ const aiLbl = c => { const a = c.a || {}, cn = k => clientName(resCid(a[k] || ''
   if (c.n === 'add_appointment') return `📅 موعد «${esc(a.title || '')}» — ${esc(cn('client_id'))} — ${esc(a.date || '')}${a.time ? ' ' + esc(a.time) : ''}${a.assignee_id ? ' — ' + esc(un('assignee_id')) : ''}`;
   if (c.n === 'send_to_collection') return `💰 تحصيل — ${esc(cn('client_id'))} — ${a.mode === 'amt' ? 'دفعة ' + fmt(+a.amount || 0) + ' ج' : a.mode === 'agree' ? 'دفعة من الاتفاق' : 'بالرصيد المستحق'}${a.assignee_id ? ' — يحصّلها ' + esc(un('assignee_id')) : ''}${a.note ? ' — ' + esc(a.note) : ''}`;
   if (c.n === 'open_client') return `📂 فتح ${esc(cn('client_id'))}`;
+  if (c.n === 'open_page') return `📂 فتح ${esc(a.l || '')}`;
   if (c.n === 'review_balance') return `🧮 مراجعة رصيد ${esc(cn('client_id'))}: مقارنة بالمحاسب الذكي والحسابات المشابهة وحركات اليومية`;
   return '';
 };
 function aiRun(c) {
   const a = c.a || {}, cid = a.client_id ? resCid(a.client_id) : '';
+  if (c.n === 'open_page') { go(a.h); return ''; }
   if (c.n === 'open_client') { if (!D.clients[cid]) return 'العميل مش موجود'; go('client/' + cid); return ''; }
   if (c.n === 'review_balance') { if (!D.clients[cid]) return 'العميل مش موجود'; go('crev/' + cid); return ''; }
   if (!D.clients[cid]) return 'العميل مش موجود';
@@ -9598,37 +9603,58 @@ function aiRun(c) {
   }
   return 'أمر غير مدعوم';
 }
-function aiOpen() {
-  const m = modal(`<h3>🤖 المساعد</h3><div class="small muted" style="margin-bottom:8px">اكتبي الأمر بالعامية، وأنا أفهمه وأعرضه عليكي قبل التنفيذ. أمثلة:<br>• ضيفي موعد لشركة كذا بكرة الساعة 11 وكلفي سارة<br>• ابعتي كذا للتحصيل 5000 وكلفي سارة<br>• ابعتي كذا للتحصيل بدفعة من الاتفاق<br>• افتحي كذا<br>• راجعي رصيد كذا</div>
+const AI_SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function aiOpen(opts = {}) {
+  const m = modal(`<h3>🤖 المساعد</h3><div class="small muted" style="margin-bottom:8px">${AI_SR ? '🎤 اتكلمي بالعامية (أو اكتبي)، وهقولك هعمل إيه وأستنى «أيوه» قبل التنفيذ. تقدري كمان تقولي «افتحي التحصيل». ' : ''}اكتبي الأمر بالعامية، وأنا أفهمه وأعرضه عليكي قبل التنفيذ. أمثلة:<br>• ضيفي موعد لشركة كذا بكرة الساعة 11 وكلفي سارة<br>• ابعتي كذا للتحصيل 5000 وكلفي سارة<br>• ابعتي كذا للتحصيل بدفعة من الاتفاق<br>• افتحي كذا<br>• راجعي رصيد كذا</div>
     <div id="ai-log" style="max-height:34vh;overflow:auto"></div>
-    <div class="row" style="gap:6px;margin-top:8px"><input id="ai-q" class="inp grow" placeholder="اكتبي الأمر هنا"><button class="btn pri" id="ai-go">إرسال</button></div>
+    <div id="ai-st" class="small muted" style="min-height:18px;margin-top:6px"></div>
+    <div class="row" style="gap:6px;margin-top:4px;align-items:center">${AI_SR ? '<button type="button" class="rb big ai-mic" id="ai-mic" aria-label="اتكلمي">🎤</button>' : ''}<input id="ai-q" class="inp grow" placeholder="${AI_SR ? 'اتكلمي أو اكتبي الأمر' : 'اكتبي الأمر هنا'}"><button class="btn pri" id="ai-go">إرسال</button></div>
     <div class="acts"><button class="btn" data-act="mclose">إغلاق</button></div>`);
-  const log = m.querySelector('#ai-log'), q = m.querySelector('#ai-q'); let pend = '';
+  const log = m.querySelector('#ai-log'), q = m.querySelector('#ai-q'), st = m.querySelector('#ai-st'), mic = m.querySelector('#ai-mic'); let pend = '', vm = false, rec = null, onHear = null;
+  const alive = () => document.body.contains(m);
+  const stopRec = () => { try { rec && rec.abort(); } catch (e) { } rec = null; if (mic) mic.classList.remove('on'); };
+  const listen = (cb, hint) => {
+    if (!AI_SR || !alive()) return; stopRec(); onHear = cb || null;
+    rec = new AI_SR(); rec.lang = 'ar-EG'; rec.interimResults = true; rec.maxAlternatives = 1; let got = '';
+    rec.onresult = e => { let txt = ''; for (const r of e.results) txt += r[0].transcript; q.value = txt; if (e.results[e.results.length - 1].isFinal) got = txt; };
+    rec.onerror = e => { st.textContent = e.error === 'not-allowed' ? '⚠️ لازم تسمحي للبرنامج يستخدم الميكروفون من إعدادات المتصفح.' : e.error === 'no-speech' ? 'ماسمعتش حاجة — دوسي 🎤 وجرّبي تاني.' : ''; };
+    rec.onend = () => { if (mic) mic.classList.remove('on'); const t = (got || q.value).trim(); rec = null; if (!t) { if (!st.textContent.startsWith('⚠️')) st.textContent = st.textContent || ''; return; } st.textContent = ''; const f = onHear; onHear = null; if (f) { q.value = ''; f(t); } else { vm = true; send(); } };
+    try { rec.start(); if (mic) mic.classList.add('on'); st.textContent = hint || '🎙️ بسمعك…'; } catch (e) { st.textContent = ''; }
+  };
+  const talk = (txt, then) => { if (!vm || !window.speechSynthesis) { then && then(); return; } const u = new SpeechSynthesisUtterance(String(txt).replace(/<[^>]+>/g, ' ').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF—«»]/gu, ' ').replace(/\s+/g, ' ')); u.lang = 'ar-EG'; const v = speechSynthesis.getVoices().find(x => /^ar/i.test(x.lang)); if (v) u.voice = v; u.rate = 1.05; u.onend = () => then && alive() && then(); u.onerror = () => then && alive() && then(); speechSynthesis.cancel(); speechSynthesis.speak(u); };
+  const YES = /(نعم|اي?وه|أيوه|اه|آه|تمام|نفذ|نفّذ|اوك|اوكي|ماشي|يلا|موافق|صح)/, NO = /(لا|لأ|الغي|الغاء|إلغاء|بلاش|مش عايز|وقف)/;
+  if (mic) mic.onclick = () => { if (rec) { stopRec(); st.textContent = ''; return; } if (window.speechSynthesis) speechSynthesis.cancel(); listen(); };
+  m.addEventListener('click', e => { if (e.target.closest('[data-act="mclose"]')) { stopRec(); if (window.speechSynthesis) speechSynthesis.cancel(); } });
   const add = h => { log.insertAdjacentHTML('beforeend', h); log.scrollTop = log.scrollHeight; };
   const show = (pl) => {
     if (pl.say) add(`<div class="note info" style="margin:6px 0"><div>${esc(pl.say)}</div></div>`);
+    if (vm && !(pl.calls || []).length) talk((pl.say || '') + (pl.pick ? ' ' + pl.pick.map(x => x.name).join('، ') : ''), () => listen(pl.pick ? t => { const k = nkey(t), hit = pl.pick.find(x => nkey(x.name).includes(k) || k.includes(nkey(x.name))); const b = hit && log.querySelector(`[data-p="${CSS.escape(hit.id)}"]`); if (b) b.click(); else { q.value = t; send(); } } : null));
     if (pl.pick) { const id = 'ai' + Date.now(); add(`<div class="row wrap" id="${id}" style="gap:6px;margin:6px 0">${pl.pick.map(x => `<button class="btn sm" data-p="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`); m.querySelectorAll('#' + id + ' [data-p]').forEach(bt => bt.onclick = () => { m.querySelector('#' + id).remove(); show(aiPlan(pend, bt.dataset.p)); }); }
     const acts = pl.calls || [];
     if (acts.length) {
       const id = 'ai' + Date.now() + 'x'; pend = '';
       add(`<div class="card pad" style="margin:6px 0" id="${id}"><b>هنفّذ ده؟</b>${acts.map(c => `<div style="margin-top:6px">${aiLbl(c)}</div>`).join('')}<div class="row" style="gap:6px;margin-top:10px"><button class="btn pri sm" data-ok>✓ نفّذ</button><button class="btn sm" data-no>إلغاء</button></div></div>`);
       const box = m.querySelector('#' + id);
-      box.querySelector('[data-no]').onclick = () => { box.querySelector('.row').outerHTML = '<div class="small muted">اتلغى</div>'; };
+      box.querySelector('[data-no]').onclick = () => { box.querySelector('.row').outerHTML = '<div class="small muted">اتلغى</div>'; talk('اتلغى'); };
+      if (acts.every(c => /^open_/.test(c.n))) { const er = acts.map(aiRun).filter(Boolean); if (er.length) { box.querySelector('.row').outerHTML = `<div class="small neg">${esc(er.join(' · '))}</div>`; talk(er.join('، ')); return; } stopRec(); if (window.speechSynthesis) speechSynthesis.cancel(); closeModal(); return; }
+      if (vm) talk('هنفّذ: ' + acts.map(aiLbl).join('، ') + '. أنفّذ؟', () => listen(t => { if (YES.test(t)) box.querySelector('[data-ok]') && box.querySelector('[data-ok]').click(); else if (NO.test(t)) box.querySelector('[data-no]') && box.querySelector('[data-no]').click(); else { talk('قولي أيوه أو لأ'); } }, '🎙️ قولي «أيوه» أو «لأ»'));
       box.querySelector('[data-ok]').onclick = () => {
         const errs = acts.map(aiRun).filter(Boolean);
         box.querySelector('.row').outerHTML = errs.length ? `<div class="small neg">${esc(errs.join(' · '))}</div>` : '<div class="small pos">✓ اتنفّذ</div>';
-        if (!errs.length) { toast('اتنفّذ'); if (acts.some(c => c.n === 'open_client' || c.n === 'review_balance')) closeModal(); else render(); }
+        if (errs.length) talk(errs.join('، ')); else talk('تمام، اتنفّذ');
+        if (!errs.length) { toast('اتنفّذ'); if (acts.some(c => /^open_/.test(c.n) || c.n === 'review_balance')) { stopRec(); closeModal(); } else render(); }
       };
     }
   };
-  const send = () => {
+  function send() {
     let msg = q.value.trim(); if (!msg) return; q.value = '';
     add(`<div class="card pad" style="margin:6px 0;background:var(--bg2,#f3f5f9)">${esc(msg)}</div>`);
     if (pend && !aiParse(msg).intent) msg = pend + ' ' + msg;
     const pl = aiPlan(msg); if (pl.pick || pl.keep || (pl.say && /تاريخ|أنهي|اكتبي اسمه/.test(pl.say))) pend = msg;
-    show(pl); q.focus();
-  };
-  m.querySelector('#ai-go').onclick = send; q.addEventListener('keydown', e => { if (e.key === 'Enter') send(); }); q.focus();
+    show(pl); if (!vm) q.focus();
+  }
+  m.querySelector('#ai-go').onclick = () => { vm = false; send(); }; q.addEventListener('keydown', e => { if (e.key === 'Enter') { vm = false; send(); } });
+  if (AI_SR && opts.voice !== false) { vm = true; setTimeout(() => listen(), 250); } else q.focus();
 }
 /* المساعد الذكي: لصاحب الصلاحية الكاملة بس، وتقدر تفتحه وتقفله من الإعدادات */
 const aiOn = () => !!ME && isFull() && !!LS.get('aiOn', 1);
@@ -9636,7 +9662,7 @@ function aiFabSync() {
   const cur = document.getElementById('ai-fab');
   if (!ME || !D || !aiOn()) { if (cur) cur.remove(); return; }
   if (cur) return;
-  const b = document.createElement('button'); b.id = 'ai-fab'; b.className = 'no-print'; b.setAttribute('aria-label', 'المساعد'); b.textContent = '🤖'; b.onclick = aiOpen; document.body.appendChild(b);
+  const b = document.createElement('button'); b.id = 'ai-fab'; b.className = 'no-print'; b.setAttribute('aria-label', 'المساعد'); b.textContent = '🤖'; b.onclick = () => aiOpen(); document.body.appendChild(b);
 }
 setInterval(aiFabSync, 2000);
 
