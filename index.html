@@ -135,6 +135,11 @@ h2.sec::before{content:"";width:4px;height:16px;border-radius:2px;background:var
 .pos{color:var(--in)}.neg{color:var(--out)}
 .kpi.hl .neg{color:#ffb4ae}
 
+#view{zoom:var(--z,1)}
+.fsrow{display:flex;align-items:center;justify-content:center;gap:12px}.fsrow b{min-width:56px;text-align:center;font-size:18px}
+.ffl{display:grid;gap:6px;max-height:46vh;overflow:auto}
+.ffopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);color:inherit;cursor:pointer}
+.ffopt span{font-size:13px;opacity:.75}.ffopt.on{border-color:var(--tint,#0f2747);box-shadow:0 0 0 2px var(--tint,#0f2747) inset}
 .grptabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff)}
 .grptabs b{font-size:15px}.grptabs .chips{display:flex;flex-wrap:wrap;gap:6px}
 .inctr{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px;font-size:12.5px}
@@ -1556,8 +1561,29 @@ function seedData() {
   };
 }
 const themeIsDark = () => LS.get('theme', '') === 'dark';
+/* حجم الخط ونوعه (بيتحفظ على الجهاز) — الحجم بيكبّر محتوى الصفحة، والخطوط من Google Fonts بتتحمّل لما تتختار */
+const FONTS = [['def', 'الافتراضي', ''], ['ibm', 'IBM Plex Sans Arabic', '"IBM Plex Sans Arabic"'], ['cairo', 'Cairo', '"Cairo"', 'Cairo:wght@400;600;700'], ['tajawal', 'Tajawal', '"Tajawal"', 'Tajawal:wght@400;500;700'], ['almarai', 'Almarai', '"Almarai"', 'Almarai:wght@400;700'], ['kufi', 'Noto Kufi Arabic', '"Noto Kufi Arabic"', 'Noto+Kufi+Arabic:wght@400;600;700'], ['naskh', 'Noto Naskh Arabic', '"Noto Naskh Arabic"', 'Noto+Naskh+Arabic:wght@400;600;700'], ['sys', 'خط الجهاز', 'system-ui,-apple-system,"Segoe UI",Roboto']];
+const lookGet = () => ({ z: Math.min(1.5, Math.max(0.8, +LS.get('fz', 1) || 1)), f: LS.get('ff', 'def') });
+function applyLook() {
+  const { z, f } = lookGet(), F = FONTS.find(x => x[0] === f) || FONTS[0], d = document.documentElement;
+  d.style.setProperty('--z', z);
+  if (F[2]) d.style.setProperty('--font', F[2] + ',"MohammadBold","IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif'); else d.style.removeProperty('--font');
+  if (F[3] && !document.getElementById('ff-' + F[0])) { const l = document.createElement('link'); l.id = 'ff-' + F[0]; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + F[3] + '&display=swap'; document.head.appendChild(l); }
+}
+function lookOpen() {
+  FONTS.forEach(F => { if (F[3] && !document.getElementById('ff-' + F[0])) { const l = document.createElement('link'); l.id = 'ff-' + F[0]; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + F[3] + '&display=swap'; document.head.appendChild(l); } });
+  const paint = () => { const { z, f } = lookGet(); $('#fs-v').textContent = Math.round(z * 100) + '%'; document.querySelectorAll('.ffopt').forEach(b => b.classList.toggle('on', b.dataset.f === f)); };
+  const m = modal(`<h3>🔠 حجم الخط ونوعه</h3>
+    <div class="fsrow"><button type="button" class="btn" data-act="fs-dn" style="font-size:13px">أ −</button><b id="fs-v" class="num">100%</b><button type="button" class="btn" data-act="fs-up" style="font-size:19px">أ +</button><button type="button" class="btn ghost sm" data-act="fs-rs">الافتراضي</button></div>
+    <div class="small muted" style="margin:10px 0 6px">نوع الخط</div>
+    <div class="ffl">${FONTS.map(([k, n, css]) => `<button type="button" class="ffopt" data-act="ff-set" data-f="${k}" style="${css ? 'font-family:' + css + ',sans-serif' : ''}"><b>${esc(n)}</b><span>يومية المكتب ١٢٣٤٥ — مرحبًا بكم</span></button>`).join('')}</div>
+    <div class="small muted" style="margin-top:8px">الإعداد ده على الجهاز ده بس. الخطوط الإضافية محتاجة إنترنت أول مرة.</div>
+    <div class="acts"><button class="btn pri" data-act="mclose">تمام</button></div>`);
+  paint(); m._paint = paint; window._lookPaint = paint;
+}
+const lookSet = (z, f) => { if (z != null) LS.set('fz', Math.round(Math.min(1.5, Math.max(0.8, z)) * 100) / 100); if (f) LS.set('ff', f); applyLook(); if (window._lookPaint) window._lookPaint(); };
 const applyTheme = () => { const d = themeIsDark(); document.documentElement.dataset.theme = d ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0a1626' : '#f9f9fb'; };
-try { applyTheme(); } catch (e) { }
+try { applyTheme(); applyLook(); } catch (e) { }
 /* التخزين على الجهاز: قاعدة IndexedDB (مساحة واسعة) بدل localStorage المحدودة بـ 5 ميجا على الآيفون */
 const IDB = {
   _p: null,
@@ -1881,7 +1907,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261204-160000';
+const BUILD = '20261204-171500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2246,6 +2272,7 @@ function renderShell() {
       <div class="sp"></div>
       <div id="sync" class="sync"></div>
       <button class="themebtn hcbtn" data-act="calc-open" title="آلة حاسبة" aria-label="آلة حاسبة"><svg class="hc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" fill="currentColor" stroke="none" opacity=".85"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="13" r="1.05"/><circle cx="12" cy="13" r="1.05"/><circle cx="15.5" cy="13" r="1.05"/><circle cx="8.5" cy="16.5" r="1.05"/><circle cx="12" cy="16.5" r="1.05"/><circle cx="15.5" cy="16.5" r="1.05"/><circle cx="8.5" cy="19.5" r=".01"/></g></svg></button>
+      <button class="themebtn" data-act="look-open" title="حجم الخط ونوعه" aria-label="حجم الخط ونوعه"><b style="font-size:15px;letter-spacing:0">Aa</b></button>
       <button class="themebtn" data-act="theme-toggle" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع الداكن">${themeIsDark() ? '☀️' : '🌙'}</button>
       <button class="me meh" data-act="user-menu" title="${esc(ME.name)}" aria-label="حسابي"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor" opacity=".16"/><circle cx="20" cy="15.5" r="6.6" fill="currentColor"/><path d="M6.8 33.2c1.6-6.5 7-9.9 13.2-9.9s11.6 3.4 13.2 9.9A19.9 19.9 0 0 1 20 40a19.9 19.9 0 0 1-13.2-6.8z" fill="currentColor"/></svg></button>
     </header>
@@ -2298,16 +2325,16 @@ function pgBack(vw, r) {
   vw.insertAdjacentHTML('afterbegin', `<button type="button" class="gls pgbk no-print" data-act="pg-back" title="رجوع" aria-label="رجوع"><i>↩️</i></button>`);
 }
 /* سكاشن بتجمّع شاشات في شاشة واحدة بتابات */
-const GRP = { books: ['الخزينة والعهد واليومية', [['accounts', 'الخزينة والعهد'], ['journal', 'اليومية']]],
+const GRP = { books: ['الخزينة والعهد واليومية', [['review', 'مراجعة الاعتماد'], ['accounts', 'الخزينة والعهد'], ['journal', 'اليومية']]],
   cmatch: ['مراجعة ومطابقة العملاء', [['dups', 'مراجعة التكرار'], ['recon', 'المطابقة مع اليومية']]],
   office: ['حسابات المكتب', [['reports', 'التقارير'], ['analytics', 'التحليلات المالية']]] };
-const grpOk = n => n === 'accounts' || n === 'journal' ? isPriv() : n === 'dups' || n === 'reports' ? isPriv() && !isSup() : isFull();
+const grpOk = n => n === 'accounts' || n === 'journal' || n === 'review' ? isPriv() : n === 'dups' || n === 'reports' ? isPriv() && !isSup() : isFull();
 const grpOf = n => Object.keys(GRP).find(k => GRP[k][1].some(t => t[0] === n));
 function grpWrap(fn, r, vw) {
   const k = grpOf(r.name); if (!k) return fn(r, vw);
   const T = GRP[k][1].filter(t => grpOk(t[0]));
   if (T.length < 2) return fn(r, vw);
-  vw.innerHTML = `<div class="grptabs no-print"><b>${GRP[k][0]}</b><div class="chips">${T.map(([n, l]) => `<button type="button" class="chip ${n === r.name ? 'on' : ''}" data-act="go" data-h="${n}">${l}</button>`).join('')}</div></div><div id="grp-b"></div>`;
+  vw.innerHTML = `<div class="grptabs no-print"><b>${GRP[k][0]}</b><div class="chips">${T.map(([n, l]) => `<button type="button" class="chip ${n === r.name ? 'on' : ''}" data-act="go" data-h="${n}">${l}${n === 'review' && queueTxs().length ? ` <span class="cnt">${queueTxs().length}</span>` : ''}</button>`).join('')}</div></div><div id="grp-b"></div>`;
   return fn(r, vw.querySelector('#grp-b'));
 }
 function render() {
@@ -6039,7 +6066,7 @@ function vSettings(r, el) {
     <p class="small muted" style="margin-top:8px">${editCodeSet() ? '✅ مفعّل: أي حركة تاريخها قبل اليوم (من أي عضو، حتى الأدمن) لا تُعدَّل ولا يتغيّر تصنيفها ولا تتحوّل إلا بإدخال الكود. حركات اليوم تتعدّل عادي.' : '⚠️ لم يُحدَّد كود بعد، فالتعديل حاليًا بدون كود. حدّد كودًا ليُقفل تعديل الأيام السابقة.'}</p></div>`);
   if (isFull() && crmCfg()) push('sec', `<h2 class="sec">رمز الإدارة لقاعدة البيانات</h2><div class="card pad"><div class="row wrap"><input class="inp ltr" id="ca-new" type="password" autocomplete="off" placeholder="${LS.get('crmAdmin', '') ? 'رمز جديد (يستبدل المحفوظ)' : 'اكتب رمز الإدارة (CRM_ADMIN)'}" style="max-width:240px"><button class="btn pri" data-act="crmadm-save">حفظ الرمز</button><button class="btn" data-act="crmadm-reset">🔄 نسيت الرمز؟ استبدال</button>${LS.get('crmAdmin', '') ? `<button class="btn" data-act="crmadm-clear">مسح من الجهاز</button>` : ''}</div>
     <p class="small muted" style="margin-top:8px">${LS.get('crmAdmin', '') ? '✅ محفوظ على هذا الجهاز بس. لو غيّرتِ CRM_ADMIN جوه السكربت، اكتبي نفس القيمة الجديدة هنا.' : '⚠️ مش محفوظ على الجهاز ده، وهيتطلب منك عند حفظ صلاحيات الباسوردات.'} الرمز نفسه متخزّن في كود الـ Apps Script؛ التغيير من هنا بيحدّث نسخة الجهاز بعد التأكد من مطابقته للسكربت.</p></div>`);
-  if (isFull()) push('log', `<h2 class="sec">سجل التعديلات</h2><p class="small muted" style="margin:0 0 10px">كل إضافة وتعديل وحذف اتسجّل في الشيت: مين عمله وإمتى، وقبل التعديل كان إيه وبعده بقى إيه.</p><div id="log-box">${logShell()}</div>`);
+  if (isFull()) push('log', `<div class="ct-h"><h2>سجل التعديلات</h2>${colBtn('slog', 0)}</div>${colOpen('slog', 0) ? `<p class="small muted" style="margin:0 0 10px">كل إضافة وتعديل وحذف اتسجّل في الشيت: مين عمله وإمتى، وقبل التعديل كان إيه وبعده بقى إيه.</p><div id="log-box">${logShell()}</div>` : ''}`);
   if (isFull()) push('bk', `<h2 class="sec">النسخ الاحتياطي</h2><div class="card pad"><div class="row wrap">
       <button class="btn" data-act="bk-export">${icon('download', 17)} تنزيل نسخة احتياطية</button>
       ${isPriv() ? `<button class="btn" data-act="j-export-all">${icon('download', 17)} تصدير كل الحركات (Excel)</button>${isSup() ? '' : `<button class="btn" data-act="cl-export">${icon('download', 17)} تصدير العملاء (Excel)</button>`}` : ''}
@@ -6061,10 +6088,10 @@ function vSettings(r, el) {
   const GENSET = new Set([...GEN, 'ntl']), argK = GENSET.has(r.arg) ? 'gen' : r.arg;
   const CATS = [['gen', 'إعدادات التطبيق', 'sliders', 'حسابي · التنبيهات · المظهر · الأمان (الخروج التلقائي وأكواد الحذف والتعديل) · الاتصال بالشيت · التذكير · ترحيل الإكسيل · النسخ الاحتياطي · سجل التعديلات والإشعارات'], ['team', 'الفريق والصلاحيات', 'users', 'إضافة وتعديل وحذف الزملاء ومين يسجّل وارد'],
     ['lists', 'القوائم', 'list', 'البنود وأنواع الرسوم والأماكن'], ['hr', 'الموارد البشرية HR', 'users', 'الحضور والإجازات والسلف والتقييم والمسحوبات']].filter(c => secs[c[0]]);
-  if (argK && secs[argK]) { el.innerHTML = `<div class="row" style="margin-bottom:6px"><a href="#settings" class="btn ghost sm"><span class="bkx">↩️</span> الإعدادات</a></div><h1 class="pg">${CATS.find(c => c[0] === argK)[1]}</h1>` + (argK === 'gen' ? secs.gen : secs[argK].replace(/<h2 class="sec">(القوائم|كود الحذف|كود التعديل)<\/h2>/, '')); if (argK === 'gen' && secs.log || argK === 'log') setTimeout(logLoad, 0); return; }
+  if (argK && secs[argK]) { el.innerHTML = `<div class="row" style="margin-bottom:6px"><a href="#settings" class="btn ghost sm"><span class="bkx">↩️</span> الإعدادات</a></div><h1 class="pg">${CATS.find(c => c[0] === argK)[1]}</h1>` + (argK === 'gen' ? secs.gen : secs[argK].replace(/<h2 class="sec">(القوائم|كود الحذف|كود التعديل)<\/h2>/, '')); if ((argK === 'gen' && secs.log || argK === 'log') && colOpen('slog', 0)) setTimeout(logLoad, 0); return; }
   el.innerHTML = `<h1 class="pg">الإعدادات</h1>${FAILED.length ? `<div class="note err" style="margin-bottom:10px">${icon('alert', 18)}<div>${FAILED.length} عملية لم تُحفظ على الشيت. <a href="#settings/conn">التفاصيل</a></div></div>` : ''}
     <div class="setcats">${CATS.map(([k, l, i, d]) => `<div class="setcat" data-act="go" data-h="settings/${k}">${appic(k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}
-    ${[...(isPriv() ? [['accounts', 'الخزينة والعهد واليومية', 'الأرصدة وحركات العهد وكل الحركات والبحث والتصدير'], ['review', 'مراجعة الاعتماد', 'المعتمد وبانتظار الاعتماد']] : []), ...(isPriv() && !isSup() ? [['reports', 'حسابات المكتب', 'التقارير وملخصات الفترات' + (isFull() ? ' والتحليلات المالية' : '')]] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
+    ${[...(isPriv() ? [['review', 'الخزينة والعهد واليومية', 'مراجعة الاعتماد · الخزينة والعهد · اليومية']] : []), ...(isPriv() && !isSup() ? [['reports', 'حسابات المكتب', 'التقارير وملخصات الفترات' + (isFull() ? ' والتحليلات المالية' : '')]] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
     <div style="text-align:center;margin-top:18px">${canInstallUI() ? `<button class="btn pri sm" data-act="pwa-install" style="margin-inline-end:8px">${icon('download', 15)} تثبيت التطبيق على هذا الجهاز</button>` : ''}<button class="btn sm" data-act="app-update">${icon('sync', 15)} تحديث البرنامج لآخر نسخة</button>
     <p class="small muted" style="margin-top:8px">إصدار التطبيق ${APP_VER} · ${BUILD}</p></div>`;
 }
@@ -6880,7 +6907,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-160000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-171500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -8336,6 +8363,7 @@ async function crmRepPrint(p, cos, opt, onlyCo) {
   if (p.note) info.push(['ملاحظات', esc(p.note)]);
   printDoc({ title: 'تقرير بيانات العميل', info, body, file: 'تقرير ' + (onlyCo && cos[0] ? cos[0].name : p.name) + '_' + today() });
 }
+Object.assign(ACT, { 'look-open': () => lookOpen(), 'fs-up': () => lookSet(lookGet().z + 0.1), 'fs-dn': () => lookSet(lookGet().z - 0.1), 'fs-rs': () => lookSet(1, 'def'), 'ff-set': el => lookSet(null, el.dataset.f) });
 Object.assign(ACT, { 'crm-rep': el => crmRepOpen(el.dataset.id), 'crm-rep-co': el => { const c = CRM.c[el.dataset.id]; if (c) crmRepOpen(c.pid, c.id); } });
 
 
@@ -9285,6 +9313,7 @@ Object.assign(ACT, {
   'cr-print': el => { FUV.v = 'st'; go('client/' + el.dataset.c); setTimeout(() => ACT.print(), 700); }   // الطباعة من عرض «كشف الحساب»
 });
 const TIPS = {
+  'look-open': ['حجم الخط ونوعه', 'تكبير وتصغير الخط واختيار نوع الخط.'],
   'col-tog': ['طي / فرد', 'يلمّ القسم ده أو يفرده عشان توفري مساحة'],
   'cc-pick': ['تصنيف الحساب', 'تحديد إن حساب العميل مظبوط أو محتاج مراجعة، وتقدري تفلتري بيه في صفحة العملاء'],
   'client-edit': ['تعديل العميل', 'تعديل الاسم والموبايل والبيانات الأساسية للعميل.'],
