@@ -1791,28 +1791,30 @@ function calc() {
   D.accounts.forEach(a => acc[a.id] = { bal: 0, inM: 0, outM: 0, n: 0, last: '' });
   const ms = monthStart(today());
   const ca = id => cli[id] || (cli[id] = { opening: 0, paid: 0, refund: 0, fees: 0, ops: 0, chg: 0, absorbed: 0, n: 0, last: '' });
+  const CB = cbAll();
   const A_ = id => acc[id] || (acc[id] = { bal: 0, inM: 0, outM: 0, n: 0, last: '' });
   for (const t of activeTx()) {
     const a = +t.amount || 0, cid = t.clientId ? resCid(t.clientId) : '';   // العميل المدموج يتحسب على العميل الأساسي
     const inA = (id) => { if (!id) return; const x = A_(id); x.bal += a; if (isPend(t)) x.pend = (x.pend || 0) + a; x.n++; if (t.date >= ms) x.inM += a; if (t.date > x.last) x.last = t.date; };
     const outA = (id) => { if (!id) return; const x = A_(id); x.bal -= a; if (isPend(t)) x.pend = (x.pend || 0) - a; x.n++; if (t.date >= ms) x.outM += a; if (t.date > x.last) x.last = t.date; };
-    const cx = (isXL(t) && !xlInBal(t)) ? () => ({}) : ca;   // حركات الإكسيل لا تدخل في رصيد العميل (المدفوعات القديمة لم تكن مربوطة بالعملاء)
+    const cx = ((isXL(t) && !xlInBal(t)) || (cid && CB[cid] && t.date < CB[cid].d)) ? () => ({}) : ca;   // قبل نقطة الحساب الجديد: لا يدخل في رصيد العميل   // حركات الإكسيل لا تدخل في رصيد العميل (المدفوعات القديمة لم تكن مربوطة بالعملاء)
     switch (t.type) {
       case 'IN_CLIENT': inA(t.toAcc); if (cid) cx(cid).paid += a; break;
       case 'IN_OWNER': if (ownSrc(t)) outA(t.fromAcc); inA(t.toAcc); break;   // الوارد من أ. محمود يُخصم من الخزينة التي سُحب منها
       case 'TRANSFER': outA(t.fromAcc); inA(t.toAcc); break;
-      case 'GOV_FEE': outA(t.fromAcc); if (cid) { if (isExcl(t)) ca(cid).absorbed += a; else cx(cid).fees += a; } break;
-      case 'OP_EXP': outA(t.fromAcc); if (cid) { if (isExcl(t)) ca(cid).absorbed += a; else cx(cid).ops += a; } break;
+      case 'GOV_FEE': outA(t.fromAcc); if (cid) { if (isExcl(t)) { if (!(CB[cid] && t.date < CB[cid].d)) ca(cid).absorbed += a; } else cx(cid).fees += a; } break;
+      case 'OP_EXP': outA(t.fromAcc); if (cid) { if (isExcl(t)) { if (!(CB[cid] && t.date < CB[cid].d)) ca(cid).absorbed += a; } else cx(cid).ops += a; } break;
       case 'OFFICE_EXP': case 'OUT_OWNER': case 'PERSONAL': outA(t.fromAcc); break;
       case 'FEE': if (cid) cx(cid).chg += a; break;
       case 'TAXC': break;   // مطالبة ضرائب: تظهر في كشف الحساب وتُتابَع من التحصيل، ولا تغيّر الرصيد
       case 'CLIENT_REFUND': outA(t.fromAcc); if (cid) cx(cid).refund += a; break;
-      case 'OPENING': if (t.toAcc) { const x = A_(t.toAcc); x.bal += a; x.n++; if (t.date > x.last) x.last = t.date; } if (cid) ca(cid).opening += a; break;
+      case 'OPENING': if (t.toAcc) { const x = A_(t.toAcc); x.bal += a; x.n++; if (t.date > x.last) x.last = t.date; } if (cid && !(CB[cid] && t.date < CB[cid].d)) ca(cid).opening += a; break;
     }
     if (cid) { const c = ca(cid); c.n++; if (t.date > c.last) c.last = t.date; }
     if (t.category) { const k = t.type + '|' + t.category; usage[k] = (usage[k] || 0) + 1; }
     if (t.place) usage['P|' + t.place] = (usage['P|' + t.place] || 0) + 1;
   }
+  Object.entries(CB).forEach(([id, b]) => { if (D.clients[id]) ca(id).opening += +b.bal || 0; });
   /* الرصيد الرسمي للعميل = رصيد المحاسب الذكي حتى SA_CUTOFF + حركات البرنامج بعده */
   const sab = (SEED.sa || []).length ? saBalances() : {};
   Object.keys(sab).forEach(id => { if (D.clients[id]) ca(id); });
@@ -1822,7 +1824,7 @@ function calc() {
     const a = +t.amount || 0, d = (t.type === 'IN_CLIENT' || t.type === 'OPENING') ? a : (['GOV_FEE', 'OP_EXP', 'FEE', 'CLIENT_REFUND'].includes(t.type) ? -a : 0), cid = resCid(t.clientId);
     if (d && cli[cid]) cli[cid].post += d;
   }
-  Object.entries(cli).forEach(([id, c]) => c.bal = Object.keys(sab).length ? r2((sab[id] || 0) + c.post) : c.appBal);
+  Object.entries(cli).forEach(([id, c]) => c.bal = (Object.keys(sab).length && !CB[id]) ? r2((sab[id] || 0) + c.post) : c.appBal);
   _calc = { acc, cli, usage };
   _calcVer = VER;
   return _calc;
@@ -1969,7 +1971,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261205-020000';
+const BUILD = '20261205-040000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3729,10 +3731,43 @@ function vClients(r, el) {
     ${arr.length > CJ.limit ? `<div class="totbar"><button class="btn sm" data-act="cj-more">عرض المزيد (${arr.length - CJ.limit})</button></div>` : ''}</div>`;
 }
 
-function clientStatement(id, incl) {
-  const txs = activeTx().filter(t => t.clientId && resCid(t.clientId) === id && !(t.type === 'TAXC' && (t.stage === TAX_OFF || !taxSeen(t)))).sort(byOld);
-  let bal = 0;
-  return txs.map(t => {
+/* ===== نقطة الحساب الجديد: ما قبل تاريخها حساب قديم مُصفّى، والكشف يبدأ منها برصيد مرحَّل ===== */
+let _cbV = -1, _cbM = null;
+function cbAll() { if (_cbM && _cbV === VER) return _cbM; const o = {}; hrAll('cb_').forEach(r => { if (r.c && r.d) o[r.c] = r; }); _cbV = VER; return (_cbM = o); }
+const cbGet = id => cbAll()[resCid(id)] || null;
+function cbOpen(id) {
+  id = resCid(id); const c = D.clients[id]; if (!c || !isFull()) return;
+  const cur = cbGet(id), d0 = cur ? cur.d : today();
+  const sug = d => { const L = clientStatement(id, false, true).filter(x => x.t.date < d); return L.length ? L[L.length - 1].bal : 0; };
+  const b0 = cur ? +cur.bal : sug(d0);
+  const m = modal(`<h3>📍 نقطة حساب جديد</h3><p style="margin:0 0 8px"><b>${esc(c.name)}</b></p>
+    <div class="note info">${icon('info', 18)}<div>كل ما قبل التاريخ ده يعتبر حساب قديم مُصفّى (بيفضل محفوظ ومش بيتمسح)، والكشف والرصيد وإرسال العميل بيبدأوا من التاريخ ده برصيد مرحَّل.</div></div>
+    ${fld('تاريخ بداية الحساب الجديد', `<input id="cb-d" type="date" class="inp" value="${esc(d0)}">`)}
+    <div class="note warn" id="cb-s" style="margin:8px 0"></div>
+    ${fld('الرصيد المرحَّل', `<div class="row" style="gap:8px"><select id="cb-k" class="inp" style="width:auto"><option value="-1" ${b0 < 0 ? 'selected' : ''}>عليه (مدين)</option><option value="1" ${b0 >= 0 ? 'selected' : ''}>له (دائن)</option></select><input id="cb-b" type="number" step="0.01" class="inp ltr grow" value="${Math.abs(b0)}"></div>`, { help: 'اكتبي الرصيد اللي بيتراحل من الحساب القديم (من كشف المحاسب الذكي لو ده المعتمد). صفر = حساب جديد من الصفر.' })}
+    ${fld('ملاحظة', `<input id="cb-n" class="inp" value="${esc(cur ? cur.n || '' : '')}" placeholder="مثال: تصفية الحساب القديم">`)}
+    <div class="acts"><button class="btn pri" id="cb-ok">حفظ النقطة</button>${cur ? '<button class="btn danger" id="cb-del">إلغاء النقطة</button>' : ''}<button class="btn" data-act="mclose">إغلاق</button></div>`);
+  const hint = () => { const d = m.querySelector('#cb-d').value, s = sug(d); m.querySelector('#cb-s').innerHTML = `رصيد البرنامج قبل ${esc(dF(d))}: <b class="num">${fmt(Math.abs(s))}</b> ${s < 0 ? 'عليه' : s > 0 ? 'له' : '(صفر)'} <button class="btn sm" id="cb-use" type="button">استخدامه</button>`; m.querySelector('#cb-use').onclick = () => { m.querySelector('#cb-k').value = s < 0 ? '-1' : '1'; m.querySelector('#cb-b').value = Math.abs(s); }; };
+  hint(); m.querySelector('#cb-d').onchange = hint;
+  m.querySelector('#cb-ok').onclick = () => {
+    const d = m.querySelector('#cb-d').value; if (!d) return toast('اختاري التاريخ', 'err');
+    const bal = r2((+m.querySelector('#cb-k').value) * Math.abs(+m.querySelector('#cb-b').value || 0));
+    hrPut({ ['hr_cb_' + id]: { c: id, d, bal, n: m.querySelector('#cb-n').value.trim(), by: ME.id, at: nowIso() } });
+    closeModal(); toast('اتحفظت النقطة — الكشف بيبدأ من ' + dF(d)); render();
+  };
+  const dl = m.querySelector('#cb-del'); if (dl) dl.onclick = async () => { if (!(await ask('إلغاء النقطة؟ الكشف هيرجع يعرض الحساب كله من الأول.'))) return; hrPut({ ['hr_cb_' + id]: { c: id, del: 1 } }); closeModal(); toast('اتلغت النقطة'); render(); };
+}
+function cbBanner(c) {
+  const b = cbGet(c.id); if (!b) return '';
+  const v = +b.bal || 0;
+  return `<div class="note info no-print" style="margin:8px 0">${icon('info', 18)}<div>📍 الحساب الجديد بيبدأ من <b class="num">${esc(dF(b.d))}</b> برصيد مرحَّل <b class="num ${v < 0 ? 'neg' : ''}">${fmt(Math.abs(v))}</b> ${v < 0 ? 'عليه' : v > 0 ? 'له' : '(صفر)'}${b.n ? ' — ' + esc(b.n) : ''}. الحساب القديم محفوظ ومش ظاهر هنا. ${isFull() ? `<button class="btn sm" data-act="cb-open" data-id="${esc(c.id)}">تعديل</button>` : ''}</div></div>`;
+}
+function clientStatement(id, incl, full) {
+  const cb = full ? null : cbGet(id);
+  const txs = activeTx().filter(t => t.clientId && resCid(t.clientId) === id && !(t.type === 'TAXC' && (t.stage === TAX_OFF || !taxSeen(t))) && (!cb || t.date >= cb.d)).sort(byOld);
+  let bal = 0; const head = [];
+  if (cb) { bal = r2(+cb.bal || 0); head.push({ t: { id: 'CB-' + id, type: 'OPENING', date: cb.d, amount: Math.abs(bal), clientId: id, category: '', description: 'رصيد مرحّل من الحساب السابق', cb: 1 }, cr: bal > 0 ? bal : 0, dr: bal < 0 ? -bal : 0, bal }); }
+  return head.concat(txs.map(t => {
     const a = +t.amount || 0;
     if (isExcl(t)) return incl ? { t, cr: 0, dr: a, bal, x: 1 } : null;
     let cr = 0, dr = 0;
@@ -3741,7 +3776,7 @@ function clientStatement(id, incl) {
     if (t.type === 'FEE' && a < 0) { cr = -a; dr = 0; }   // خصم للعميل (إغلاق الحساب)
     if (!isXL(t) || xlInBal(t)) bal = r2(bal + cr - dr);
     return { t, cr, dr, bal };
-  }).filter(Boolean);
+  }).filter(Boolean));
 }
 const CST = { id: '', from: '', to: '', kind: 'all', q: '', per: 'all', ord: 'desc', pord: 'asc', src: true, typ: true, sel: new Set(), selOn: false, vis: [] };   // ord = ترتيب العرض، pord = ترتيب الطباعة والإرسال
 const ST_KINDS = [['all', 'الكل'], ['pay', 'المدفوعات'], ['fee', 'الأتعاب'], ['tax', 'مطالبات الضرائب'], ['gov', 'الرسوم'], ['exp', 'المصروفات']];
@@ -4592,7 +4627,7 @@ function vClient(r, el) {
   const showBal = !kindOn && !qk && !mineOnly;
   const before = st.filter(x => CST.from && x.t.date < CST.from), openBal = before.length ? before[before.length - 1].bal : 0;
   const openRow = showBal && !!CST.from && before.length > 0;
-  const P = rows.reduce((o, { t, cr, dr }) => { o.cr += cr; o.dr += dr; const k = stKind(t); if (k === 'pay' || (k === 'open' && cr)) o.paid += cr; else if (k === 'fee') o.fee += dr - cr; else if (k === 'gov') o.gov += dr; else o.exp += dr; return o; }, { cr: 0, dr: 0, paid: 0, fee: 0, gov: 0, exp: 0 });
+  const P = rows.reduce((o, { t, cr, dr }) => { o.cr += cr; o.dr += dr; const k = stKind(t); if (k === 'open' && t.cb) { } else if (k === 'pay' || (k === 'open' && cr)) o.paid += cr; else if (k === 'fee') o.fee += dr - cr; else if (k === 'gov') o.gov += dr; else o.exp += dr; return o; }, { cr: 0, dr: 0, paid: 0, fee: 0, gov: 0, exp: 0 });
   const endBal = showBal ? (rows.length ? rows[rows.length - 1].bal : openBal) : r2(P.cr - P.dr);
   const filtered = !!(CST.from || CST.to || kindOn || qk);
   const fDesc = [CST.from || CST.to ? `الفترة ${CST.from || 'البداية'} إلى ${CST.to || today()}` : '', kindOn ? 'النوع: ' + ST_KINDS.find(x => x[0] === CST.kind)[1] : '', qk ? 'بحث: ' + CST.q : ''].filter(Boolean).join(' · ');
@@ -4633,6 +4668,7 @@ function vClient(r, el) {
     </div>
     ${billCard(c)}
     ${cvSwitch(c)}
+    ${cbBanner(c)}
     <div class="card sumrow">
       <div><small>💰 المدفوع</small><b class="pos">${fmt(P.paid)}</b></div>
       <div><small>💼 الأتعاب</small><b style="color:#0f766e">${fmt(P.fee)}</b></div>
@@ -4640,7 +4676,7 @@ function vClient(r, el) {
       <div><small>🚗 المصروفات</small><b>${fmt(P.exp)}</b></div>
       <div class="bal ${endBal < -0.004 ? 'neg' : ''}"><small>${showBal ? (endBal < -0.004 ? '⚠️ عليه' : '✅ له') : (endBal < -0.004 ? 'صافي الفلتر (عليه)' : 'صافي الفلتر (له)')}</small><b class="${endBal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(endBal))}</b></div>
     </div>
-    ${isFull() ? `<div class="row wrap no-print" style="gap:8px;margin:0 0 10px"><button class="btn sm" data-act="go" data-h="crev/${esc(c.id)}">🧮 مراجعة الرصيد</button><button class="btn sm" data-act="cl-close" data-id="${esc(c.id)}">🔒 إغلاق الحساب</button></div>` : ''}
+    ${isFull() ? `<div class="row wrap no-print" style="gap:8px;margin:0 0 10px"><button class="btn sm" data-act="go" data-h="crev/${esc(c.id)}">🧮 مراجعة الرصيد</button><button class="btn sm" data-act="cl-close" data-id="${esc(c.id)}">🔒 إغلاق الحساب</button><button class="btn sm" data-act="cb-open" data-id="${esc(c.id)}">📍 نقطة حساب جديد</button></div>` : ''}
     ${exN.length ? `<div class="card sx-sum no-print"><div><small>🟥 مجموع المستبعد (${exN.length} حركة)</small><b class="num">${fmt(exSum)}</b></div><div><small>الرصيد قبل الاستبعاد</small><b class="num ${endBal - exSum < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(r2(endBal - exSum)))}${endBal - exSum < -0.004 ? ' عليه' : ' له'}</b></div><div class="bal"><small>الرصيد بعد الاستبعاد</small><b class="num ${endBal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(endBal))}${endBal < -0.004 ? ' عليه' : ' له'}</b></div><p class="small muted">المستبعد بيتحمّله المكتب: بيتحسب مصروف عمومي على المكتب ويتخصم من الأرباح، ومش بيظهر في كشف العميل ولا الطباعة.</p></div>` : ''}
     ${stAddBar(c, types)}
     ${clientApBlock(c)}
@@ -6759,7 +6795,7 @@ const ACT = {
     const c = D.clients[F.clientId]; c.phone = n; c.updatedAt = nowIso();
     queue('saveClient', { client: c }); changed(); toast('تم حفظ رقم العميل'); rerenderForm();
   },
-  tx: el => txDetails(el.dataset.id),
+  tx: el => String(el.dataset.id).startsWith('CB-') ? cbOpen(String(el.dataset.id).slice(3)) : txDetails(el.dataset.id),
   'tx-edit': async el => { const t = D.txs[el.dataset.id]; if (t && !(await editGate(t))) return; closeModal(); F = null; go('entry/edit/' + el.dataset.id); },
   'tx-del': el => {
     const t = D.txs[el.dataset.id];
@@ -7399,7 +7435,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-020000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-040000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -9868,6 +9904,7 @@ Object.assign(ACT, {
 });
 Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
+  'cb-open': el => cbOpen(el.dataset.id),
   'cr-tog': el => { CR.open[el.dataset.k] = CR.open[el.dataset.k] ? 0 : 1; render(); },
   'cr-more': () => { CR.lim += 80; render(); },
   'cr-sax': () => saxFetch(),
@@ -9903,6 +9940,7 @@ const TIPS = {
   'rc-bulk': ['تصحيح الكل', 'تصحيح كل الحالات الأكيدة في القسم ده مرة واحدة.'],
   'rc-merge': ['دمج', 'دمج الاسمين في عميل واحد بكل حركاتهم.'],
   'rc-imp': ['ترحيل الصف', 'إضافة صف الإكسيل الناقص لليومية بتاريخه.'],
+  'cb-open': ['نقطة حساب جديد', 'تحديد تاريخ بداية حساب جديد للعميل برصيد مرحَّل؛ الكشف والإرسال يبدأوا منه، والحساب القديم يفضل محفوظ.'],
   'cl-close': ['إغلاق الحساب', 'يقفل حساب العميل على صفر: الرصيد الباقي له يتحسب أتعاب للمكتب، والباقي عليه يتحسب خصم للعميل.'],
   'cr-apply': ['تنزيل المختار', 'الحركات اللي اخترتيها تنزل في حساب العميل، وكل حركة بتاريخها.'],
   'cr-ignsel': ['تجاهل', 'الحركات المختارة مش محتاجة تنزل، ومش هتظهر تاني في المراجعة.'],
