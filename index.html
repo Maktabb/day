@@ -1940,7 +1940,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261204-213000';
+const BUILD = '20261204-220000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2291,7 +2291,6 @@ function navItems() {
     ...(canTab('deliver') ? [['deliver', 'التسليم', 'archive']] : []),
     ...(canTab('crm') ? [['crm', 'قاعدة البيانات', 'users']] : []),
     ...(canTab('taxes') ? [['taxes', 'الضرائب', 'list']] : []),
-    ...(canTab('formation') ? [['formation', 'مشاريع التأسيس', 'archive']] : []),
     ...(canTab('work') ? [['work', 'الملفات الشغالة', 'list']] : []),
     ...(priv ? [] : [['journal', 'حركاتي', 'list'], ['accounts', 'عهدتي', 'wallet']]),
     ...(!isFull() && canTab('incadd') ? [['incent', 'الحوافز', 'star']] : []),
@@ -2317,7 +2316,7 @@ function renderShell() {
 }
 function paintNav() {
   const r = route().name;
-  const on = h => (r === h || (h === 'clients' && r === 'client') || (h === 'accounts' && r === 'account') || (h === 'settings' && isPriv() && ['journal', 'accounts', 'account', 'review', 'reports', 'analytics', 'dups', 'recon', 'office'].includes(r))) ? 'on' : '';
+  const on = h => (r === h || (h === 'clients' && r === 'client') || (h === 'accounts' && r === 'account') || (h === 'settings' && isPriv() && ['journal', 'accounts', 'account', 'review', 'reports', 'analytics', 'dups', 'recon', 'office', 'formation'].includes(r))) ? 'on' : '';
   $('#side').innerHTML = `<a class="cta" href="#entry">${icon('plus', 18, 2.2)} حركة جديدة</a>` +
     navItems().map(([h, l, i]) => `<a href="#${h}" class="${on(h)}">${appic(h, 28, h === 'accounts' && !isPriv() ? '👛' : '')} ${l}${h === 'review' && queueTxs().length ? ` <span class="cnt">${queueTxs().length}</span>` : ''}${h === 'tasks' && tkMyOpen().length ? ` <span class="cnt">${tkMyOpen().length}</span>` : ''}${h === 'collect' && collBadge().tot ? ` <span class="cnt" title="المطلوب تحصيله">${fmt(collBadge().tot)}</span>` : ''}</a>`).join('') +
     `<hr><a href="#" data-act="logout">${appic('logout', 28)} تسجيل الخروج</a>`;
@@ -2326,7 +2325,7 @@ function paintNav() {
     ${isPriv() ? `<a href="#tasks" class="${on('tasks')}"><i class="ne">${EMO.tasks || '✅'}</i>المهام</a>` : `<a href="#journal" class="${on('journal')}"><i class="ne">${EMO.journal}</i>حركاتي</a>`}
     <a href="#entry" class="plus ${on('entry')}"><span>${icon('plus', 24, 2.4)}</span>حركة</a>
     ${isPriv() ? `<a href="#clients" class="${on('clients')}"><i class="ne">${EMO.clients}</i>العملاء</a>` : `<a href="#account/${myAcc()}" class="${on('accounts')}"><i class="ne">👛</i>عهدتي</a>`}
-    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'incent', 'office'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
+    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'incent', 'office', 'formation'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || 'home');
@@ -2376,6 +2375,7 @@ function render() {
   paintNav();
   const r = route();
   if (r.name === 'reports' || r.name === 'analytics') return go('office');
+  if (r.name === 'taxes' || r.name === 'work') return go('home');
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
     account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, office: vOffice, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
@@ -3726,8 +3726,8 @@ function csPeriod(p) {
 }
 const stDesc = (t, c) => { let d = String(t.description || '').trim(); [c.name, ...(c.aliases || '').split('|')].filter(Boolean).forEach(n => { if (d.startsWith(n + ' — ')) d = d.slice(n.length + 3).trim(); else if (d === n) d = ''; }); return d === t.category ? '' : d; };
 /* من يرى تابَي التحصيل والتسليم: الصلاحية الكاملة دائمًا، وغيرها حسب التحديد لكل شخص (الافتراضي: المشرف نعم والمحاسب لا) */
-const TABS = [['tasks', 'المهام'], ['collect', 'التحصيل'], ['deliver', 'التسليم والاستلام'], ['crm', 'قاعدة البيانات'], ['taxes', 'الضرائب'], ['formation', 'مشاريع التأسيس'], ['work', 'الملفات الشغالة']];
-const canTab = (k, u) => { u = u || ME; if (!u) return false; if (u.role === 'full') return true; const L = (D.lists || {}).tabAcc || []; if (L.includes('u:' + u.id + ':v1')) return L.includes('u:' + u.id + ':' + k); return k === 'tasks' || (u.role === 'sup' && !['tax', 'addtask', 'sec', 'bal', 'out', 'attin', 'attout', 'incadd', 'crm', 'taxes', 'formation', 'work'].includes(k)); };
+const TABS = [['tasks', 'المهام'], ['collect', 'التحصيل'], ['deliver', 'التسليم والاستلام'], ['crm', 'قاعدة البيانات'], ['formation', 'مشاريع التأسيس']];
+const canTab = (k, u) => { u = u || ME; if (!u) return false; if (k === 'taxes' || k === 'work') return false; if (u.role === 'full') return true; const L = (D.lists || {}).tabAcc || []; if (L.includes('u:' + u.id + ':v1')) return L.includes('u:' + u.id + ':' + k); return k === 'tasks' || (u.role === 'sup' && !['tax', 'addtask', 'sec', 'bal', 'out', 'attin', 'attout', 'incadd', 'crm', 'taxes', 'formation', 'work'].includes(k)); };
 const TAX_OFF = 'خارج الكشف';   // مطالبة ضرائب لا تظهر في كشف حساب العميل (تُخزَّن في خانة المرحلة)
 const taxSeen = t => t.type !== 'TAXC' || canTab('tax') || (ME && t.userId === ME.id);
 /* ====== سجل التعديلات (يُقرأ من الشيت) ====== */
@@ -6273,7 +6273,7 @@ function vSettings(r, el) {
   if (argK && secs[argK]) { el.innerHTML = `<div class="row" style="margin-bottom:6px"><a href="#settings" class="btn ghost sm"><span class="bkx">↩️</span> الإعدادات</a></div><h1 class="pg">${CATS.find(c => c[0] === argK)[1]}</h1>` + (argK === 'gen' ? secs.gen : secs[argK].replace(/<h2 class="sec">(القوائم|كود الحذف|كود التعديل)<\/h2>/, '')); if ((argK === 'gen' && secs.log || argK === 'log') && colOpen('slog', 0)) setTimeout(logLoad, 0); return; }
   el.innerHTML = `<h1 class="pg">الإعدادات</h1>${FAILED.length ? `<div class="note err" style="margin-bottom:10px">${icon('alert', 18)}<div>${FAILED.length} عملية لم تُحفظ على الشيت. <a href="#settings/conn">التفاصيل</a></div></div>` : ''}
     <div class="setcats">${CATS.map(([k, l, i, d]) => `<div class="setcat" data-act="go" data-h="settings/${k}">${appic(k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}
-    ${[...(isPriv() ? [['review', 'الخزينة والعهد واليومية', 'مراجعة الاعتماد · الخزينة والعهد · اليومية']] : []), ...(isFull() ? [['office', 'حسابات المكتب', 'المكسب والخسارة · العملاء · المصروفات · قائمة الدخل والمركز المالي']] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
+    ${[...(isPriv() ? [['review', 'الخزينة والعهد واليومية', 'مراجعة الاعتماد · الخزينة والعهد · اليومية']] : []), ...(isFull() ? [['office', 'حسابات المكتب', 'المكسب والخسارة · العملاء · المصروفات · قائمة الدخل والمركز المالي']] : []), ...(canTab('formation') ? [['formation', 'مشاريع التأسيس', 'مشاريع تأسيس الشركات وأتعابها ومدفوعاتها']] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
     <div style="text-align:center;margin-top:18px">${canInstallUI() ? `<button class="btn pri sm" data-act="pwa-install" style="margin-inline-end:8px">${icon('download', 15)} تثبيت التطبيق على هذا الجهاز</button>` : ''}<button class="btn sm" data-act="app-update">${icon('sync', 15)} تحديث البرنامج لآخر نسخة</button>
     <p class="small muted" style="margin-top:8px">إصدار التطبيق ${APP_VER} · ${BUILD}</p></div>`;
 }
@@ -7089,7 +7089,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-213000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261204-220000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
