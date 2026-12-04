@@ -1373,6 +1373,7 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .rbd{position:absolute;top:-2px;inset-inline-end:-2px;width:13px;height:13px;border-radius:50%;border:2px solid #fff}.rbd.w{background:#f59e0b}.rbd.ok{background:#1f8a4c}.rbd.q{background:#9aa3b5}
 .rb.x{background:linear-gradient(180deg,#fff,#fde4e2);color:#c0392b;font-weight:800}.rb.sm{width:32px;height:32px;font-size:14px;margin-inline-start:6px}.cl-cb.in{background:linear-gradient(180deg,#e9fbef,#c9efd7)}.cl-cb.pr{background:linear-gradient(180deg,#fff8e6,#fde6b0)}
 .ai-mic.on{background:linear-gradient(180deg,#ff6b5f,#e0261c 60%,#a8130e);color:#fff;animation:pulse 1s infinite}
+.dpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.dpc{display:flex;flex-direction:column;gap:4px;padding:14px!important;text-decoration:none;color:inherit}.dpi{font-size:30px}.dpn{display:flex;gap:6px;margin-top:4px;font-size:12px}.dpn span{background:#e3ebfb;color:#1f4fa0;border-radius:999px;padding:1px 8px}.dpn .ok{background:#dff3e6;color:#1f7a45}.dpw{margin-bottom:12px}.ipd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
 .rbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rbs .rb{width:37px;height:37px;font-size:17px}.co-top-acts{flex-wrap:nowrap!important}
 .co-top-acts{align-items:center}
 .dlp{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:rgba(118,118,128,.12);color:var(--ink-2)}.dlp.w{background:#fff1d6;color:#8a5a00}.dlp.ok{background:#dff3e6;color:#1f7a45}
@@ -1968,7 +1969,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261205-003000';
+const BUILD = '20261205-020000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2314,6 +2315,7 @@ function navItems() {
     ['home', 'الرئيسية', 'home'],
     ['calendar', 'التقويم', 'calendar'],
     ...(canTab('tasks') ? [['tasks', 'المهام', 'check']] : []),
+    ...(dpCanAny() ? [['depts', 'الأقسام', 'list']] : []),
     ...(priv ? [['clients', 'العملاء', 'users']] : []),
     ...(canTab('collect') ? [['collect', 'التحصيل', 'wallet']] : []),
     ...(canTab('deliver') ? [['deliver', 'التسليم', 'archive']] : []),
@@ -2353,7 +2355,7 @@ function paintNav() {
     ${isPriv() ? `<a href="#tasks" class="${on('tasks')}"><i class="ne">${EMO.tasks || '✅'}</i>المهام</a>` : `<a href="#journal" class="${on('journal')}"><i class="ne">${EMO.journal}</i>حركاتي</a>`}
     <a href="#entry" class="plus ${on('entry')}"><span>${icon('plus', 24, 2.4)}</span>حركة</a>
     ${isPriv() ? `<a href="#clients" class="${on('clients')}"><i class="ne">${EMO.clients}</i>العملاء</a>` : `<a href="#account/${myAcc()}" class="${on('accounts')}"><i class="ne">👛</i>عهدتي</a>`}
-    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'incent', 'office', 'formation', 'tkrep'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
+    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'incent', 'office', 'formation', 'tkrep', 'depts'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || 'home');
@@ -2405,7 +2407,7 @@ function render() {
   if (r.name === 'reports' || r.name === 'analytics') return go('office');
   if (r.name === 'taxes' || r.name === 'work') return go('home');
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
-    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, office: vOffice, tkrep: vTkRep, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
+    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, office: vOffice, tkrep: vTkRep, depts: vDepts, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
   if (((r.name === 'analytics' && !isFull()) || r.name === 'reports' || r.name === 'review' || r.name === 'dups' || r.name === 'clients' || r.name === 'client') && !isPriv()) return go('home');
   if ((r.name === 'collect' || r.name === 'deliver' || r.name === 'tasks') && !canTab(r.name)) return go('home');
@@ -2974,7 +2976,7 @@ function formHTML() {
   // طريقة الدفع
   if (['IN_CLIENT', 'IN_OWNER', 'OUT_OWNER', 'PERSONAL', 'CLIENT_REFUND', 'TRANSFER', 'GOV_FEE', 'OP_EXP', 'OFFICE_EXP'].includes(t)) parts.push(fld('طريقة الدفع', chipsRow('payMethod', PAY_LIST, payNorm(F.payMethod))));
   // المرحلة
-  if (t === 'GOV_FEE' || t === 'OP_EXP') parts.push(fld('مرحلة ملف العميل <span class="muted small">(اختياري)</span>', chipsRow('stage', list('stages'), F.stage, { scroll: 1 })));
+  if ((t === 'GOV_FEE' || t === 'OP_EXP') && F.clientId) parts.push(dpEntryField());
   if (t === 'TAXC') parts.push(fld('كشف حساب العميل', `<label class="row" style="gap:10px;cursor:pointer;font-weight:600"><input type="checkbox" style="width:22px;height:22px" data-act="f-tog" data-k="stmt" ${F.stmt ? 'checked' : ''}> تظهر هذه المطالبة في كشف حساب العميل</label><small class="help">لو ماعلّمتيش عليها تفضل في اليومية وفي متابعة التحصيل بس، من غير ما تظهر في كشف العميل.</small>`));
   if (t === 'OUT_OWNER' || t === 'PERSONAL') parts.push(fld('لصالح مين؟', `<input class="inp" data-f="place" list="dl-ppl" value="${esc(F.place)}" placeholder="اسم الشخص اللي اتسحب له"><datalist id="dl-ppl">${[...new Set(liveUsers().map(u => bareName(u.name)).concat(activeTx().filter(x => x.type === 'OUT_OWNER' || x.type === 'PERSONAL').map(x => x.place).filter(Boolean)))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="chips" style="margin-top:6px">${[bareName(ME.name)].concat(liveUsers().filter(u => u.role === 'full' && u.id !== ME.id).map(u => bareName(u.name))).map(n => `<button class="chip ${F.place === n ? 'on' : ''}" data-act="f-set" data-k="place" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`, { help: 'عشان تعرفي كل واحد سحب كام — من الإعدادات ← HR ← المسحوبات الشخصية.' }));
@@ -2987,7 +2989,7 @@ function formHTML() {
     ${sugg ? `<div class="chips" style="margin-top:6px">${sugg.map(s => `<button class="chip" data-act="f-set" data-k="description" data-v="${s}">${s}</button>`).join('')}</div>` : ''}`, { req: expT }));
   // تفاصيل إضافية
   if (m.client) parts.push(`<details ${F.service || F.projectRef ? 'open' : ''}><summary class="small" style="cursor:pointer;color:var(--navy-3);font-weight:600">تفاصيل إضافية (الخدمة، مرجع المشروع)</summary>
-    <div class="f2 st" style="margin-top:10px">${fld('الخدمة', `<select class="inp" data-f="service"><option value="">—</option>${list('services').map(s => `<option ${F.service === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`)}
+    <div class="f2 st" style="margin-top:10px">${dpByPath(F.service) ? '' : fld('الخدمة', `<select class="inp" data-f="service"><option value="">—</option>${list('services').map(s => `<option ${F.service === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`)}
     ${fld('مرجع المشروع / الملف', `<input class="inp" data-f="projectRef" value="${esc(F.projectRef)}" placeholder="للربط لاحقًا بمشروع التأسيس">`)}</div></details>`);
 
   return `<div class="typebar no-print" style="background:${m.c}"><span class="tbem">${F.type === 'TRANSFER' && F.mode === 'in' ? '🏦' : m.em}</span><b>${F.editId ? 'تعديل: ' : ''}${entryName()}</b><span class="sp"></span>
@@ -3266,7 +3268,7 @@ async function saveEntry(again) {
   }
   saved.forEach(x => D.txs[x.id] = x);
   queue('saveTx', { txs: baseAt ? saved.map(x => ({ ...x, __base: baseAt })) : saved });
-  const tkClosed = opsAfterSave(saved);
+  const tkClosed = opsAfterSave(saved); try { dpAfterSave(saved); } catch (e) { console.warn(e); }
   if (!F.editId) saved.forEach(x => {   // دفع «عدم الالتباس» ⇒ موعد تجديد بعد 28 يوم
     const txt = String([x.description, x.service, x.stage, x.category].join(' ')).replace(/[أإآ]/g, 'ا');
     if (!x.clientId || !/التباس|التبس/.test(txt)) return;
@@ -4644,7 +4646,7 @@ function vClient(r, el) {
     ${clientApBlock(c)}
     ${clientIncBlock(c)}
     ${clientTasksBlock(c)}
-    <h2 class="sec no-print" style="margin-bottom:6px">كشف الحساب ${filtered ? `<span class="small muted">— ${esc(fDesc)}</span>` : ''}</h2>
+    ${dpClientCard(c.id)}<h2 class="sec no-print" style="margin-bottom:6px">كشف الحساب ${filtered ? `<span class="small muted">— ${esc(fDesc)}</span>` : ''}</h2>
     ${stBar(c, st, filtered)}
     ${mineOnly ? `<div class="note info" style="margin-bottom:10px">${icon('info', 18)}<div>يعرض كشف الحساب حركاتك أنت فقط على هذا العميل.</div></div>` : ''}
     <div class="card stl no-print">${exN.length ? `<div class="sx-note">🟥 مستبعد من حساب العميل (على حساب المكتب): <b>${exN.length}</b> حركة بإجمالي <b class="num">${fmt(exSum)}</b> ج</div>` : ''}${rowsX.length || openRow ? stList(rowsXM, rowsM.length, openRow ? openBal : null, showBal, P, endBal) : `<div class="empty">${filtered ? 'لا توجد حركات تطابق الفلتر.' : 'لا توجد حركات لهذا العميل بعد.'}</div>`}</div>
@@ -5693,6 +5695,156 @@ function ofPdf() {
     after: t2('قائمة الدخل', ofIS(R)) + t2('المركز المالي', ofBS(R)) + t2('مصروفات المكتب حسب البند', `<table class="tbl sm"><tbody>${R.cats.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td><td class="n">${ofPct(v, X.exp)}</td></tr>`).join('')}</tbody></table>`)
       + t2('الفريق', `<table class="tbl sm"><thead><tr><th>الاسم</th><th>مصروف مكتب</th><th>صرف على عملاء</th><th>حصّل</th></tr></thead><tbody>${R.team.map(x => `<tr><td>${esc(x.k)}</td><td class="n">${fmt(x.exp)}</td><td class="n">${fmt(x.cli)}</td><td class="n">${fmt(x.col)}</td></tr>`).join('')}</tbody></table>`) });
 }
+/* ====== الأقسام: كل عميل في قسم/فرع، ومراحله بتتسجّل من اليومية، والحافز بينزل لاللي عمل المرحلة ====== */
+const dpS = (...a) => a.map(n => ({ n, a: 0 }));
+const DP_DEF = [
+  { id: 'fnd', n: 'التأسيس', ic: '🏗️', ch: [{ id: 'gafi', n: 'هيئة الاستثمار', st: dpS('بداية التأسيس', 'تقديم الملف', 'استلام السجل التجاري') }, { id: 'tax', n: 'الضرائب (النماذج)', st: dpS('رفع النموذج', 'المعاينة', 'استلام الوثيقة', 'استلام البطاقة الضريبية') }] },
+  { id: 'mod', n: 'التعديل', ic: '✏️', ch: [{ id: 'gafi', n: 'هيئة الاستثمار (السجل)', st: dpS('تقديم التعديل', 'التأشير في السجل') }, { id: 'tax', n: 'الضرائب (النماذج)', st: dpS('رفع النموذج', 'المعاينة', 'استلام الوثيقة') }] },
+  { id: 'ins', n: 'التأمينات', ic: '🛡️', st: dpS('تقديم الملف', 'تجهيز الورق', 'المعاينة', 'استلام البرنت التأميني', 'تسجيل الرقم التأميني') },
+  { id: 'einv', n: 'الفواتير الإلكترونية', ic: '🧾', st: dpS('بداية التسجيل', 'تسجيل الشركة', 'عمل البورتال', 'عمل الأكواد', 'استحقاق الحافز') },
+  { id: 'tm', n: 'العلامات التجارية', ic: '®️', st: dpS('تقديم الطلب', 'الفحص', 'النشر', 'التسجيل') },
+  { id: 'ie', n: 'الصادرات والواردات', ic: '🚢', ch: [{ id: 'exp', n: 'التصدير', st: dpS('تقديم الملف', 'استلام القيد') }, { id: 'imp', n: 'الاستيراد', st: dpS('تقديم الملف', 'استلام القيد') }, { id: 're', n: 'السمسرة العقارية', st: dpS('تقديم الملف', 'استلام القيد') }, { id: 'ad', n: 'الدعاية والإعلان', st: dpS('تقديم الملف', 'استلام القيد') }] },
+  { id: 'cons', n: 'اتحاد التشييد والبناء', ic: '🏢', st: dpS('تقديم الملف', 'استلام الكارنيه') },
+  { id: 'taxr', n: 'الإقرارات الضريبية', ic: '📑', st: dpS('تجهيز الإقرار', 'تقديم الإقرار') },
+  { id: 'exam', n: 'الفحص الضريبي', ic: '🔎', st: dpS('استلام نموذج الفحص', 'تجهيز المستندات', 'جلسة الفحص', 'استلام النتيجة') },
+  { id: 'ren', n: 'التجديدات', ic: '🔄', ch: [{ id: 'tc', n: 'بطاقة ضريبية', st: dpS('تقديم التجديد', 'استلام المجدّد') }, { id: 'vat', n: 'قيمة مضافة', st: dpS('تقديم التجديد', 'استلام المجدّد') }, { id: 'cr', n: 'سجل تجاري', st: dpS('تقديم التجديد', 'استلام المجدّد') }, { id: 'ei', n: 'فاتورة إلكترونية', st: dpS('تقديم التجديد', 'استلام المجدّد') }] }];
+const dpTree = () => { const v = hrGet('hr_dpT'); return v && Array.isArray(v.items) && v.items.length ? v.items : DP_DEF; };
+const dpTreeSave = T => hrPut({ hr_dpT: { items: T } });
+/* الوحدة اللي بيتسجّل عليها العميل: الفرع لو القسم له فروع، أو القسم نفسه */
+const dpNodes = () => dpTree().flatMap(d => (d.ch && d.ch.length ? d.ch.map(b => ({ d, b, k: d.id + '.' + b.id, path: d.n + ' / ' + b.n, st: b.st || [] })) : [{ d, b: null, k: d.id, path: d.n, st: d.st || [] }]));
+const dpNode = k => dpNodes().find(x => x.k === k) || null;
+const dpByPath = p => { const k = nkey(p || ''); return k ? dpNodes().find(x => nkey(x.path) === k) || null : null; };
+const dpCan = id => !!ME && (isFull() || canTab('dpt:' + id));
+const dpCanAny = () => !!ME && dpTree().some(d => dpCan(d.id));
+const dpMem = () => hrAll('dc_').filter(x => x.c && D.clients[resCid(x.c)]).map(x => ({ ...x, c: resCid(x.c) }));
+let _dpE = null, _dpEv = -1;
+function dpEvents() {
+  if (_dpE && _dpEv === VER) return _dpE;
+  const N = {}; dpNodes().forEach(n => N[nkey(n.path)] = n);
+  _dpE = activeTx().filter(t => t.clientId && t.service && t.stage && !+t.deleted).map(t => { const n = N[nkey(t.service)]; return n ? { c: resCid(t.clientId), k: n.k, s: t.stage, d: String(t.date).slice(0, 10), u: t.userId, tx: t.id } : null; }).filter(Boolean);
+  _dpEv = VER; return _dpE;
+}
+/* عملاء الوحدة = المضافين يدوي + اللي اتسجّل لهم مراحل من اليومية */
+function dpRows(k) {
+  const M = dpMem().filter(x => x.k === k), E = dpEvents().filter(e => e.k === k), o = {};
+  M.forEach(m => o[m.c] = { c: m.c, m, ev: [] });
+  E.forEach(e => (o[e.c] = o[e.c] || { c: e.c, m: null, ev: [] }).ev.push(e));
+  return Object.values(o).map(r => { r.ev.sort((a, b) => a.d.localeCompare(b.d)); r.last = r.ev.length ? r.ev[r.ev.length - 1].d : (r.m ? String(r.m.at || '').slice(0, 10) : ''); r.done = !!(r.m && r.m.cl); return r; });
+}
+const dpCliNodes = cid => { cid = resCid(cid); const ks = new Set(dpMem().filter(m => m.c === cid).map(m => m.k).concat(dpEvents().filter(e => e.c === cid).map(e => e.k))); return [...ks].map(dpNode).filter(Boolean); };
+function dpStHtml(n, r) {
+  const got = {}; (r ? r.ev : []).forEach(e => got[nkey(e.s)] = e);
+  const extra = (r ? r.ev : []).filter(e => !n.st.some(s => nkey(s.n) === nkey(e.s)));
+  return `<div class="inctr">${n.st.map(s => { const e = got[nkey(s.n)]; return `<span class="${e ? 'ok' : ''}">${e ? '✅' : '○'} ${esc(s.n)}${e ? ` <small class="num">${esc(dShort(e.d))}${e.u ? ' · ' + esc(bareName(hrName(e.u))) : ''}</small>` : ''}</span>`; }).join('')}${extra.map(e => `<span class="ok">✅ ${esc(e.s)} <small class="num">${esc(dShort(e.d))}</small></span>`).join('')}</div>`;
+}
+/* بعد حفظ حركة في اليومية: تسجيل العميل في القسم + حافز معلّق للمرحلة */
+function dpAfterSave(saved) {
+  const inc = incAll();
+  saved.forEach(x => {
+    if (!x.clientId || !x.service || !x.stage) return; const n = dpByPath(x.service); if (!n) return; const cid = resCid(x.clientId);
+    if (!dpMem().some(m => m.c === cid && m.k === n.k)) { const id = uid('DC'); hrPut({ ['hr_dc_' + id]: { id, c: cid, k: n.k, w: x.userId || ME.id, at: today(), by: ME.id } }); }
+    const s = n.st.find(q => nkey(q.n) === nkey(x.stage)), a = s ? +s.a || 0 : 0;
+    if (a > 0 && !inc.some(r => r.src === x.id)) { const id = uid('INC'); hrPut({ ['hr_i_' + id]: { id, u: x.userId || ME.id, c: cid, k: 'dp:' + n.k, kn: n.path + ' — ' + x.stage, a, ap: 0, d: String(x.date).slice(0, 10), n: 'من اليومية', src: x.id, by: ME.id, at: nowIso() } }); }
+  });
+}
+/* اختيار القسم والمرحلة في اليومية */
+function dpEntryField() {
+  const cid = F.clientId ? resCid(F.clientId) : '', mine = cid ? dpCliNodes(cid) : [], cur = dpByPath(F.service);
+  const vis = dpNodes().filter(n => dpCan(n.d.id)), top = mine.filter(n => dpCan(n.d.id)), others = vis.filter(n => !top.some(t => t.k === n.k));
+  const chip = n => `<button type="button" class="chip ${cur && cur.k === n.k ? 'on' : ''}" data-act="f-set" data-k="service" data-v="${esc(n.path)}">${esc(n.d.ic || '')} ${esc(n.path)}</button>`;
+  const sel = `<select class="inp" style="width:auto;min-height:36px;border-radius:999px;padding:4px 12px" data-f="service"><option value="">${top.length ? 'قسم تاني…' : 'اختاري القسم…'}</option>${others.map(n => `<option value="${esc(n.path)}" ${cur && cur.k === n.k ? 'selected' : ''}>${esc(n.d.ic || '')} ${esc(n.path)}</option>`).join('')}</select>`;
+  let h = fld('القسم <span class="muted small">(اختياري — علشان المرحلة تتسجّل للعميل)</span>', `<div class="chips scroll">${top.map(chip).join('')}${sel}</div>`);
+  if (cur) h += fld('المرحلة اللي اتعملت', chipsRow('stage', cur.st.map(s => s.n).concat(F.stage && !cur.st.some(s => s.n === F.stage) ? [F.stage] : []), F.stage, { scroll: 1, more: isFull() ? `<button type="button" class="chip" data-act="dp-st-new" data-k="${esc(cur.k)}">${icon('plus', 14)} مرحلة جديدة</button>` : '' }));
+  return h;
+}
+const dpWeek = off => { const t = new Date(today() + 'T12:00:00'); const s = new Date(+t - ((t.getDay() + 1) % 7) * 864e5 + off * 7 * 864e5); const f = s.toLocaleDateString('en-CA'); return [f, addDays(f, 6)]; };
+const DPV = { b: '', s: 'open', wk: 0 };
+function vDepts(r, el) {
+  if (!dpCanAny()) return go('home');
+  if (r.arg) return vDept(r, el);
+  const T = dpTree().filter(d => dpCan(d.id)), [wf, wt] = dpWeek(DPV.wk);
+  const WI = isFull() ? incAll().filter(x => String(x.k).startsWith('dp:') && x.d >= wf && x.d <= wt) : [];
+  el.innerHTML = `<div class="co-h"><div class="co-t"><h1 class="pg" style="margin:0">🗂️ الأقسام</h1><div class="small muted">عملاء كل قسم ومراحل شغلهم من اليومية</div></div><div class="co-top-acts">${isFull() ? rb('dp-new', icon('plus', 22, 2.4), 'قسم جديد', { cls: 'pri big' }) : ''}</div></div>
+  <div class="dpg">${T.map(d => { const ns = dpNodes().filter(n => n.d.id === d.id), rows = ns.flatMap(n => dpRows(n.k)), op = rows.filter(x => !x.done).length;
+    return `<a class="card dpc" href="#depts/${esc(d.id)}"><div class="dpi">${esc(d.ic || '📁')}</div><b>${esc(d.n)}</b><div class="small muted">${d.ch && d.ch.length ? esc(d.ch.map(b => b.n).join(' · ')) : esc(ns[0].st.length + ' مرحلة')}</div><div class="dpn"><span>${op} شغال</span>${rows.length - op ? `<span class="ok">${rows.length - op} خلص</span>` : ''}</div></a>`; }).join('')}</div>
+  ${isFull() ? `<h2 class="sec" style="margin-top:16px">🎯 مراجعة حوافز الأقسام — أسبوع ${esc(dShort(wf))} ← ${esc(dShort(wt))}</h2>
+  <div class="card pad"><div class="row" style="gap:6px;margin-bottom:8px"><button class="btn sm" data-act="dp-wk" data-d="-1">› الأسبوع اللي قبله</button>${DPV.wk ? '<button class="btn sm" data-act="dp-wk" data-d="0">الأسبوع ده</button>' : ''}<button class="btn sm" data-act="dp-wk" data-d="1" ${DPV.wk >= 0 ? 'disabled' : ''}>الأسبوع اللي بعده ‹</button><span class="sp"></span>${WI.some(x => x.ap === 0) ? `<button class="btn sm pri" data-act="dp-wk-ok">✓ اعتماد كل المعلّق (${WI.filter(x => x.ap === 0).length})</button>` : ''}</div>
+    ${WI.length ? hrEmps().map(u => { const L = WI.filter(x => x.u === u.id); if (!L.length) return ''; return `<div class="dpw"><b>${esc(bareName(u.name))}</b> <span class="small muted">${L.length} مرحلة · ${fmt(r2(L.reduce((s, x) => s + (+x.a || 0), 0)))} ج</span>${L.map(x => `<div class="lrow" style="cursor:default;gap:8px"><span>${x.ap === 0 ? '⏳' : +x.ap === 2 ? '❌' : '✅'}</span><div class="grow" style="min-width:0"><b>${esc(clientName(x.c))}</b><div class="small muted">${esc(x.kn || '')} · ${esc(dShort(x.d))}</div></div><b class="num">${fmt(x.a)}</b>${x.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(x.id)}" data-v="1">✓</button><button class="btn sm" data-act="inc-ap" data-id="${esc(x.id)}" data-v="2">✕</button>` : ''}</div>`).join('')}</div>`; }).join('') : '<div class="empty">مفيش مراحل عليها حافز اتسجّلت الأسبوع ده. حددي مبلغ الحافز لكل مرحلة من ⚙️ جوه القسم.</div>'}</div>` : ''}`;
+}
+function vDept(r, el) {
+  const d = dpTree().find(x => x.id === r.arg); if (!d || !dpCan(d.id)) return go('depts');
+  const ns = dpNodes().filter(n => n.d.id === d.id); if (DPV.b && !ns.some(n => n.k === DPV.b)) DPV.b = '';
+  const show = DPV.b ? ns.filter(n => n.k === DPV.b) : ns, td = today();
+  const R = show.flatMap(n => dpRows(n.k).map(x => ({ ...x, n }))), L = R.filter(x => DPV.s === 'all' || (DPV.s === 'done' ? x.done : !x.done)).sort((a, b) => String(b.last).localeCompare(String(a.last)));
+  const tk = tkAll(), ap = apAll();
+  el.innerHTML = `<div class="co-h"><div class="co-t"><h1 class="pg" style="margin:0"><a href="#depts" class="muted" style="text-decoration:none">🗂️</a> ${esc(d.ic || '')} ${esc(d.n)}</h1><div class="small muted">${R.length} عميل</div></div><div class="co-top-acts">${isFull() ? rb('dp-edit', '⚙️', 'تعديل القسم والفروع والمراحل والحوافز', { at: `data-id="${esc(d.id)}"` }) : ''}${rb('dp-add', icon('plus', 22, 2.4), 'إضافة عميل للقسم', { cls: 'pri big', at: `data-id="${esc(d.id)}"` })}</div></div>
+  ${ns.length > 1 ? `<div class="tk-who"><button class="chip ${!DPV.b ? 'on' : ''}" data-act="dp-b" data-v="">الكل</button>${ns.map(n => `<button class="chip ${DPV.b === n.k ? 'on' : ''}" data-act="dp-b" data-v="${esc(n.k)}">${esc(n.b.n)} <small>${dpRows(n.k).filter(x => !x.done).length}</small></button>`).join('')}</div>` : ''}
+  <div class="tk-who">${[['open', 'شغال'], ['done', 'خلص'], ['all', 'الكل']].map(([k, l]) => `<button class="chip ${DPV.s === k ? 'on' : ''}" data-act="dp-s" data-v="${k}">${l} <small>${R.filter(x => k === 'all' || (k === 'done' ? x.done : !x.done)).length}</small></button>`).join('')}</div>
+  ${L.map(x => { const c = D.clients[x.c], w = x.m && x.m.w ? userById(x.m.w) : null, ot = tk.filter(t => t.cid === x.c && tkOpen(t)), na = ap.filter(a => resCid(a.c || '') === x.c && !a.ok && a.d >= td).sort(apCmp)[0];
+    return `<div class="card co-c"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow" style="min-width:0"><a href="#client/${esc(x.c)}"><b>${esc(c ? c.name : '')}</b></a>
+      <div class="co-meta">${ns.length > 1 ? `<span>${esc(x.n.b.n)}</span>` : ''}${w ? `<span class="co-w">👤 ${esc(bareName(w.name))}</span>` : '<span class="co-w neg">👤 بدون مسؤول</span>'}${x.done ? `<span class="dlp ok">✅ خلص ${esc(dShort(x.m.cl))}</span>` : ''}${ot.length ? `<span>📋 ${ot.length} مهمة مفتوحة</span>` : ''}${na ? `<span>📅 ${esc(dShort(na.d))}</span>` : ''}</div></div></div>
+      ${dpStHtml(x.n, x)}
+      <div class="rbs no-print">${c && c.phone ? rb('', icon('phone', 18), 'اتصال', { href: 'tel:' + esc(c.phone), cls: 'call' }) : ''}${rb('ap-add', '📅', 'موعد للعميل', { at: `data-c="${esc(x.c)}" data-k="other"` })}${rb('go', '📋', 'مهام العميل وحسابه', { at: `data-h="client/${esc(x.c)}"` })}
+        ${isPriv() ? rb('dp-m', '✏️', 'المسؤول والفرع', { at: `data-c="${esc(x.c)}" data-k="${esc(x.n.k)}"` }) : ''}${isPriv() ? rb('dp-cl', x.done ? '↩️' : icon('check', 20, 2.6), x.done ? 'رجّعه شغال' : 'الشغل خلص', { at: `data-c="${esc(x.c)}" data-k="${esc(x.n.k)}"`, cls: x.done ? '' : 'ok' }) : ''}${isPriv() && x.m ? rb('dp-rm', '✕', 'شيله من القسم', { at: `data-id="${esc(x.m._k)}"`, cls: 'x' }) : ''}</div></div>`; }).join('') || '<div class="card"><div class="empty">مفيش عملاء هنا. ضيفي عميل بـ ➕، أو سجّلي مرحلة لعميل من اليومية وهيتضاف لوحده.</div></div>'}
+  <div class="note info" style="margin-top:12px">${icon('info', 18)}<div>المراحل بتتسجّل من <b>اليومية</b>: لما تسجّلي رسوم أو مصروف على العميل اختاري القسم والمرحلة، والمرحلة بتتعلّم ✅ باسم اللي سجّلها وتاريخها، ولو ليها حافز بينزل له ويستنى الاعتماد.</div></div>`;
+}
+function dpMemForm(depId, cid, k) {
+  const d = dpTree().find(x => x.id === depId) || (k && dpNode(k) || {}).d, ns = dpNodes().filter(n => n.d.id === d.id), cur = cid && k ? dpMem().find(m => m.c === cid && m.k === k) : null;
+  const users = liveUsers().filter(u => +u.active !== 0); let pick = cid || '';
+  const m = modal(`<h3>${esc(d.ic || '')} ${cid ? esc(clientName(cid)) : 'إضافة عميل — ' + esc(d.n)}</h3>
+    ${cid ? '' : fld('العميل', `<div class="search">${icon('search', 18)}<input id="dm-q" class="inp" placeholder="ابحثي بالاسم"></div><div id="dm-l" class="card" style="margin-top:8px;max-height:180px;overflow:auto;display:none"></div><div id="dm-p" class="small" style="margin-top:6px"></div>`, { req: 1 })}
+    ${ns.length > 1 ? fld('الفرع', `<select id="dm-k" class="inp">${ns.map(n => `<option value="${esc(n.k)}" ${(k || DPV.b) === n.k ? 'selected' : ''}>${esc(n.b.n)}</option>`).join('')}</select>`) : `<input type="hidden" id="dm-k" value="${esc(ns[0].k)}">`}
+    ${fld('المسؤول', `<select id="dm-w" class="inp"><option value="">—</option>${users.map(u => `<option value="${u.id}" ${(cur ? cur.w : '') === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select>`)}
+    <div class="acts"><button class="btn pri" id="dm-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const q = m.querySelector('#dm-q');
+  if (q) { q.oninput = () => { const l = m.querySelector('#dm-l'); l.style.display = q.value ? '' : 'none'; l.innerHTML = clientSearch(q.value, 8).map(x => `<div class="lrow" data-pk="${x.id}"><b class="grow">${esc(x.name)}</b></div>`).join('') || '<div class="empty">مفيش</div>'; };
+    m.addEventListener('click', e => { const r = e.target.closest('[data-pk]'); if (!r) return; pick = r.dataset.pk; q.value = ''; q.oninput(); m.querySelector('#dm-p').innerHTML = 'المختار: <b>' + esc(clientName(pick)) + '</b>'; }); setTimeout(() => q.focus(), 50); }
+  m.querySelector('#dm-ok').onclick = () => {
+    if (!pick) return toast('اختاري العميل', 'err'); const nk = m.querySelector('#dm-k').value, w = m.querySelector('#dm-w').value;
+    if (cur) { hrPut({ [cur._k]: { ...cur, _k: undefined, k: nk, w, up: nowIso() } }); }
+    else { if (dpMem().some(x => x.c === resCid(pick) && x.k === nk)) { closeModal(); return toast('العميل موجود في القسم ده'); } const id = uid('DC'); hrPut({ ['hr_dc_' + id]: { id, c: resCid(pick), k: nk, w, at: today(), by: ME.id } }); }
+    closeModal(); toast('اتحفظ'); render();
+  };
+}
+function dpEnsure(cid, k) { let m = dpMem().find(x => x.c === cid && x.k === k); if (m) return m; const id = uid('DC'), rec = { id, c: cid, k, w: '', at: today(), by: ME.id }; hrPut({ ['hr_dc_' + id]: rec }); return { ...rec, _k: 'hr_dc_' + id }; }
+function dpEdit(id) {
+  if (!isFull()) return; const T = JSON.parse(JSON.stringify(dpTree())); let d = id ? T.find(x => x.id === id) : null;
+  if (!d) { d = { id: 'd' + Date.now().toString(36), n: '', ic: '📁', st: [] }; T.push(d); }
+  const stRows = (arr, p) => `${arr.map((s, i) => `<div class="row" style="gap:6px;margin-top:6px"><input class="inp grow" data-sn="${p}.${i}" value="${esc(s.n)}" placeholder="اسم المرحلة"><input class="inp ltr num" style="width:90px" data-sa="${p}.${i}" value="${+s.a || ''}" placeholder="حافز" inputmode="decimal"><button class="btn sm" data-del="${p}.${i}">✕</button></div>`).join('')}<button class="btn sm" style="margin-top:6px" data-addst="${p}">➕ مرحلة</button>`;
+  const paint = () => m.querySelector('#de-b').innerHTML = `
+    <div class="row" style="gap:6px"><input class="inp" id="de-ic" style="width:64px;text-align:center" value="${esc(d.ic || '')}"><input class="inp grow" id="de-n" value="${esc(d.n)}" placeholder="اسم القسم"></div>
+    ${d.ch && d.ch.length ? d.ch.map((b, j) => `<div class="card pad" style="margin-top:10px"><div class="row" style="gap:6px"><b class="small muted">فرع</b><input class="inp grow" data-bn="${j}" value="${esc(b.n)}"><button class="btn sm" data-delb="${j}">✕</button></div>${stRows(b.st || [], 'b' + j)}</div>`).join('') : `<div class="card pad" style="margin-top:10px"><b class="small muted">المراحل والحافز لكل مرحلة</b>${stRows(d.st || [], 'd')}</div>`}
+    <button class="btn sm" style="margin-top:10px" data-addb>➕ فرع</button>`;
+  const m = modal(`<h3>⚙️ ${id ? 'تعديل القسم' : 'قسم جديد'}</h3><div id="de-b"></div><div class="small muted" style="margin-top:8px">الحافز = المبلغ اللي بينزل للزميل لما يسجّل المرحلة دي في اليومية (بيستنى اعتمادك). سيبيه فاضي لو المرحلة ملهاش حافز.</div>
+    <div class="acts"><button class="btn pri" id="de-ok">حفظ</button>${id ? '<button class="btn danger" id="de-del">حذف القسم</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const arr = p => p === 'd' ? (d.st = d.st || []) : (d.ch[+p.slice(1)].st = d.ch[+p.slice(1)].st || []);
+  const pull = () => { d.n = m.querySelector('#de-n').value.trim(); d.ic = m.querySelector('#de-ic').value.trim() || '📁';
+    m.querySelectorAll('[data-bn]').forEach(i => d.ch[+i.dataset.bn].n = i.value.trim());
+    m.querySelectorAll('[data-sn]').forEach(i => { const [p, k] = i.dataset.sn.split('.'); arr(p)[+k].n = i.value.trim(); });
+    m.querySelectorAll('[data-sa]').forEach(i => { const [p, k] = i.dataset.sa.split('.'); arr(p)[+k].a = r2(+i.value || 0); }); };
+  paint();
+  m.addEventListener('click', async e => { const b = e.target.closest('[data-addst],[data-del],[data-addb],[data-delb]'); if (!b) return; pull();
+    if (b.dataset.addst) arr(b.dataset.addst).push({ n: '', a: 0 });
+    if (b.dataset.del) { const [p, k] = b.dataset.del.split('.'); arr(p).splice(+k, 1); }
+    if (b.hasAttribute('data-addb')) { d.ch = d.ch || []; if (!d.ch.length && (d.st || []).length) { d.ch.push({ id: 'b' + Date.now().toString(36), n: d.n || 'فرع', st: d.st }); d.st = []; } d.ch.push({ id: 'b' + Date.now().toString(36) + d.ch.length, n: '', st: [] }); }
+    if (b.dataset.delb != null && b.dataset.delb !== undefined && b.hasAttribute('data-delb')) d.ch.splice(+b.dataset.delb, 1);
+    paint(); });
+  m.querySelector('#de-ok').onclick = () => { pull(); if (!d.n) return toast('اكتبي اسم القسم', 'err');
+    (d.ch || []).forEach(b => b.st = (b.st || []).filter(s => s.n)); d.st = (d.st || []).filter(s => s.n); if (d.ch) d.ch = d.ch.filter(b => b.n);
+    dpTreeSave(T); closeModal(); toast('اتحفظ'); render(); };
+  const del = m.querySelector('#de-del'); if (del) del.onclick = async () => { if (!(await ask('حذف القسم «' + esc(d.n) + '»؟ العملاء والمراحل المسجّلة في اليومية مش هتتمسح.', 'حذف', true))) return; dpTreeSave(T.filter(x => x.id !== d.id)); closeModal(); go('depts'); };
+}
+function dpClientCard(cid) {
+  if (!dpCanAny()) return '';
+  const ns = dpCliNodes(cid).filter(n => dpCan(n.d.id));
+  return `<div class="card pad no-print" style="margin-top:10px"><div class="row" style="align-items:center;gap:8px"><b>🗂️ الأقسام</b><span class="sp"></span>${isPriv() ? `<button class="btn sm" data-act="dp-cadd" data-c="${esc(cid)}">${icon('plus', 14)} قسم</button>` : ''}</div>
+    ${ns.map(n => { const r = dpRows(n.k).find(x => x.c === cid), w = r && r.m && r.m.w ? userById(r.m.w) : null; return `<div style="margin-top:10px"><a href="#depts/${esc(n.d.id)}"><b>${esc(n.d.ic || '')} ${esc(n.path)}</b></a> <small class="muted">${w ? '👤 ' + esc(bareName(w.name)) : ''}${r && r.done ? ' · ✅ خلص' : ''}</small>${dpStHtml(n, r)}</div>`; }).join('') || '<div class="small muted" style="margin-top:6px">العميل مش متسجّل في أي قسم.</div>'}</div>`;
+}
+function dpCliAdd(cid) {
+  const ns = dpNodes().filter(n => dpCan(n.d.id)), users = liveUsers().filter(u => +u.active !== 0);
+  const m = modal(`<h3>🗂️ ${esc(clientName(cid))} — إضافة لقسم</h3>${fld('القسم', `<select id="dq-k" class="inp">${ns.map(n => `<option value="${esc(n.k)}">${esc(n.d.ic || '')} ${esc(n.path)}</option>`).join('')}</select>`)}${fld('المسؤول', `<select id="dq-w" class="inp"><option value="">—</option>${users.map(u => `<option value="${u.id}">${esc(bareName(u.name))}</option>`).join('')}</select>`)}<div class="acts"><button class="btn pri" id="dq-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.querySelector('#dq-ok').onclick = () => { const k = m.querySelector('#dq-k').value; if (dpMem().some(x => x.c === cid && x.k === k)) { closeModal(); return toast('موجود في القسم ده'); } const id = uid('DC'); hrPut({ ['hr_dc_' + id]: { id, c: cid, k, w: m.querySelector('#dq-w').value, at: today(), by: ME.id } }); closeModal(); toast('اتضاف'); render(); };
+}
 function vAnalytics(r, el) {
   if (!isFull()) return go('home');
   anSet();
@@ -6386,7 +6538,7 @@ function vSettings(r, el) {
     
     <div class="row wrap"><button class="btn pri" data-act="rem-save">حفظ</button><button class="btn" data-act="rem-perm">${icon('alert', 16)} تفعيل الإشعارات على هذا الجهاز</button><button class="btn" data-act="rem-test">إشعار تجريبي</button></div></div>`); }
   if (isFull()) push('team', `<h2 class="sec">صلاحيات التاب والمهام لكل شخص</h2><div class="card pad"><p class="small muted" style="margin:0 0 10px">علّمي كل شخص على التاب اللي يشوفه، وعلى «➕ يضيف مهام» لو عايزاه يقدر يضيف مهمة من اليومية، وعلى «مطالبات الضرائب» لو عايزة المطالبات تظهر عنده (جدول المتابعة في التحصيل + المطالبات في اليومية وكشف العميل). اللي بيسجّل مطالبة بنفسه بيشوفها هو دايمًا. الصلاحية الكاملة بتشوف كل ده.</p>
-    <div class="inperm">${liveUsers().filter(u => +u.active !== 0 && u.role !== 'full').map(u => `<div class="ipr"><b>${esc(u.name)} <small class="muted">(${esc(ROLE_NAMES[u.role] || '')})</small></b>${TABS.map(([k, kl]) => `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:${k}" ${canTab(k, u) ? 'checked' : ''}> ${kl}</label>`).join('')}<label class="ipc" style="border-inline-start:1px solid var(--line);padding-inline-start:10px"><input type="checkbox" data-tab="u:${u.id}:tax" ${canTab('tax', u) ? 'checked' : ''}> 🏛️ مطالبات الضرائب</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:addtask" ${canTab('addtask', u) ? 'checked' : ''}> ➕ يضيف مهام</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:sec" ${canTab('sec', u) ? 'checked' : ''}> 🔒 يشوف الباسوردات</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:out" ${canTab('out', u) ? 'checked' : ''}> 🕔 يشوف موعد الانصراف</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attin" ${canTab('attin', u) ? 'checked' : ''}> 🟢 يسجّل حضوره</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attout" ${canTab('attout', u) ? 'checked' : ''}> 🔴 يسجّل انصرافه</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:incadd" ${canTab('incadd', u) ? 'checked' : ''}> 🎯 يضيف حافز</label>${u.role === 'staff' ? `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:bal" ${canTab('bal', u) ? 'checked' : ''}> 🔍 يستعلم عن رصيد عميل</label>` : ''}</div>`).join('')}</div>
+    <div class="inperm">${liveUsers().filter(u => +u.active !== 0 && u.role !== 'full').map(u => `<div class="ipr"><b>${esc(u.name)} <small class="muted">(${esc(ROLE_NAMES[u.role] || '')})</small></b>${TABS.map(([k, kl]) => `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:${k}" ${canTab(k, u) ? 'checked' : ''}> ${kl}</label>`).join('')}<label class="ipc" style="border-inline-start:1px solid var(--line);padding-inline-start:10px"><input type="checkbox" data-tab="u:${u.id}:tax" ${canTab('tax', u) ? 'checked' : ''}> 🏛️ مطالبات الضرائب</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:addtask" ${canTab('addtask', u) ? 'checked' : ''}> ➕ يضيف مهام</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:sec" ${canTab('sec', u) ? 'checked' : ''}> 🔒 يشوف الباسوردات</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:out" ${canTab('out', u) ? 'checked' : ''}> 🕔 يشوف موعد الانصراف</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attin" ${canTab('attin', u) ? 'checked' : ''}> 🟢 يسجّل حضوره</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:attout" ${canTab('attout', u) ? 'checked' : ''}> 🔴 يسجّل انصرافه</label><label class="ipc"><input type="checkbox" data-tab="u:${u.id}:incadd" ${canTab('incadd', u) ? 'checked' : ''}> 🎯 يضيف حافز</label>${u.role === 'staff' ? `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:bal" ${canTab('bal', u) ? 'checked' : ''}> 🔍 يستعلم عن رصيد عميل</label>` : ''}<div class="ipd"><small class="muted">🗂️ الأقسام:</small>${dpTree().map(d => `<label class="ipc"><input type="checkbox" data-tab="u:${u.id}:dpt:${d.id}" ${canTab('dpt:' + d.id, u) ? 'checked' : ''}> ${esc(d.ic || '')} ${esc(d.n)}</label>`).join('')}</div></div>`).join('')}</div>
     <div class="row wrap" style="margin-top:10px"><button class="btn pri" data-act="tabacc-save">حفظ</button></div></div>`);
   if (isFull()) push('team', `<h2 class="sec">صلاحية الوارد والأتعاب</h2><div class="card pad"><p class="small muted" style="margin:0 0 10px">حدّد لكل شخص (محاسب أو محامي أو مشرف، واحد واحد) أنواع الوارد اللي يسجّلها، وهل يسجّل «أتعاب» و«مطالبات ضرائب» (كل واحدة لوحدها). النوع غير المحدَّد لا يظهر له في البرنامج، وإن لم يُحدَّد أي وارد يختفي زر «وارد» كله. الصلاحية الكاملة تسجّل كل شيء دائمًا. المطالبات افتراضيًا للصلاحية الكاملة فقط.</p>
     <div class="inperm">${liveUsers().filter(u => +u.active !== 0 && u.role !== 'full').map(u => `<div class="ipr"><b>${esc(u.name)} <small class="muted">(${esc(ROLE_NAMES[u.role] || '')})</small></b>${IN_KINDS.map(([k, kl]) => `<label class="ipc"><input type="checkbox" data-inp="u:${u.id}:${k}" ${inAllowed(u.role, k, u.id) ? 'checked' : ''}> ${kl}</label>`).join('')}<label class="ipc" style="border-inline-start:1px solid var(--line);padding-inline-start:10px"><input type="checkbox" data-inp="u:${u.id}:FEE" ${feeAllowed(u.role, u.id) ? 'checked' : ''}> 💼 أتعاب</label><label class="ipc"><input type="checkbox" data-inp="u:${u.id}:TAXC" ${taxcAllowed(u.role, u.id) ? 'checked' : ''}> 🏛️ مطالبات ضرائب</label></div>`).join('')}</div>
@@ -6581,7 +6733,8 @@ const ACT = {
   'f-set': el => {
     const k = el.dataset.k, v = el.dataset.v;
     if (k === 'description') { F.description = v; const i = $('[data-f="description"]'); if (i) i.value = v; return; }
-    F[k] = (F[k] === v && ['stage', 'place', 'payMethod'].includes(k)) ? '' : v;
+    F[k] = (F[k] === v && ['stage', 'place', 'payMethod', 'service'].includes(k)) ? '' : v;
+    if (k === 'service') F.stage = '';
     if (k === 'openTarget') { F.clientId = ''; }
     rerenderForm();
   },
@@ -6700,7 +6853,7 @@ const ACT = {
   'cl-coll': el => cliCollOpen(el.dataset.id),
   'prep-go': el => { const id = el.dataset.id; prepSave(prepList().filter(x => x.c !== id)); collForm('', id); },
   'prep-del': el => { prepSave(prepList().filter(x => x.c !== el.dataset.id)); toast('اتشال من التجهيز'); render(); },
-  'tr-p': el => { TR.p = el.dataset.v; render(); }, 'tr-u': el => { TR.u = el.dataset.v; render(); }, 'tr-pdf': () => trPdf(),
+  'tr-p': el => { TR.p = el.dataset.v; render(); }, 'tr-u': el => { TR.u = el.dataset.v; render(); }, 'tr-d': el => { TR.d = el.dataset.v; render(); }, 'tr-pdf': () => trPdf(),
   'co-more': el => coMore(el.dataset.id),
   'ap-add': el => apForm('', { c: el.dataset.c || '', k: el.dataset.k || '', d: el.dataset.d || '' }),
   'ap-edit': el => apForm(el.dataset.id),
@@ -7246,7 +7399,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-003000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-020000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -7611,11 +7764,12 @@ function opsSetupCard() {
     <div class="row wrap"><button class="btn pri" data-act="ops-connect">${icon('check', 18)} ربط</button>${c ? `<button class="btn" data-act="ops-setup">إلغاء</button>` : ''}</div></div></div>`;
 }
 /* تقرير المهام المنفذة: على مستوى الفريق والعملاء لفترة */
-const TR = { p: 'm', f: '', t: '', u: '' };
+const TR = { p: 'm', f: '', t: '', u: '', d: '' };
 function trData() {
   const [f, t] = ofRange(TR), done = tkAll().filter(x => x.status === 'done' && String(x.doneAt || '').slice(0, 10) >= f && String(x.doneAt || '').slice(0, 10) <= t);
   const whoOf = x => bareName(x.doneBy || x.who || '') || 'غير محدد';
-  const L = TR.u ? done.filter(x => whoOf(x) === TR.u) : done;
+  const dC = TR.d ? new Set(dpNodes().filter(n => n.d.id === TR.d).flatMap(n => dpRows(n.k).map(r => r.c))) : null;
+  const L = (TR.u ? done.filter(x => whoOf(x) === TR.u) : done).filter(x => !dC || (x.cid && dC.has(resCid(x.cid))));
   const team = {}, cli = {};
   L.forEach(x => { const w = whoOf(x), c = x.clientName || 'بدون عميل', late = x.due && String(x.doneAt).slice(0, 10) > x.due;
     const T = team[w] || (team[w] = { n: 0, late: 0, cl: new Set() }); T.n++; if (late) T.late++; T.cl.add(c);
@@ -7630,6 +7784,7 @@ function vTkRep(r, el) {
   <div class="card pad"><div class="chips">${OF_P.map(([k, l]) => `<button type="button" class="chip ${TR.p === k ? 'on' : ''}" data-act="tr-p" data-v="${k}">${l}</button>`).join('')}</div>
     ${TR.p === 'c' ? `<div class="row wrap" style="gap:8px;margin-top:8px"><label class="small">من <input type="date" class="inp" id="tr-f" value="${esc(R.f)}" style="width:auto"></label><label class="small">إلى <input type="date" class="inp" id="tr-t" value="${esc(R.t)}" style="width:auto"></label></div>` : ''}
     <div class="tk-who" style="margin-top:8px"><button class="chip ${!TR.u ? 'on' : ''}" data-act="tr-u" data-v="">الفريق كله</button>${R.users.map(u => `<button class="chip ${TR.u === u ? 'on' : ''}" data-act="tr-u" data-v="${esc(u)}">${esc(u)}</button>`).join('')}</div>
+    <div class="tk-who" style="margin-top:6px"><button class="chip ${!TR.d ? 'on' : ''}" data-act="tr-d" data-v="">كل الأقسام</button>${dpTree().map(d => `<button class="chip ${TR.d === d.id ? 'on' : ''}" data-act="tr-d" data-v="${esc(d.id)}">${esc(d.ic || '')} ${esc(d.n)}</button>`).join('')}</div>
     <div class="small muted" style="margin-top:6px">الفترة: <b class="num">${esc(dA(R.f))} ← ${esc(dA(R.t))}</b></div></div>
   <div class="grid g4" style="margin-top:10px">${ofK('✅ مهام اتنفذت', 0, { raw: R.L.length })}${ofK('👥 عملاء اتشغل لهم', 0, { raw: R.cli.filter(([c]) => c !== 'بدون عميل').length })}${ofK('⏰ اتنفذت بعد موعدها', 0, { raw: R.team.reduce((n, [, v]) => n + v.late, 0), cls: 'neg' })}${ofK('📋 مفتوحة دلوقتي', 0, { raw: R.open })}</div>
   <h2 class="sec">👥 الفريق</h2><div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الاسم</th><th class="n">مهام اتنفذت</th><th class="n">بعد الموعد</th><th class="n">عدد العملاء</th></tr></thead><tbody>${R.team.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td class="n">${v.n}</td><td class="n ${v.late ? 'neg' : ''}">${v.late || '—'}</td><td class="n">${v.cl.size}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">مفيش مهام اتنفذت في الفترة دي</td></tr>'}</tbody></table></div>
@@ -8741,6 +8896,17 @@ async function crmRepPrint(p, cos, opt, onlyCo) {
   printDoc({ title: 'تقرير بيانات العميل', info, body, file: 'تقرير ' + (onlyCo && cos[0] ? cos[0].name : p.name) + '_' + today() });
 }
 Object.assign(ACT, { 'of-p': el => { OF.p = el.dataset.v; OF.all = 0; render(); }, 'of-b': el => { OF.b = el.dataset.v; render(); }, 'of-all': () => { OF.all = OF.all ? 0 : 1; render(); }, 'of-pdf': () => ofPdf() });
+Object.assign(ACT, {
+  'dp-new': () => dpEdit(''), 'dp-edit': el => dpEdit(el.dataset.id), 'dp-add': el => dpMemForm(el.dataset.id), 'dp-cadd': el => dpCliAdd(el.dataset.c),
+  'dp-b': el => { DPV.b = el.dataset.v; render(); }, 'dp-s': el => { DPV.s = el.dataset.v; render(); }, 'dp-wk': el => { DPV.wk = +el.dataset.d ? DPV.wk + +el.dataset.d : 0; render(); },
+  'dp-m': el => { const n = dpNode(el.dataset.k); dpEnsure(el.dataset.c, el.dataset.k); dpMemForm(n.d.id, el.dataset.c, el.dataset.k); },
+  'dp-cl': el => { const m = dpEnsure(el.dataset.c, el.dataset.k); hrPut({ [m._k]: { ...m, _k: undefined, cl: m.cl ? '' : today() } }); toast(m.cl ? 'رجع شغال' : 'اتعلّم إن الشغل خلص'); render(); },
+  'dp-rm': async el => { if (!(await ask('شيل العميل من القسم؟ المراحل المسجّلة في اليومية مش هتتمسح.', 'شيل', true))) return; hrPut({ [el.dataset.id]: { del: 1 } }); render(); },
+  'dp-wk-ok': async () => { const [f, t] = dpWeek(DPV.wk), L = incAll().filter(x => String(x.k).startsWith('dp:') && x.d >= f && x.d <= t && x.ap === 0); if (!L.length || !(await ask(`اعتماد ${L.length} حافز (${fmt(r2(L.reduce((s, x) => s + (+x.a || 0), 0)))} ج)؟`, 'اعتماد'))) return; const mp = {}; L.forEach(x => { const { _k, ...r } = x; mp[_k] = { ...r, ap: 1, an: ME.id, up: nowIso() }; }); hrPut(mp); toast('اتعتمدوا'); render(); },
+  'dp-st-new': el => { const n = dpNode(el.dataset.k); if (!n) return; const m = modal(`<h3>➕ مرحلة جديدة — ${esc(n.path)}</h3>${fld('اسم المرحلة', '<input id="ds-n" class="inp">')}${fld('الحافز (اختياري)', '<input id="ds-a" class="inp ltr num" inputmode="decimal">')}<div class="acts"><button class="btn pri" id="ds-ok">إضافة</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+    setTimeout(() => m.querySelector('#ds-n').focus(), 50);
+    m.querySelector('#ds-ok').onclick = () => { const nm = m.querySelector('#ds-n').value.trim(); if (!nm) return; const T = JSON.parse(JSON.stringify(dpTree())), d = T.find(x => x.id === n.d.id), arr = n.b ? d.ch.find(b => b.id === n.b.id).st : (d.st = d.st || []); arr.push({ n: nm, a: r2(+m.querySelector('#ds-a').value || 0) }); dpTreeSave(T); closeModal(); F.stage = nm; rerenderForm(); }; }
+});
 Object.assign(ACT, { 'look-open': () => lookOpen(), 'fs-up': () => lookSet(lookGet().z + 0.1), 'fs-dn': () => lookSet(lookGet().z - 0.1), 'fs-rs': () => lookSet(1, 'def'), 'ff-set': el => lookSet(null, el.dataset.f) });
 Object.assign(ACT, { 'crm-rep': el => crmRepOpen(el.dataset.id), 'crm-rep-co': el => { const c = CRM.c[el.dataset.id]; if (c) crmRepOpen(c.pid, c.id); } });
 
@@ -8997,7 +9163,7 @@ function fuApply(el, c) {
   const sw = el.querySelector('.cv-sw'); if (!sw) return;
   el.querySelectorAll('.st-head').forEach(x => x.remove());
   let n = sw.nextElementSibling; while (n) { const nx = n.nextElementSibling; n.remove(); n = nx; }
-  sw.insertAdjacentHTML('afterend', fuHtml(c));
+  sw.insertAdjacentHTML('afterend', dpClientCard(c.id) + fuHtml(c));
 }
 const cvSwitch = c => `<div class="chips cv-sw no-print" style="margin:10px 0"><button class="chip ${cliView() === 'fu' ? 'on' : ''}" data-act="cv-set" data-v="fu">📊 المتابعة</button><button class="chip ${cliView() === 'st' ? 'on' : ''}" data-act="cv-set" data-v="st">🧾 كشف الحساب</button></div>`;
 function fuPrint(id) {
