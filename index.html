@@ -974,6 +974,19 @@ body{background:linear-gradient(165deg,#e9eefb 0%,#f3f0e8 48%,#e8f3ee 100%) fixe
 .ak-analytics{--g1:#ffe0ea;--g2:#ff9db8;--gs:rgba(255,45,85,.38)}
 .ak-dups{--g1:#e3e2ff;--g2:#a7a4f7;--gs:rgba(88,86,214,.42)}
 .ak-recon{--g1:#dff7f1;--g2:#7fd8c3;--gs:rgba(20,150,120,.38)}
+.dtree{display:grid;gap:10px}
+.dtd{background:var(--surface,#fff);border:1px solid var(--line,#dde2ea);border-radius:14px;padding:8px 12px}
+.dtd-h{cursor:pointer;font-size:15.5px;padding:4px 0;list-style:none}.dtd-h::-webkit-details-marker{display:none}
+details.dtd>summary::before{content:'▸';display:inline-block;margin-inline-end:6px;transition:transform .2s}details.dtd[open]>summary::before{transform:rotate(90deg)}
+.dtb{margin:6px 0 4px;padding-inline-start:12px;border-inline-start:2px solid #b8975a}
+.dtb-h{font-weight:700;color:var(--navy,#0f2747);margin:4px 0}
+.dtc{margin:6px 0 6px 0;padding:6px 10px;border-inline-start:2px solid #c9d3e3;margin-inline-start:6px}
+.dtc.fin{opacity:.75}
+.dtc-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dtp{display:inline-block;width:64px;height:7px;border-radius:9px;background:#e6eaf1;overflow:hidden}.dtp i{display:block;height:100%;background:linear-gradient(90deg,#22a35a,#7fd39a)}
+.dts{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12.5px;color:var(--muted,#667)}.dts .ok{color:#15803d;font-weight:600}
+.dte{padding:2px 10px}
+@media print{.dtree.pr{gap:6px}.dtree.pr .dtd{border:1px solid #c4cad6;padding:6px 10px;break-inside:auto}.dtree.pr .dtd-h{font-size:14px;border-bottom:2px solid #b8975a;margin-bottom:4px}.dtree.pr .dtc{break-inside:avoid;padding:3px 8px;margin:3px 0 3px 4px}.dtree.pr .dts{font-size:11.5px;color:#444}.dtree.pr .dtp{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dtree.pr .dtp i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .ak-extq{--g1:#e3f7e9;--g2:#7fd39a;--gs:rgba(20,140,60,.4)}
 .ak-tasks{--g1:#d7ecff;--g2:#7fb2ff;--gs:rgba(0,90,220,.42)}
 .ak-settings{--g1:#f1f2f5;--g2:#c3c7d0;--gs:rgba(90,96,110,.4)}
@@ -2002,7 +2015,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261205-100000';
+const BUILD = '20261205-120000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -5863,7 +5876,40 @@ function dpEntryField() {
   return h;
 }
 const dpWeek = off => { const t = new Date(today() + 'T12:00:00'); const s = new Date(+t - ((t.getDay() + 1) % 7) * 864e5 + off * 7 * 864e5); const f = s.toLocaleDateString('en-CA'); return [f, addDays(f, 6)]; };
-const DPV = { b: '', s: 'open', wk: 0 };
+const DPV = { b: '', s: 'open', wk: 0, ts: 'open' };
+/* ===== شجرة الشغل: القسم ← الفرع ← العميل ← المراحل اللي تمت واللي فاضلة (للعرض والطباعة) ===== */
+function dpTreeData(st) {
+  return dpTree().filter(d => dpCan(d.id)).map(d => {
+    const ns = dpNodes().filter(n => n.d.id === d.id).map(n => ({ n, rows: dpRows(n.k).filter(x => st === 'all' || !x.done).sort((a, b) => clientName(a.c).localeCompare(clientName(b.c), 'ar')) }));
+    return { d, ns, cnt: ns.reduce((s, x) => s + x.rows.length, 0) };
+  });
+}
+function dpTrCli(x, n, pr) {
+  const got = {}; x.ev.forEach(e => got[nkey(e.s)] = e);
+  const done = n.st.filter(s => got[nkey(s.n)]), left = n.st.filter(s => !got[nkey(s.n)]);
+  const extra = x.ev.filter(e => !n.st.some(s => nkey(s.n) === nkey(e.s)));
+  const w = x.m && x.m.w ? userById(x.m.w) : null, last = x.ev[x.ev.length - 1];
+  const tot = n.st.length, dn = done.length, pct = tot ? Math.round(dn / tot * 100) : 0;
+  return `<div class="dtc${x.done ? ' fin' : ''}"><div class="dtc-h">${pr ? `<b>${esc(clientName(x.c))}</b>` : `<a href="#client/${esc(x.c)}"><b>${esc(clientName(x.c))}</b></a>`}
+      <span class="dtp"><i style="width:${pct}%"></i></span><small class="num">${dn}/${tot}</small>${x.done ? '<span class="dlp ok">✅ خلص</span>' : ''}<small class="muted">${w ? '👤 ' + esc(bareName(w.name)) : ''}${last ? ' · آخر مرحلة ' + esc(dShort(last.d)) : ''}</small></div>
+    <div class="dts">${done.map(s => `<span class="ok">✅ ${esc(s.n)}</span>`).join('')}${extra.map(e => `<span class="ok">✅ ${esc(e.s)}</span>`).join('')}${x.done ? '' : left.map(s => `<span>○ ${esc(s.n)}</span>`).join('')}</div></div>`;
+}
+function dpTreeHtml(st, pr) {
+  const T = dpTreeData(st);
+  return `<div class="dtree${pr ? ' pr' : ''}">${T.filter(x => !pr || x.cnt).map(({ d, ns, cnt }) => {
+    const inner = ns.map(({ n, rows }) => {
+      const body = rows.length ? rows.map(x => dpTrCli(x, n, pr)).join('') : '<div class="small muted dte">— مفيش عملاء —</div>';
+      return n.b ? `<div class="dtb"><div class="dtb-h">🔹 ${esc(n.b.n)} <small class="muted">(${rows.length})</small></div>${body}</div>` : body;
+    }).join('');
+    const head = `${esc(d.ic || '📁')} <b>${esc(d.n)}</b> <small class="muted">(${cnt} عميل)</small>`;
+    return pr ? `<div class="dtd"><div class="dtd-h">${head}</div>${inner}</div>` : `<details class="dtd"${cnt ? ' open' : ''}><summary class="dtd-h">${head}</summary>${inner}</details>`;
+  }).join('')}</div>`;
+}
+function dpTreePrint() {
+  const st = DPV.ts, T = dpTreeData(st), tot = T.reduce((s, x) => s + x.cnt, 0);
+  printDoc({ title: 'شجرة شغل الأقسام', file: 'شجرة_شغل_الأقسام_' + today(), info: [['المعروض', st === 'all' ? 'كل العملاء (شغال وخلص)' : 'الشغل المفتوح بس'], ['عدد العملاء', String(tot)]],
+    kpis: T.filter(x => x.cnt).slice(0, 6).map(x => [x.d.n, x.cnt]), body: dpTreeHtml(st, 1) });
+}
 function vDepts(r, el) {
   if (!dpCanAny()) return go('home');
   if (r.arg) return vDept(r, el);
@@ -5872,6 +5918,9 @@ function vDepts(r, el) {
   el.innerHTML = `<div class="co-h"><div class="co-t"><h1 class="pg" style="margin:0">🗂️ الأقسام</h1><div class="small muted">عملاء كل قسم ومراحل شغلهم من اليومية</div></div><div class="co-top-acts">${isFull() ? rb('dp-new', icon('plus', 22, 2.4), 'قسم جديد', { cls: 'pri big' }) : ''}</div></div>
   <div class="dpg">${T.map(d => { const ns = dpNodes().filter(n => n.d.id === d.id), rows = ns.flatMap(n => dpRows(n.k)), op = rows.filter(x => !x.done).length;
     return `<a class="card dpc" href="#depts/${esc(d.id)}"><div class="dpi">${esc(d.ic || '📁')}</div><b>${esc(d.n)}</b><div class="small muted">${d.ch && d.ch.length ? esc(d.ch.map(b => b.n).join(' · ')) : esc(ns[0].st.length + ' مرحلة')}</div><div class="dpn"><span>${op} شغال</span>${rows.length - op ? `<span class="ok">${rows.length - op} خلص</span>` : ''}</div></a>`; }).join('')}</div>
+  <h2 class="sec" style="margin-top:16px;display:flex;align-items:center;gap:8px">🌳 شجرة الشغل <span class="sp" style="flex:1"></span>${pdfRb('dp-tree-pr', 'طباعة الشجرة')}</h2>
+  <div class="tk-who">${[['open', 'الشغل المفتوح'], ['all', 'الكل (مع اللي خلص)']].map(([k, l]) => `<button class="chip ${DPV.ts === k ? 'on' : ''}" data-act="dp-ts" data-v="${k}">${l}</button>`).join('')}</div>
+  ${dpTreeHtml(DPV.ts)}
   ${isFull() ? `<h2 class="sec" style="margin-top:16px">🎯 مراجعة حوافز الأقسام — أسبوع ${esc(dShort(wf))} ← ${esc(dShort(wt))}</h2>
   <div class="card pad"><div class="row" style="gap:6px;margin-bottom:8px"><button class="btn sm" data-act="dp-wk" data-d="-1">› الأسبوع اللي قبله</button>${DPV.wk ? '<button class="btn sm" data-act="dp-wk" data-d="0">الأسبوع ده</button>' : ''}<button class="btn sm" data-act="dp-wk" data-d="1" ${DPV.wk >= 0 ? 'disabled' : ''}>الأسبوع اللي بعده ‹</button><span class="sp"></span>${WI.some(x => x.ap === 0) ? `<button class="btn sm pri" data-act="dp-wk-ok">✓ اعتماد كل المعلّق (${WI.filter(x => x.ap === 0).length})</button>` : ''}</div>
     ${WI.length ? hrEmps().map(u => { const L = WI.filter(x => x.u === u.id); if (!L.length) return ''; return `<div class="dpw"><b>${esc(bareName(u.name))}</b> <span class="small muted">${L.length} مرحلة · ${fmt(r2(L.reduce((s, x) => s + (+x.a || 0), 0)))} ج</span>${L.map(x => `<div class="lrow" style="cursor:default;gap:8px"><span>${x.ap === 0 ? '⏳' : +x.ap === 2 ? '❌' : '✅'}</span><div class="grow" style="min-width:0"><b>${esc(clientName(x.c))}</b><div class="small muted">${esc(x.kn || '')} · ${esc(dShort(x.d))}</div></div><b class="num">${fmt(x.a)}</b>${x.ap === 0 ? `<button class="btn sm pri" data-act="inc-ap" data-id="${esc(x.id)}" data-v="1">✓</button><button class="btn sm" data-act="inc-ap" data-id="${esc(x.id)}" data-v="2">✕</button>` : ''}</div>`).join('')}</div>`; }).join('') : '<div class="empty">مفيش مراحل عليها حافز اتسجّلت الأسبوع ده. حددي مبلغ الحافز لكل مرحلة من ⚙️ جوه القسم.</div>'}</div>` : ''}`;
@@ -7505,7 +7554,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-100000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-120000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -9976,6 +10025,8 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
   'cb-open': el => cbOpen(el.dataset.id),
+  'dp-ts': el => { DPV.ts = el.dataset.v === 'all' ? 'all' : 'open'; render(); },
+  'dp-tree-pr': () => dpTreePrint(),
   'cr-tog': el => { CR.open[el.dataset.k] = CR.open[el.dataset.k] ? 0 : 1; render(); },
   'cr-more': () => { CR.lim += 80; render(); },
   'cr-sax': () => saxFetch(),
