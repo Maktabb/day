@@ -1292,8 +1292,8 @@ html{overscroll-behavior-y:none}
 @media print{#tip{display:none!important}}
 
 /* وضع البحث: لما الكيبورد يفتح نخفي اللي فوق ونثبّت خانة البحث عشان النتايج تبان */
-body.srch .top,body.srch h1.pg,body.srch .print-head,body.srch .cl-pr,body.srch .filters .chips{display:none!important}
-body.srch .filters.card{position:sticky;top:0;z-index:25;margin-top:0;border-radius:0 0 18px 18px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+body.srch .filters.card{position:sticky;top:var(--toph,64px);z-index:25;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.brand small.pgn{color:#b8975a;font-weight:700;font-size:13px}
 body.srch .filters .search{margin:0}
 body.srch #ai-fab{display:none}
 .pg-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}.pg-row .pgt{flex:1;min-width:0}.pg-row .pgt small{display:block;white-space:nowrap}.ib-pr{background:var(--fill);color:var(--navy,#0f2747)}.pg-row{gap:8px}.ib-plus{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;flex:none}
@@ -2015,7 +2015,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261205-120000';
+const BUILD = '20261205-140000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2377,7 +2377,7 @@ function navItems() {
 function renderShell() {
   $('#app').innerHTML = `<div class="shell">
     <header class="top">
-      <div class="brand">${monoHtml()}<div class="grow"><b>يومية المكتب</b><small>${esc(ME.name)}</small></div></div>
+      <div class="brand">${monoHtml()}<div class="grow"><b>يومية المكتب</b><small id="pgn">${esc(ME.name)}</small></div></div>
       <div class="sp"></div>
       <div id="sync" class="sync"></div>
       <button class="themebtn hcbtn" data-act="calc-open" title="آلة حاسبة" aria-label="آلة حاسبة"><svg class="hc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" fill="currentColor" stroke="none" opacity=".85"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="13" r="1.05"/><circle cx="12" cy="13" r="1.05"/><circle cx="15.5" cy="13" r="1.05"/><circle cx="8.5" cy="16.5" r="1.05"/><circle cx="12" cy="16.5" r="1.05"/><circle cx="15.5" cy="16.5" r="1.05"/><circle cx="8.5" cy="19.5" r=".01"/></g></svg></button>
@@ -2391,7 +2391,11 @@ function renderShell() {
   </div>`;
   paintNav(); paintSync();
 }
+/* اسم الصفحة الحالية في الهيدر الثابت تحت «يومية المكتب» */
+const PGN = { clients: '👥 العملاء', client: '👥 العملاء', collect: '💰 التحصيل', deliver: '🛵 التسليم', tasks: '📋 المهام', calendar: '📅 التقويم', depts: '🗂️ الأقسام', journal: '📒 اليومية', accounts: '🏦 الحسابات', account: '🏦 كشف حساب', review: '✅ الاعتماد', settings: '⚙️ الإعدادات', more: '🧰 المزيد', entry: '➕ حركة جديدة', office: '📊 حسابات المكتب', incent: '🎯 الحوافز', extq: '📄 آخر مستخرج', crm: '🗂️ قاعدة البيانات', tkrep: '📋 تقرير المهام', recon: '🧮 المطابقة', dups: '🧩 المكررات', archive: '📚 أرشيف الإكسيل' };
+function pgnPaint() { const e = $('#pgn'); if (!e || !ME) return; const n = PGN[route().name]; e.textContent = n || ME.name; e.classList.toggle('pgn', !!n); }
 function paintNav() {
+  pgnPaint();
   const r = route().name;
   const on = h => (r === h || (h === 'clients' && r === 'client') || (h === 'accounts' && r === 'account') || (h === 'settings' && isPriv() && ['journal', 'accounts', 'account', 'review', 'reports', 'analytics', 'dups', 'recon', 'office', 'formation'].includes(r))) ? 'on' : '';
   $('#side').innerHTML = `<a class="cta" href="#entry">${icon('plus', 18, 2.2)} حركة جديدة</a>` +
@@ -2863,6 +2867,20 @@ function vExtq(r, el) {
     <div class="small muted" style="margin:8px 2px">لو آخر مستخرج اتصرف من أقل من 3 شهور، يبقى عندنا مستخرج ساري (عندنا أو مع العميل) — ما نطلعش جديد قبل ما نتأكد.</div>
     <div id="ex-res" style="margin-top:6px"></div>`;
   const i = $('#ex-q'); i.addEventListener('input', () => extPaint(i.value)); extPaint('');
+}
+/* بحث العملاء في نافذة منبثقة: الصفحة تفضل ثابتة مكانها والهيدر ظاهر */
+function clSearchPop() {
+  const priv = isPriv(), c = calc().cli;
+  const m = modal(`<h3>🔍 بحث في العملاء</h3><div class="search">${icon('search', 18)}<input id="cs-q" class="inp" type="text" value="${esc(CJ.q)}" placeholder="اكتبي الاسم أو رقم الموبايل…" autocomplete="off" enterkeyhint="search"></div>
+    <div id="cs-l" style="margin-top:8px;max-height:58vh;overflow:auto"></div>
+    <div class="acts"><button class="btn pri" id="cs-all">عرض النتايج في القائمة</button><button class="btn" data-act="mclose">إغلاق</button></div>`);
+  const q = m.querySelector('#cs-q'), L = m.querySelector('#cs-l');
+  const paint = () => { const v = q.value.trim(); if (!v) { L.innerHTML = '<div class="empty">اكتبي جزء من الاسم أو الرقم.</div>'; return; }
+    const R = clientSearch(v, 40); L.innerHTML = R.length ? `<div class="card">${R.map(x => { const b = (c[x.id] || {}).bal || 0; return `<a class="lrow" href="#client/${esc(x.id)}" data-cs="1"><div class="grow"><b>${esc(x.name)}</b>${x.phone ? `<div class="small muted num">${esc(x.phone)}</div>` : ''}</div>${priv ? `<b class="num ${b < -0.004 ? 'neg' : b > 0.004 ? 'pos' : 'muted'}">${b < -0.004 ? 'عليه ' + fmt(-b) : b > 0.004 ? 'له ' + fmt(b) : 'مسدّد'}</b>` : ''}</a>`; }).join('')}</div>` : '<div class="empty">مفيش عميل بالاسم ده.</div>'; };
+  q.addEventListener('input', paint); paint(); setTimeout(() => { try { q.focus(); } catch (e) { } }, 80);
+  L.addEventListener('click', e => { if (e.target.closest('[data-cs]')) closeModal(); });
+  m.querySelector('#cs-all').onclick = () => { CJ.q = q.value.trim(); CJ.limit = 80; closeModal(); render(); };
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); m.querySelector('#cs-all').click(); } });
 }
 function vMore(r, el) {
   const items = navItems().filter(([h]) => !['home', 'journal', 'clients'].includes(h));
@@ -3797,7 +3815,7 @@ function vClients(r, el) {
   el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? 'تقرير عملاء ' + PL[CJ.f] + ' — من ' + dF(from) + ' إلى ' + dF(to) : 'العملاء'}</div></div></div>
     <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
     <div class="filters card pad">
-      <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل"></div>
+      <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل" readonly data-act="cl-spop" style="cursor:pointer"></div>
       <div class="row" style="align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="small muted">عرض</span><select class="inp" style="flex:1 1 220px;max-width:340px" data-act-change="cj-f">${[['all', 'كل العملاء'], ['fu', '📊 المتابعة'], ['cw', '📅 تعاملنا معهم الأسبوع الحالي'], ['pw', '📅 تعاملنا معهم الأسبوع السابق'], ['month', '📅 تعاملنا معهم الشهر الحالي'], ['pm', '📅 تعاملنا معهم الشهر السابق'], ['quarter', '📅 تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['cw', 'pw', 'month', 'pm', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<option value="${k}" ${CJ.f === k ? 'selected' : ''}>${l} (${counts[k]})</option>`).join('')}</select></div>
     </div>
     ${rep}
@@ -5877,6 +5895,11 @@ function dpEntryField() {
 }
 const dpWeek = off => { const t = new Date(today() + 'T12:00:00'); const s = new Date(+t - ((t.getDay() + 1) % 7) * 864e5 + off * 7 * 864e5); const f = s.toLocaleDateString('en-CA'); return [f, addDays(f, 6)]; };
 const DPV = { b: '', s: 'open', wk: 0, ts: 'open' };
+/* أكتر من مسؤول للعميل في القسم */
+const dpWs = m => !m ? [] : (Array.isArray(m.ws) && m.ws.length ? m.ws : (m.w ? [m.w] : []));
+const dpWN = m => dpWs(m).map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).filter(Boolean).join('، ');
+const dpWPick = sel => `<div class="dpw-u" style="display:flex;flex-wrap:wrap;gap:6px">${liveUsers().filter(u => +u.active !== 0).map(u => `<label class="chip" style="cursor:pointer"><input type="checkbox" value="${u.id}" ${sel.includes(u.id) ? 'checked' : ''} style="margin-inline-end:4px">${esc(bareName(u.name))}</label>`).join('')}</div>`;
+const dpWRead = m => [...m.querySelectorAll('.dpw-u input:checked')].map(i => i.value);
 /* ===== شجرة الشغل: القسم ← الفرع ← العميل ← المراحل اللي تمت واللي فاضلة (للعرض والطباعة) ===== */
 function dpTreeData(st) {
   return dpTree().filter(d => dpCan(d.id)).map(d => {
@@ -5888,10 +5911,10 @@ function dpTrCli(x, n, pr) {
   const got = {}; x.ev.forEach(e => got[nkey(e.s)] = e);
   const done = n.st.filter(s => got[nkey(s.n)]), left = n.st.filter(s => !got[nkey(s.n)]);
   const extra = x.ev.filter(e => !n.st.some(s => nkey(s.n) === nkey(e.s)));
-  const w = x.m && x.m.w ? userById(x.m.w) : null, last = x.ev[x.ev.length - 1];
+  const wn = dpWN(x.m), last = x.ev[x.ev.length - 1];
   const tot = n.st.length, dn = done.length, pct = tot ? Math.round(dn / tot * 100) : 0;
   return `<div class="dtc${x.done ? ' fin' : ''}"><div class="dtc-h">${pr ? `<b>${esc(clientName(x.c))}</b>` : `<a href="#client/${esc(x.c)}"><b>${esc(clientName(x.c))}</b></a>`}
-      <span class="dtp"><i style="width:${pct}%"></i></span><small class="num">${dn}/${tot}</small>${x.done ? '<span class="dlp ok">✅ خلص</span>' : ''}<small class="muted">${w ? '👤 ' + esc(bareName(w.name)) : ''}${last ? ' · آخر مرحلة ' + esc(dShort(last.d)) : ''}</small></div>
+      <span class="dtp"><i style="width:${pct}%"></i></span><small class="num">${dn}/${tot}</small>${x.done ? '<span class="dlp ok">✅ خلص</span>' : ''}<small class="muted">${wn ? '👤 ' + esc(wn) : ''}${last ? ' · آخر مرحلة ' + esc(dShort(last.d)) : ''}</small></div>
     <div class="dts">${done.map(s => `<span class="ok">✅ ${esc(s.n)}</span>`).join('')}${extra.map(e => `<span class="ok">✅ ${esc(e.s)}</span>`).join('')}${x.done ? '' : left.map(s => `<span>○ ${esc(s.n)}</span>`).join('')}</div></div>`;
 }
 function dpTreeHtml(st, pr) {
@@ -5934,9 +5957,9 @@ function vDept(r, el) {
   el.innerHTML = `<div class="co-h"><div class="co-t"><h1 class="pg" style="margin:0"><a href="#depts" class="muted" style="text-decoration:none">🗂️</a> ${esc(d.ic || '')} ${esc(d.n)}</h1><div class="small muted">${R.length} عميل</div></div><div class="co-top-acts">${isFull() ? rb('dp-edit', '⚙️', 'تعديل القسم والفروع والمراحل والحوافز', { at: `data-id="${esc(d.id)}"` }) : ''}${rb('dp-add', icon('plus', 22, 2.4), 'إضافة عميل للقسم', { cls: 'pri big', at: `data-id="${esc(d.id)}"` })}</div></div>
   ${ns.length > 1 ? `<div class="tk-who"><button class="chip ${!DPV.b ? 'on' : ''}" data-act="dp-b" data-v="">الكل</button>${ns.map(n => `<button class="chip ${DPV.b === n.k ? 'on' : ''}" data-act="dp-b" data-v="${esc(n.k)}">${esc(n.b.n)} <small>${dpRows(n.k).filter(x => !x.done).length}</small></button>`).join('')}</div>` : ''}
   <div class="tk-who">${[['open', 'شغال'], ['done', 'خلص'], ['all', 'الكل']].map(([k, l]) => `<button class="chip ${DPV.s === k ? 'on' : ''}" data-act="dp-s" data-v="${k}">${l} <small>${R.filter(x => k === 'all' || (k === 'done' ? x.done : !x.done)).length}</small></button>`).join('')}</div>
-  ${L.map(x => { const c = D.clients[x.c], w = x.m && x.m.w ? userById(x.m.w) : null, ot = tk.filter(t => t.cid === x.c && tkOpen(t)), na = ap.filter(a => resCid(a.c || '') === x.c && !a.ok && a.d >= td).sort(apCmp)[0];
+  ${L.map(x => { const c = D.clients[x.c], wn = dpWN(x.m), ot = tk.filter(t => t.cid === x.c && tkOpen(t)), na = ap.filter(a => resCid(a.c || '') === x.c && !a.ok && a.d >= td).sort(apCmp)[0];
     return `<div class="card co-c"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow" style="min-width:0"><a href="#client/${esc(x.c)}"><b>${esc(c ? c.name : '')}</b></a>
-      <div class="co-meta">${ns.length > 1 ? `<span>${esc(x.n.b.n)}</span>` : ''}${w ? `<span class="co-w">👤 ${esc(bareName(w.name))}</span>` : '<span class="co-w neg">👤 بدون مسؤول</span>'}${x.done ? `<span class="dlp ok">✅ خلص ${esc(dShort(x.m.cl))}</span>` : ''}${ot.length ? `<span>📋 ${ot.length} مهمة مفتوحة</span>` : ''}${na ? `<span>📅 ${esc(dShort(na.d))}</span>` : ''}</div></div></div>
+      <div class="co-meta">${ns.length > 1 ? `<span>${esc(x.n.b.n)}</span>` : ''}${wn ? `<span class="co-w">👤 ${esc(wn)}</span>` : '<span class="co-w neg">👤 بدون مسؤول</span>'}${x.done ? `<span class="dlp ok">✅ خلص ${esc(dShort(x.m.cl))}</span>` : ''}${ot.length ? `<span>📋 ${ot.length} مهمة مفتوحة</span>` : ''}${na ? `<span>📅 ${esc(dShort(na.d))}</span>` : ''}</div></div></div>
       ${dpStHtml(x.n, x)}
       <div class="rbs no-print">${c && c.phone ? rb('', icon('phone', 18), 'اتصال', { href: 'tel:' + esc(c.phone), cls: 'call' }) : ''}${rb('ap-add', '📅', 'موعد للعميل', { at: `data-c="${esc(x.c)}" data-k="other"` })}${rb('go', '📋', 'مهام العميل وحسابه', { at: `data-h="client/${esc(x.c)}"` })}
         ${isPriv() ? rb('dp-m', '✏️', 'المسؤول والفرع', { at: `data-c="${esc(x.c)}" data-k="${esc(x.n.k)}"` }) : ''}${isPriv() ? rb('dp-cl', x.done ? '↩️' : icon('check', 20, 2.6), x.done ? 'رجّعه شغال' : 'الشغل خلص', { at: `data-c="${esc(x.c)}" data-k="${esc(x.n.k)}"`, cls: x.done ? '' : 'ok' }) : ''}${isPriv() && x.m ? rb('dp-rm', '✕', 'شيله من القسم', { at: `data-id="${esc(x.m._k)}"`, cls: 'x' }) : ''}</div></div>`; }).join('') || '<div class="card"><div class="empty">مفيش عملاء هنا. ضيفي عميل بـ ➕، أو سجّلي مرحلة لعميل من اليومية وهيتضاف لوحده.</div></div>'}
@@ -5948,15 +5971,15 @@ function dpMemForm(depId, cid, k) {
   const m = modal(`<h3>${esc(d.ic || '')} ${cid ? esc(clientName(cid)) : 'إضافة عميل — ' + esc(d.n)}</h3>
     ${cid ? '' : fld('العميل', `<div class="search">${icon('search', 18)}<input id="dm-q" class="inp" placeholder="ابحثي بالاسم"></div><div id="dm-l" class="card" style="margin-top:8px;max-height:180px;overflow:auto;display:none"></div><div id="dm-p" class="small" style="margin-top:6px"></div>`, { req: 1 })}
     ${ns.length > 1 ? fld('الفرع', `<select id="dm-k" class="inp">${ns.map(n => `<option value="${esc(n.k)}" ${(k || DPV.b) === n.k ? 'selected' : ''}>${esc(n.b.n)}</option>`).join('')}</select>`) : `<input type="hidden" id="dm-k" value="${esc(ns[0].k)}">`}
-    ${fld('المسؤول', `<select id="dm-w" class="inp"><option value="">—</option>${users.map(u => `<option value="${u.id}" ${(cur ? cur.w : '') === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select>`)}
+    ${fld('المسؤولين', dpWPick(dpWs(cur)), { help: 'ممكن تختاري أكتر من مسؤول.' })}
     <div class="acts"><button class="btn pri" id="dm-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
   const q = m.querySelector('#dm-q');
   if (q) { q.oninput = () => { const l = m.querySelector('#dm-l'); l.style.display = q.value ? '' : 'none'; l.innerHTML = clientSearch(q.value, 8).map(x => `<div class="lrow" data-pk="${x.id}"><b class="grow">${esc(x.name)}</b></div>`).join('') || '<div class="empty">مفيش</div>'; };
     m.addEventListener('click', e => { const r = e.target.closest('[data-pk]'); if (!r) return; pick = r.dataset.pk; q.value = ''; q.oninput(); m.querySelector('#dm-p').innerHTML = 'المختار: <b>' + esc(clientName(pick)) + '</b>'; }); setTimeout(() => q.focus(), 50); }
   m.querySelector('#dm-ok').onclick = () => {
-    if (!pick) return toast('اختاري العميل', 'err'); const nk = m.querySelector('#dm-k').value, w = m.querySelector('#dm-w').value;
-    if (cur) { hrPut({ [cur._k]: { ...cur, _k: undefined, k: nk, w, up: nowIso() } }); }
-    else { if (dpMem().some(x => x.c === resCid(pick) && x.k === nk)) { closeModal(); return toast('العميل موجود في القسم ده'); } const id = uid('DC'); hrPut({ ['hr_dc_' + id]: { id, c: resCid(pick), k: nk, w, at: today(), by: ME.id } }); }
+    if (!pick) return toast('اختاري العميل', 'err'); const nk = m.querySelector('#dm-k').value, ws = dpWRead(m), w = ws[0] || '';
+    if (cur) { hrPut({ [cur._k]: { ...cur, _k: undefined, k: nk, w, ws, up: nowIso() } }); }
+    else { if (dpMem().some(x => x.c === resCid(pick) && x.k === nk)) { closeModal(); return toast('العميل موجود في القسم ده'); } const id = uid('DC'); hrPut({ ['hr_dc_' + id]: { id, c: resCid(pick), k: nk, w, ws, at: today(), by: ME.id } }); }
     closeModal(); toast('اتحفظ'); render();
   };
 }
@@ -5992,12 +6015,19 @@ function dpClientCard(cid) {
   if (!dpCanAny()) return '';
   const ns = dpCliNodes(cid).filter(n => dpCan(n.d.id));
   return `<div class="card pad no-print" style="margin-top:10px"><div class="row" style="align-items:center;gap:8px"><b>🗂️ الأقسام</b><span class="sp"></span>${isPriv() ? `<button class="btn sm" data-act="dp-cadd" data-c="${esc(cid)}">${icon('plus', 14)} قسم</button>` : ''}</div>
-    ${ns.map(n => { const r = dpRows(n.k).find(x => x.c === cid), w = r && r.m && r.m.w ? userById(r.m.w) : null; return `<div style="margin-top:10px"><a href="#depts/${esc(n.d.id)}"><b>${esc(n.d.ic || '')} ${esc(n.path)}</b></a> <small class="muted">${w ? '👤 ' + esc(bareName(w.name)) : ''}${r && r.done ? ' · ✅ خلص' : ''}</small>${dpStHtml(n, r)}</div>`; }).join('') || '<div class="small muted" style="margin-top:6px">العميل مش متسجّل في أي قسم.</div>'}</div>`;
+    ${ns.map(n => { const r = dpRows(n.k).find(x => x.c === cid), wn = dpWN(r && r.m); return `<div style="margin-top:10px"><a href="#depts/${esc(n.d.id)}"><b>${esc(n.d.ic || '')} ${esc(n.path)}</b></a> <small class="muted">${wn ? '👤 ' + esc(wn) : ''}${r && r.done ? ' · ✅ خلص' : ''}</small>${dpStHtml(n, r)}</div>`; }).join('') || '<div class="small muted" style="margin-top:6px">العميل مش متسجّل في أي قسم.</div>'}</div>`;
 }
 function dpCliAdd(cid) {
-  const ns = dpNodes().filter(n => dpCan(n.d.id)), users = liveUsers().filter(u => +u.active !== 0);
-  const m = modal(`<h3>🗂️ ${esc(clientName(cid))} — إضافة لقسم</h3>${fld('القسم', `<select id="dq-k" class="inp">${ns.map(n => `<option value="${esc(n.k)}">${esc(n.d.ic || '')} ${esc(n.path)}</option>`).join('')}</select>`)}${fld('المسؤول', `<select id="dq-w" class="inp"><option value="">—</option>${users.map(u => `<option value="${u.id}">${esc(bareName(u.name))}</option>`).join('')}</select>`)}<div class="acts"><button class="btn pri" id="dq-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
-  m.querySelector('#dq-ok').onclick = () => { const k = m.querySelector('#dq-k').value; if (dpMem().some(x => x.c === cid && x.k === k)) { closeModal(); return toast('موجود في القسم ده'); } const id = uid('DC'); hrPut({ ['hr_dc_' + id]: { id, c: cid, k, w: m.querySelector('#dq-w').value, at: today(), by: ME.id } }); closeModal(); toast('اتضاف'); render(); };
+  const has = new Set(dpMem().filter(x => x.c === cid).map(x => x.k)), ns = dpNodes().filter(n => dpCan(n.d.id));
+  const m = modal(`<h3>🗂️ ${esc(clientName(cid))} — إضافة لأقسام</h3>
+    ${fld('الأقسام', `<div class="dq-k" style="display:grid;gap:4px;max-height:260px;overflow:auto">${ns.map(n => `<label class="row" style="gap:8px;align-items:center;cursor:pointer;padding:4px 2px"><input type="checkbox" value="${esc(n.k)}" ${has.has(n.k) ? 'checked disabled' : ''}><span>${esc(n.d.ic || '')} ${esc(n.path)}${has.has(n.k) ? ' <small class="muted">(موجود)</small>' : ''}</span></label>`).join('')}</div>`, { help: 'ممكن تختاري أكتر من قسم للشركة.' })}
+    ${fld('المسؤولين', dpWPick([]), { help: 'ممكن تختاري أكتر من مسؤول.' })}
+    <div class="acts"><button class="btn pri" id="dq-ok">إضافة</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.querySelector('#dq-ok').onclick = () => {
+    const ks = [...m.querySelectorAll('.dq-k input:checked:not(:disabled)')].map(i => i.value); if (!ks.length) return toast('اختاري قسم واحد على الأقل', 'err');
+    const ws = dpWRead(m), o = {}; ks.forEach(k => { const id = uid('DC'); o['hr_dc_' + id] = { id, c: cid, k, w: ws[0] || '', ws, at: today(), by: ME.id }; });
+    hrPut(o); closeModal(); toast(`اتضاف لـ${ks.length} قسم`); render();
+  };
 }
 function vAnalytics(r, el) {
   if (!isFull()) return go('home');
@@ -7554,7 +7584,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-120000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-140000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -10025,6 +10055,8 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
   'cb-open': el => cbOpen(el.dataset.id),
+  'cl-spop': () => clSearchPop(),
+  'cl-sclr': () => { CJ.q = ''; render(); },
   'dp-ts': el => { DPV.ts = el.dataset.v === 'all' ? 'all' : 'open'; render(); },
   'dp-tree-pr': () => dpTreePrint(),
   'cr-tog': el => { CR.open[el.dataset.k] = CR.open[el.dataset.k] ? 0 : 1; render(); },
@@ -10188,11 +10220,11 @@ const TIPS = {
 /* وضع البحث على الموبايل */
 (function () {
   let t = 0;
-  const isS = e => e.target && e.target.matches && e.target.matches('.search input, input[type=search]') && !e.target.closest('.modal');
+  const isS = e => e.target && e.target.matches && e.target.matches('.search input:not([readonly]), input[type=search]:not([readonly])') && !e.target.closest('.modal');
   document.addEventListener('focusin', e => {
     if (!isS(e)) return; clearTimeout(t); document.body.classList.add('srch');
     const box = e.target.closest('.filters') || e.target.closest('.search');
-    setTimeout(() => { try { window.scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + window.scrollY - 4), behavior: 'auto' }); } catch (x) { } }, 60);
+    try { const t = $('.top'); if (t) document.documentElement.style.setProperty('--toph', Math.round(t.getBoundingClientRect().height) + 'px'); } catch (x) { }
   });
   document.addEventListener('focusout', e => { if (!isS(e)) return; clearTimeout(t); t = setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('.search input, input[type=search]')) document.body.classList.remove('srch'); }, 350); });
 })();
