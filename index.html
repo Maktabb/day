@@ -2015,7 +2015,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261205-140000';
+const BUILD = '20261206-010000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3878,7 +3878,7 @@ function clientStatement(id, incl, full) {
     return { t, cr, dr, bal };
   }).filter(Boolean));
 }
-const CST = { id: '', from: '', to: '', kind: 'all', q: '', per: 'all', ord: 'desc', pord: 'asc', src: true, typ: true, sel: new Set(), selOn: false, vis: [] };   // ord = ترتيب العرض، pord = ترتيب الطباعة والإرسال
+const CST = { id: '', from: '', to: '', kind: 'all', q: '', per: 'all', ord: 'desc', pord: 'asc', src: true, typ: true, sjs: false, sel: new Set(), selOn: false, vis: [] };   // ord = ترتيب العرض، pord = ترتيب الطباعة والإرسال
 const ST_KINDS = [['all', 'الكل'], ['pay', 'المدفوعات'], ['fee', 'الأتعاب'], ['tax', 'مطالبات الضرائب'], ['gov', 'الرسوم'], ['exp', 'المصروفات']];
 const stKind = t => t.type === 'IN_CLIENT' ? 'pay' : t.type === 'OPENING' ? 'open' : t.type === 'FEE' ? 'fee' : t.type === 'TAXC' ? 'tax' : t.type === 'GOV_FEE' ? 'gov' : 'exp';
 function csPeriod(p) {
@@ -4661,13 +4661,14 @@ function stBar(c, st, filtered) {
       ${filtered ? `<button class="btn sm ghost" data-act="cs-clear">مسح الفلتر</button>` : ''}
       <div class="cs-ord" title="ترتيب العرض والطباعة"><button class="${CST.ord === 'asc' ? 'on' : ''}" data-act="cs-ord2" data-k="asc" aria-label="الأقدم أولًا" title="الأقدم أولًا">↑</button><button class="${CST.ord === 'desc' ? 'on' : ''}" data-act="cs-ord2" data-k="desc" aria-label="الأحدث أولًا" title="الأحدث أولًا">↓</button></div>
       <button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة PDF">P</button></div>
-    <div class="row cs-tg"><span class="small muted">إظهار:</span><button class="chip ${CST.src ? 'on' : ''}" data-act="cs-tg" data-k="src" title="مين صرف / من أي خزينة — على الشاشة والطباعة">${CST.src ? '☑' : '☐'} المصدر</button><button class="chip ${CST.typ ? 'on' : ''}" data-act="cs-tg" data-k="typ" title="رسوم بإيصال / مصروف مباشر / وارد... — على الشاشة والطباعة">${CST.typ ? '☑' : '☐'} نوع الحركة</button>${isPriv() ? `<span class="grow"></span><button class="chip ${CST.selOn ? 'on' : ''}" data-act="sel-toggle" title="حدّدي حركات معينة وأصدري منها فاتورة أو مطالبة أو كشف جزئي أو إيصال">${CST.selOn ? '☑' : '☐'} تحديد حركات</button>` : ''}</div>
+    <div class="row cs-tg"><span class="small muted">إظهار:</span><button class="chip ${CST.src ? 'on' : ''}" data-act="cs-tg" data-k="src" title="مين صرف / من أي خزينة — على الشاشة والطباعة">${CST.src ? '☑' : '☐'} المصدر</button><button class="chip ${CST.typ ? 'on' : ''}" data-act="cs-tg" data-k="typ" title="رسوم بإيصال / مصروف مباشر / وارد... — على الشاشة والطباعة">${CST.typ ? '☑' : '☐'} نوع الحركة</button><button class="chip ${CST.sjs ? 'on' : ''}" data-act="cs-tg" data-k="sjs" title="رسوم مستخرج السجل وأتعابه في سطرين منفصلين بدل سطر واحد — على الشاشة والطباعة والإرسال">${CST.sjs ? '☑' : '☐'} فصل رسوم وأتعاب المستخرج</button>${isPriv() ? `<span class="grow"></span><button class="chip ${CST.selOn ? 'on' : ''}" data-act="sel-toggle" title="حدّدي حركات معينة وأصدري منها فاتورة أو مطالبة أو كشف جزئي أو إيصال">${CST.selOn ? '☑' : '☐'} تحديد حركات</button>` : ''}</div>
     ${CST.selOn ? `<div class="row cs-sel small" style="gap:8px;margin-top:6px;align-items:center"><span class="muted">دوسي على الحركات اللي عايزاها في المستند.</span><span class="grow"></span><button class="btn sm ghost" data-act="sel-all">تحديد الكل</button><button class="btn sm ghost" data-act="sel-clear">مسح</button></div>` : ''}
   </div>`;
 }
 const stDt = d => dF(d);
 /* مستخرج السجل: الرسوم وأتعابه (SJF-) يتعرضوا في سطر واحد: رسوم + أتعاب = إجمالي (للعرض والطباعة فقط، الحسابات ما بتتغيّرش) */
 function stMerge(rows) {
+  if (CST.sjs) return rows;   // «فصل رسوم وأتعاب المستخرج» متعلّمة: كل واحدة في سطر لوحدها
   const fee = {}; rows.forEach(r => { if (r.t && /^SJF-/.test(String(r.t.id)) && !r.x) fee[r.t.id] = r; });
   const used = new Set(), idx = new Map(rows.map((r, i) => [r, i]));
   return rows.map(r => {
@@ -5543,7 +5544,8 @@ function vReview(r, el) {
   const q = srt(queueTxs()), rej = srt(listTx().filter(t => +t.approved === 2)), okAll = srt(listTx().filter(t => !isPend(t) && t.type !== 'OPENING' && t.approvedBy)), okk = okAll.filter(t => inPer(RV.per, t.approvedAt || t.date)).slice(0, 300);
   const mem = D.accounts.filter(a => a.type === 'custody' && +a.active !== 0);
   const miss = listTx().filter(t => isXL(t) && (TYPES[t.type] || {}).client && !t.clientId).sort(byNew);
-  const base = RV.tab === 'ok' ? okk : RV.tab === 'rej' ? rej : RV.tab === 'miss' ? miss : q;
+  if (RV.tab === 'sj' && !isFull()) RV.tab = 'q';
+  const base = RV.tab === 'sj' ? [] : RV.tab === 'ok' ? okk : RV.tab === 'rej' ? rej : RV.tab === 'miss' ? miss : q;
   const ppl = (RV.tab === 'q' || RV.tab === 'rej' || RV.tab === 'ok') ? rvPeople(base) : [];
   if (RV.who && !ppl.some(p => p.k === RV.who)) RV.who = '';
   const list = ppl.length ? rvByWho(base) : base;
@@ -5557,12 +5559,12 @@ function vReview(r, el) {
     <div class="card tblwrap"><table class="tbl"><thead><tr><th>العضو</th><th class="n">عهدته الآن</th><th class="n">بعد المراجعة</th><th class="n">غير معتمد</th></tr></thead><tbody>
     ${mem.map(a => { const n = pendOf(a.id).length; return `<tr data-act="go" data-h="account/${a.id}" style="cursor:pointer"><td>${esc(a.name.replace('عهدة ', ''))}</td><td class="n">${fmt(accBal(a.id))}</td><td class="n"><b>${fmt(accBalR(a.id))}</b></td><td class="n">${n ? `<b style="color:#b45309">${n}</b>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="card sumrow" style="margin-top:12px"><div><small>⏳ لسه ما اعتمدتش</small><b>${q.length}</b></div><div><small>✅ اعتمدتها اليوم</small><b>${okAll.filter(t => inPer('today', t.approvedAt || t.date)).length}</b></div><div><small>✅ اعتمدتها الأسبوع</small><b>${okAll.filter(t => inPer('week', t.approvedAt || t.date)).length}</b></div></div>
-    <div class="chips" style="margin:12px 0"><button class="chip ${RV.tab === 'q' ? 'on' : ''}" data-act="rv-tab" data-v="q">بانتظار الاعتماد (${q.length})</button><button class="chip ${RV.tab === 'rej' ? 'on' : ''}" data-act="rv-tab" data-v="rej">غير معتمدة (${rej.length})</button><button class="chip ${RV.tab === 'ok' ? 'on' : ''}" data-act="rv-tab" data-v="ok">✅ تم اعتمادها (${okAll.length})</button>${miss.length ? `<button class="chip ${RV.tab === 'miss' ? 'on' : ''}" data-act="rv-tab" data-v="miss">📝 بيانات ناقصة (${miss.length})</button>` : ''}</div>
+    <div class="chips" style="margin:12px 0"><button class="chip ${RV.tab === 'q' ? 'on' : ''}" data-act="rv-tab" data-v="q">بانتظار الاعتماد (${q.length})</button><button class="chip ${RV.tab === 'rej' ? 'on' : ''}" data-act="rv-tab" data-v="rej">غير معتمدة (${rej.length})</button><button class="chip ${RV.tab === 'ok' ? 'on' : ''}" data-act="rv-tab" data-v="ok">✅ تم اعتمادها (${okAll.length})</button>${miss.length ? `<button class="chip ${RV.tab === 'miss' ? 'on' : ''}" data-act="rv-tab" data-v="miss">📝 بيانات ناقصة (${miss.length})</button>` : ''}${isFull() ? `<button class="chip ${RV.tab === 'sj' ? 'on' : ''}" data-act="rv-tab" data-v="sj">🧾 أتعاب المستخرجات (${sjPend().length})</button>` : ''}</div>
     ${RV.tab === 'ok' ? `<div class="chips" style="margin:0 0 8px">${PER5.map(([k, l]) => `<button class="chip ${RV.per === k ? 'on' : ''}" data-act="rv-per" data-v="${k}">${l}</button>`).join('')}<small class="muted" style="align-self:center">${okk.length} حركة معتمدة</small></div>` : ''}
     ${ppl.length ? `<div class="rvwho"><button class="chip ${RV.who ? '' : 'on'}" data-act="rv-who" data-v="">الكل <small>${base.length}</small></button>${ppl.map(p => `<button class="chip ${RV.who === p.k ? 'on' : ''}" data-act="rv-who" data-v="${esc(p.k)}">${esc(p.n)} <small>${p.c}</small></button>`).join('')}</div>
       ${RV.who ? `<p class="small muted" style="margin:-4px 2px 8px">${esc(whoN)}: ${list.length} حركة بإجمالي ${money(r2(list.reduce((a, t) => a + Math.abs(+t.amount || 0), 0)))} ج.م</p>` : ''}` : ''}
     ${RV.tab === 'miss' ? '<p class="small muted" style="margin:0 0 8px">حركات مرحّلة من الإكسيل بدون عميل. اضغط «إكمال» واختر العميل ثم احفظ.</p>' : ''}
-    <div class="card">${list.length ? list.slice(0, 300).map(t => `<div class="rvrow">${txRow(t, '')}${RV.tab === 'q' ? owingWarn([t]).map(o => `<div class="note warn" style="margin:4px 12px">${icon('alert', 16)}<div>انتبه: رصيد العميل <b>${esc(clientName(o.id))}</b> مستحق عليه <b>${fmt(-o.b)}</b> ج.م</div></div>`).join('') : ''}<div class="rvb">${RV.tab === 'ok' && t.approvedBy ? `<span class="small muted">اعتمدها ${esc(bareName((userById(t.approvedBy) || {}).name || ''))}${t.approvedAt ? ' · ' + esc(String(t.approvedAt).slice(0, 10)) : ''}</span> ` : ''}${btns(t)}</div></div>`).join('') : '<div class="empty">لا توجد حركات هنا.</div>'}</div>`;
+    ${RV.tab === 'sj' ? sjHtml() : ''}<div class="card"${RV.tab === 'sj' ? ' hidden' : ''}>${list.length ? list.slice(0, 300).map(t => `<div class="rvrow">${txRow(t, '')}${RV.tab === 'q' ? owingWarn([t]).map(o => `<div class="note warn" style="margin:4px 12px">${icon('alert', 16)}<div>انتبه: رصيد العميل <b>${esc(clientName(o.id))}</b> مستحق عليه <b>${fmt(-o.b)}</b> ج.م</div></div>`).join('') : ''}<div class="rvb">${RV.tab === 'ok' && t.approvedBy ? `<span class="small muted">اعتمدها ${esc(bareName((userById(t.approvedBy) || {}).name || ''))}${t.approvedAt ? ' · ' + esc(String(t.approvedAt).slice(0, 10)) : ''}</span> ` : ''}${btns(t)}</div></div>`).join('') : '<div class="empty">لا توجد حركات هنا.</div>'}</div>`;
 }
 const alertOwing = w => modal(`<h3>${icon('alert', 20)} تنبيه: رصيد عميل أصبح مستحقًا</h3><div class="note warn" style="white-space:pre-line">${esc(owingMsg(w))}</div><div class="acts"><button class="btn pri" data-act="mclose">فهمت</button></div>`);
 const queueApprove = arr => queue('saveTx', { txs: arr.map(t => ({ ...t, __approveOnly: 1 })) });
@@ -7393,14 +7395,14 @@ const ACT = {
   },
   'own-src': el => openOwnSrc(el.dataset.id),
   'own-src-set': el => setOwnSrc(el.dataset.id, el.dataset.v),
-  'tx-approve': el => { const t = D.txs[el.dataset.id]; if (!t || !isPriv()) return; if (isFull() && t.type === 'IN_OWNER' && !t.fromAcc && !isXL(t)) return openOwnSrc(t.id); approveTx(t); queueApprove([t]); changed(); closeModal(); toast('تم اعتماد الحركة'); render(); const w = owingWarn([t]); sjOffer([t], () => { if (w.length) alertOwing(w); }); },
+  'tx-approve': el => { const t = D.txs[el.dataset.id]; if (!t || !isPriv()) return; if (isFull() && t.type === 'IN_OWNER' && !t.fromAcc && !isXL(t)) return openOwnSrc(t.id); approveTx(t); queueApprove([t]); changed(); closeModal(); toast('تم اعتماد الحركة'); render(); const w = owingWarn([t]); if (w.length) alertOwing(w); },
   'tx-reject': el => { const t = D.txs[el.dataset.id]; if (!t || !isPriv()) return; Object.assign(t, { approved: 2, approvedBy: ME.id, approvedAt: nowIso(), updatedAt: nowIso(), updatedBy: ME.id }); queueApprove([t]); changed(); closeModal(); toast('تم تعليمها غير معتمدة'); render(); },
   'xl-bal': async el => { const t = D.txs[el.dataset.id]; if (!t || !isPriv() || !isXL(t)) return; if (!(await editGate(t))) return; const on = xlInBal(t); t.batchId = on ? String(t.batchId).replace(/\+C$/, '') : t.batchId + '+C'; t.updatedAt = nowIso(); t.updatedBy = ME.id; queue('saveTx', { txs: [t] }); changed(); closeModal(); toast(on ? 'اتشالت من رصيد العميل' : 'اتحسبت في رصيد العميل'); render(); },
   'rv-tab': el => { RV.tab = el.dataset.v; RV.who = ''; render(); },
   'rv-who': el => { RV.who = el.dataset.v; render(); },
   'tx-unapprove': el => { const t = D.txs[el.dataset.id]; if (!t || !isPriv()) return; Object.assign(t, { approved: 0, approvedBy: '', approvedAt: '', updatedAt: nowIso(), updatedBy: ME.id }); queueApprove([t]); changed(); closeModal(); toast('رجعت الحركة لبانتظار الاعتماد'); render(); },
   'approve-many': async el => { const arr = queueTxs().filter(t => t.userId === el.dataset.u); if (!arr.length || !isPriv()) return; if (!(await ask(`اعتماد ${arr.length} حركة؟`, 'اعتماد'))) return; arr.forEach(approveTx); queueApprove(arr); changed(); toast('تم الاعتماد'); render(); const w = owingWarn(arr); if (w.length) alertOwing(w); },
-  'approve-all': async () => { const arr = RV.tab === 'q' ? rvByWho(queueTxs()) : queueTxs(); if (!arr.length || !isPriv()) return; if (!(await ask(`اعتماد كل الحركات (${arr.length})؟`, 'اعتماد الكل'))) return; arr.forEach(approveTx); queueApprove(arr); changed(); toast('تم اعتماد الكل'); render(); const w = owingWarn(arr); sjOffer(arr, () => { if (w.length) alertOwing(w); }); },
+  'approve-all': async () => { const arr = RV.tab === 'q' ? rvByWho(queueTxs()) : queueTxs(); if (!arr.length || !isPriv()) return; if (!(await ask(`اعتماد كل الحركات (${arr.length})؟`, 'اعتماد الكل'))) return; arr.forEach(approveTx); queueApprove(arr); changed(); toast('تم اعتماد الكل'); render(); const w = owingWarn(arr); if (w.length) alertOwing(w); },
   'inperm-save': () => {
     if (!isFull()) return;
     const old = ((D.lists || {}).inAllow || []).filter(x => /^(staff|sup):/.test(x)), users = [...new Set([...document.querySelectorAll('[data-inp]')].map(x => x.dataset.inp.split(':')[1]))];
@@ -7584,7 +7586,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261205-140000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261206-010000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -9420,7 +9422,7 @@ function hcOpen() {
 }
 Object.assign(ACT, { 'calc-open': () => hcOpen(), 'st-pm': el => stPm(el.dataset.g, el.dataset.c), 'tx-excl': el => { if (!isPriv()) return; const id = el.dataset.id, t = D.txs[id]; if (!t) return; D.lists = D.lists || {}; const L = (D.lists.excl || []).slice(), i = L.indexOf(id); i >= 0 ? L.splice(i, 1) : L.push(id); D.lists.excl = L; queue('saveLists', { lists: { excl: L } }); changed(); toast(i >= 0 ? 'رجعت لحساب العميل' : 'اتستبعدت من حساب العميل — على حساب المكتب'); render(); },
   'as-tab': el => { AS.tab = el.dataset.v; render(); },
-  'cs-tg': el => { CST[el.dataset.k] = !CST[el.dataset.k]; render(); }, 'ch-toggle': () => { LS.set('cliHdr', CHX() ? 0 : 1); render(); }, 'cs-ord2': el => { CST.ord = CST.pord = el.dataset.k; render(); } });
+  'cs-tg': el => { CST[el.dataset.k] = !CST[el.dataset.k]; if (el.dataset.k === 'sjs') LS.set('sjSep', CST.sjs ? 1 : 0); render(); }, 'ch-toggle': () => { LS.set('cliHdr', CHX() ? 0 : 1); render(); }, 'cs-ord2': el => { CST.ord = CST.pord = el.dataset.k; render(); } });
 /* ====== تصحيحات بيانات لمرة واحدة (تتنفّذ عند الصلاحية الكاملة بعد المزامنة) ====== */
 function dataFixes() {
   if (!ME || !isFull() || !D || !D.clients || !D.lists) return;
@@ -9576,6 +9578,30 @@ function billForm(cid) {
 /* ====== مستخرج السجل التجاري: أتعاب السجل = سعر السجل − الرسوم ====== */
 const SJ_PRICE = () => +(((D.lists || {}).sjPrice || [])[0]) || 500;
 const isSJ = t => t && t.type === 'GOV_FEE' && t.clientId && !isXL(t) && !+t.deleted && /مستخرج/.test((t.category || '') + ' ' + (t.description || '')) && /سجل/.test((t.category || '') + ' ' + (t.description || '')) && !D.txs['SJF-' + t.id];
+/* اعتماد أتعاب المستخرج قسم لوحده في مراجعة الاعتماد، منفصل عن اعتماد رسوم المستخرج */
+const sjX = () => new Set(hrAll('sjx_').filter(r => r.t && !r.del).map(r => r.t));
+const sjPend = () => { const X = sjX(); return activeTx().filter(t => isSJ(t) && +t.approved !== 2 && !X.has(t.id)).sort(byNew); };
+const sjCnt0 = t => Math.max(1, Math.round((+t.amount || 0) / 400));
+function sjMake(t, n, a) {
+  const now = nowIso(), P = SJ_PRICE();
+  return { id: 'SJF-' + t.id, date: t.date, type: 'FEE', amount: a, fromAcc: '', toAcc: '', clientId: t.clientId, category: 'أتعاب مستخرج سجل تجاري', description: `أتعاب ${n > 1 ? n + ' مستخرجات' : 'مستخرج'} سجل (سعر ${fmt(P)} − رسوم ${fmt(+t.amount || 0)})`, payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: 'SJF', userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now };
+}
+function sjHtml() {
+  const L = sjPend(), P = SJ_PRICE();
+  return `<div class="note info" style="margin-bottom:8px">${icon('info', 18)}<div>كل مستخرج سجل اتصرف ليه رسوم، وأتعابه لسه ما اتعمدتش. سعر المستخرج للعميل <b class="num">${fmt(P)}</b> ج.م، والأتعاب = السعر × العدد − الرسوم. اعتمدي الأتعاب أو اختاري «بدون أتعاب».</div></div>
+    ${L.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn sm pri" data-act="sj-all">${icon('check', 15)} اعتماد أتعاب الكل (${L.length})</button></div><div class="card">${L.map(t => { const n = sjCnt0(t), u = userById(t.userId); return `<div class="rvrow" data-sjr="${esc(t.id)}" style="padding:10px 12px">
+      <div class="row wrap" style="gap:6px;align-items:center"><a href="#client/${esc(resCid(t.clientId))}" class="grow"><b>${esc(clientName(t.clientId))}</b></a><span class="small muted num">${esc(dF(t.date))}</span>${u ? `<span class="small muted">👤 ${esc(bareName(u.name))}</span>` : ''}<span class="badge ${+t.approved === 1 ? '' : 'warn'}">${+t.approved === 1 ? 'الرسوم معتمدة' : 'الرسوم لسه'}</span></div>
+      <div class="row wrap small" style="gap:8px;margin-top:6px;align-items:center">الرسوم <b class="num">${fmt(+t.amount || 0)}</b> · العدد <input type="number" min="1" class="inp num" data-sjn="${esc(t.id)}" value="${n}" style="width:60px"> · الأتعاب <input type="number" class="inp num" data-sjf="${esc(t.id)}" value="${r2(n * P - (+t.amount || 0))}" style="width:90px">
+        <span class="sp" style="flex:1"></span><button class="btn sm pri" data-act="sj-ok" data-id="${esc(t.id)}">✓ اعتماد الأتعاب</button><button class="btn sm" data-act="sj-no" data-id="${esc(t.id)}">بدون أتعاب</button></div></div>`; }).join('')}</div>` : '<div class="card"><div class="empty">مفيش أتعاب مستخرجات مستنية اعتماد.</div></div>'}`;
+}
+function sjApply(ids) {
+  const out = [];
+  ids.forEach(id => { const t = D.txs[id]; if (!isSJ(t)) return; const n = Math.max(1, +(($(`[data-sjn="${id}"]`) || {}).value) || sjCnt0(t)), a = r2(+(($(`[data-sjf="${id}"]`) || {}).value) || 0); if (a <= 0) return; const x = sjMake(t, n, a); D.txs[x.id] = x; out.push(x); });
+  if (out.length) { queue('saveTx', { txs: out }); changed(); toast(`اتعمدت أتعاب ${out.length} مستخرج`); } else toast('مفيش أتعاب أكبر من صفر', 'err');
+  render();
+}
+document.addEventListener('input', e => { const n = e.target.closest && e.target.closest('[data-sjn]'); if (!n) return; const t = D.txs[n.dataset.sjn], f = $(`[data-sjf="${n.dataset.sjn}"]`); if (t && f) f.value = r2(Math.max(1, +n.value || 1) * SJ_PRICE() - (+t.amount || 0)); });
+try { CST.sjs = !!+LS.get('sjSep', 0); } catch (e) { }
 function sjOffer(arr, then) {
   const L = (arr || []).filter(isSJ);
   if (!L.length) { then && then(); return; }
@@ -10055,6 +10081,9 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
   'cb-open': el => cbOpen(el.dataset.id),
+  'sj-ok': el => { if (isFull()) sjApply([el.dataset.id]); },
+  'sj-no': el => { if (!isFull()) return; hrPut({ ['hr_sjx_' + el.dataset.id]: { t: el.dataset.id, by: ME.id, at: nowIso() } }); toast('اتسجّل بدون أتعاب'); render(); },
+  'sj-all': async () => { if (!isFull()) return; const L = sjPend(); if (!L.length) return; if (!(await ask(`اعتماد أتعاب ${L.length} مستخرج بالأرقام المكتوبة؟`, 'اعتماد'))) return; sjApply(L.map(t => t.id)); },
   'cl-spop': () => clSearchPop(),
   'cl-sclr': () => { CJ.q = ''; render(); },
   'dp-ts': el => { DPV.ts = el.dataset.v === 'all' ? 'all' : 'open'; render(); },
