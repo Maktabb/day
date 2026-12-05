@@ -987,6 +987,7 @@ details.dtd>summary::before{content:'▸';display:inline-block;margin-inline-end
 .dts{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12.5px;color:var(--muted,#667)}.dts .ok{color:#15803d;font-weight:600}
 .dte{padding:2px 10px}
 @media print{.dtree.pr{gap:6px}.dtree.pr .dtd{border:1px solid #c4cad6;padding:6px 10px;break-inside:auto}.dtree.pr .dtd-h{font-size:14px;border-bottom:2px solid #b8975a;margin-bottom:4px}.dtree.pr .dtc{break-inside:avoid;padding:3px 8px;margin:3px 0 3px 4px}.dtree.pr .dts{font-size:11.5px;color:#444}.dtree.pr .dtp{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dtree.pr .dtp i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.ak-renew{--g1:#fff1e0;--g2:#ffb866;--gs:rgba(200,110,10,.4)}
 .ak-extq{--g1:#e3f7e9;--g2:#7fd39a;--gs:rgba(20,140,60,.4)}
 .ak-tasks{--g1:#d7ecff;--g2:#7fb2ff;--gs:rgba(0,90,220,.42)}
 .ak-settings{--g1:#f1f2f5;--g2:#c3c7d0;--gs:rgba(90,96,110,.4)}
@@ -1554,7 +1555,7 @@ const IC = {
 const icon = (n, s = 20, w = 1.8) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n] || ''}"/></svg>`;
 
 /* ====== أيقونات إيموجي بأسلوب أيقونات الآيفون (مربع بزوايا ناعمة وتدرّج لوني) ====== */
-const EMO = { extq: '📄', incent: '🎯', balq: '🔍', calendar: '📅', work: '📂', formation: '🏗️', crm: '🗂️', taxes: '🏛️', hr: '🧑‍💼', home: '🏠', tasks: '📋', journal: '📒', clients: '👥', collect: '💰', deliver: '📦', accounts: '🏦', account: '🏦', review: '✅', reports: '📊', analytics: '📈', dups: '🧩', recon: '🧮', settings: '⚙️', gen: '🛠️', logout: '🚪', entry: '➕', more: '🧰',
+const EMO = { renew: '🔔', extq: '📄', incent: '🎯', balq: '🔍', calendar: '📅', work: '📂', formation: '🏗️', crm: '🗂️', taxes: '🏛️', hr: '🧑‍💼', home: '🏠', tasks: '📋', journal: '📒', clients: '👥', collect: '💰', deliver: '📦', accounts: '🏦', account: '🏦', review: '✅', reports: '📊', analytics: '📈', dups: '🧩', recon: '🧮', settings: '⚙️', gen: '🛠️', logout: '🚪', entry: '➕', more: '🧰',
   acct: '👤', conn: '🔗', team: '🧑‍🤝‍🧑', lists: '🗂️', rem: '🔔', sec: '🔐', xl: '📥', bk: '💾', look: '🎨' };
 const appic = (k, s = 40, em) => `<span class="appic ak-${k}" style="--s:${s}px" aria-hidden="true">${em || EMO[k] || '•'}</span>`;
 const txEm = t => (TYPES[t] || {}).em || '•';
@@ -2015,7 +2016,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261206-010000';
+const BUILD = '20261206-030000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2363,6 +2364,7 @@ function navItems() {
     ...(canTab('tasks') ? [['tasks', 'المهام', 'check']] : []),
     ...(dpCanAny() ? [['depts', 'الأقسام', 'list']] : []),
     ['extq', 'آخر مستخرج', 'search'],
+    ['renew', 'تذكيرات التجديدات', 'calendar'],
     ...(priv ? [['clients', 'العملاء', 'users']] : []),
     ...(canTab('collect') ? [['collect', 'التحصيل', 'wallet']] : []),
     ...(canTab('deliver') ? [['deliver', 'التسليم', 'archive']] : []),
@@ -2392,7 +2394,7 @@ function renderShell() {
   paintNav(); paintSync();
 }
 /* اسم الصفحة الحالية في الهيدر الثابت تحت «يومية المكتب» */
-const PGN = { clients: '👥 العملاء', client: '👥 العملاء', collect: '💰 التحصيل', deliver: '🛵 التسليم', tasks: '📋 المهام', calendar: '📅 التقويم', depts: '🗂️ الأقسام', journal: '📒 اليومية', accounts: '🏦 الحسابات', account: '🏦 كشف حساب', review: '✅ الاعتماد', settings: '⚙️ الإعدادات', more: '🧰 المزيد', entry: '➕ حركة جديدة', office: '📊 حسابات المكتب', incent: '🎯 الحوافز', extq: '📄 آخر مستخرج', crm: '🗂️ قاعدة البيانات', tkrep: '📋 تقرير المهام', recon: '🧮 المطابقة', dups: '🧩 المكررات', archive: '📚 أرشيف الإكسيل' };
+const PGN = { clients: '👥 العملاء', client: '👥 العملاء', collect: '💰 التحصيل', deliver: '🛵 التسليم', tasks: '📋 المهام', calendar: '📅 التقويم', depts: '🗂️ الأقسام', journal: '📒 اليومية', accounts: '🏦 الحسابات', account: '🏦 كشف حساب', review: '✅ الاعتماد', settings: '⚙️ الإعدادات', more: '🧰 المزيد', entry: '➕ حركة جديدة', office: '📊 حسابات المكتب', incent: '🎯 الحوافز', extq: '📄 آخر مستخرج', renew: '🔔 التجديدات', crm: '🗂️ قاعدة البيانات', tkrep: '📋 تقرير المهام', recon: '🧮 المطابقة', dups: '🧩 المكررات', archive: '📚 أرشيف الإكسيل' };
 function pgnPaint() { const e = $('#pgn'); if (!e || !ME) return; const n = PGN[route().name]; e.textContent = n || ME.name; e.classList.toggle('pgn', !!n); }
 function paintNav() {
   pgnPaint();
@@ -2458,7 +2460,7 @@ function render() {
   if (r.name === 'reports' || r.name === 'analytics') return go('office');
   if (r.name === 'taxes' || r.name === 'work') return go('home');
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
-    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, office: vOffice, tkrep: vTkRep, depts: vDepts, extq: vExtq, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
+    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, office: vOffice, tkrep: vTkRep, depts: vDepts, extq: vExtq, renew: vRenew, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
   if (((r.name === 'analytics' && !isFull()) || r.name === 'reports' || r.name === 'review' || r.name === 'dups' || r.name === 'clients' || r.name === 'client') && !isPriv()) return go('home');
   if ((r.name === 'collect' || r.name === 'deliver' || r.name === 'tasks') && !canTab(r.name)) return go('home');
@@ -2867,6 +2869,77 @@ function vExtq(r, el) {
     <div class="small muted" style="margin:8px 2px">لو آخر مستخرج اتصرف من أقل من 3 شهور، يبقى عندنا مستخرج ساري (عندنا أو مع العميل) — ما نطلعش جديد قبل ما نتأكد.</div>
     <div id="ex-res" style="margin-top:6px"></div>`;
   const i = $('#ex-q'); i.addEventListener('input', () => extPaint(i.value)); extPaint('');
+}
+/* ===== تذكيرات التجديدات: مستخرج السجل من اليومية (3 شهور) + تذكيرات بتتسجّل يدوي (بطاقة ضريبية، قيمة مضافة، ختم، توقيع…) ===== */
+const RN_K = ['بطاقة ضريبية', 'شهادة قيمة مضافة', 'سجل تجاري (تجديد القيد)', 'مستخرج سجل تجاري', 'فاتورة إلكترونية / توقيع إلكتروني', 'ختم إلكتروني', 'رخصة', 'عضوية غرفة / اتحاد', 'توكيل', 'أخرى'];
+const RNV = { f: '', who: '' };
+const rnMan = () => hrAll('rn_').filter(r => r.id && !r.del);
+function rnItems() {
+  const td = today(), out = [], E = extAll(), X = new Set(hrAll('rnx_').filter(r => r.c && !r.del).map(r => r.c + '|' + r.d));
+  Object.entries(E).forEach(([cid, e]) => { if (!D.clients[cid]) return; const due = addMonths(e.d, 3); if (due < addDays(td, -30) || X.has(cid + '|' + e.d)) return; out.push({ id: 'EX|' + cid + '|' + e.d, auto: 1, c: cid, k: 'مستخرج سجل تجاري', due, n: 'آخر مستخرج ' + dF(e.d) + (e.who ? ' — ' + bareName(e.who) : ''), w: [] }); });
+  rnMan().forEach(r => out.push({ id: r.id, c: r.c, k: r.k, due: r.due, n: r.n || '', w: r.ws || [], rep: +r.rep || 0, r }));
+  return out.sort((a, b) => a.due.localeCompare(b.due));
+}
+const rnCnt = () => { const lim = addDays(today(), 30); return rnItems().filter(x => x.due <= lim && (isPriv() || !x.w.length || x.w.includes(ME.id))).length; };
+function rnRow(x) {
+  const td = today(), d = Math.round((new Date(x.due) - new Date(td)) / 864e5), wn = x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).filter(Boolean).join('، ');
+  return `<div class="lrow" style="align-items:flex-start;gap:8px;cursor:default"><div class="grow"><a href="#client/${esc(x.c)}"><b>${esc(clientName(x.c))}</b></a>
+      <div class="small">🔔 ${esc(x.k)}${x.auto ? ' <span class="badge">من اليومية</span>' : ''}</div>
+      <div class="small ${d < 0 ? 'neg' : d <= 15 ? '' : 'muted'}">${d < 0 ? 'انتهى من ' + (-d) + ' يوم' : d === 0 ? 'بينتهي النهارده' : 'بينتهي بعد ' + d + ' يوم'} — <span class="num">${esc(dF(x.due))}</span>${wn ? ' · 👤 ' + esc(wn) : ''}${x.rep ? ' · 🔁 كل ' + x.rep + ' شهر' : ''}</div>
+      ${x.n ? `<div class="small muted">${esc(x.n)}</div>` : ''}</div>
+    <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${x.auto ? `<button class="btn sm" data-act="rn-ok" data-id="${esc(x.id)}" title="شيله من التذكيرات (لو العميل مش محتاج مستخرج جديد)">✕ إخفاء</button>` : `<button class="btn sm pri" data-act="rn-ok" data-id="${esc(x.id)}">✓ اتجدد</button>`}${x.auto ? '' : `<button class="btn sm" data-act="rn-ed" data-id="${esc(x.id)}">✏️</button>`}</div></div>`;
+}
+function rnList() {
+  const lim = addDays(today(), 30), td = today();
+  return rnItems().filter(x => (!RNV.f || x.k === RNV.f) && (RNV.who === 'me' ? x.w.includes(ME.id) : true) && (isPriv() || !x.w.length || x.w.includes(ME.id)));
+}
+function vRenew(r, el) {
+  const td = today(), L = rnList(), late = L.filter(x => x.due < td), soon = L.filter(x => x.due >= td && x.due <= addDays(td, 30)), later = L.filter(x => x.due > addDays(td, 30));
+  const ks = [...new Set(rnItems().map(x => x.k))];
+  const sec = (t, a, cls) => a.length ? `<div class="tk-g ${cls || ''}">${t} <small>(${a.length})</small></div><div class="card">${a.map(rnRow).join('')}</div>` : '';
+  el.innerHTML = `<h1 class="pg">🔔 تذكيرات التجديدات <span class="sp"></span>${rb('rn-add', '➕', 'تذكير جديد', { cls: 'pri' })}${pdfRb('rn-pr', 'طباعة التذكيرات')}</h1>
+    <div class="card sumrow"><div><small>⚠️ انتهت</small><b class="${late.length ? 'neg' : ''}">${late.length}</b></div><div><small>📌 خلال 30 يوم</small><b>${soon.length}</b></div><div><small>🗓️ بعد كده</small><b>${later.length}</b></div></div>
+    <div class="chips scroll" style="margin:10px 0"><button class="chip ${!RNV.f ? 'on' : ''}" data-act="rn-f" data-v="">كل الأنواع</button>${ks.map(k => `<button class="chip ${RNV.f === k ? 'on' : ''}" data-act="rn-f" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:10px"><button class="chip ${RNV.who !== 'me' ? 'on' : ''}" data-act="rn-who" data-v="">الكل</button><button class="chip ${RNV.who === 'me' ? 'on' : ''}" data-act="rn-who" data-v="me">المسندة ليّا</button></div>
+    ${sec('⚠️ انتهت', late, 'late')}${sec('📌 خلال 30 يوم', soon)}${sec('🗓️ بعد كده', later)}
+    ${L.length ? '' : '<div class="card pad empty">مفيش تذكيرات. دوسي ➕ وضيفي تذكير (بطاقة ضريبية، قيمة مضافة، ختم…). ومستخرجات السجل بتظهر هنا لوحدها من اليومية.</div>'}
+    <p class="small muted" style="margin:10px 2px">مستخرج السجل بيظهر لوحده قبل انتهاء الـ3 شهور من آخر مستخرج اتصرف في اليومية، وبيفضل ظاهر لحد شهر بعد انتهائه. لما يتجدد ويتسجّل في اليومية، التذكير بيتحدّث لوحده.</p>`;
+}
+function rnForm(id) {
+  const cur = id ? rnMan().find(r => r.id === id) : null; let pick = cur ? cur.c : '';
+  const m = modal(`<h3>🔔 ${cur ? 'تعديل تذكير' : 'تذكير تجديد جديد'}</h3>
+    ${fld('العميل', `<div id="rn-p" class="small" style="margin-bottom:4px">${pick ? 'المختار: <b>' + esc(clientName(pick)) + '</b>' : ''}</div><input id="rn-q" class="inp" placeholder="ابحثي باسم العميل…" autocomplete="off"><div id="rn-l"></div>`)}
+    ${fld('نوع التجديد', `<select id="rn-k" class="inp">${RN_K.map(k => `<option ${cur && cur.k === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+    ${fld('تاريخ الانتهاء', `<input id="rn-dd" type="date" class="inp" value="${esc(cur ? cur.due : addMonths(today(), 12))}">`)}
+    ${fld('بيتكرر كل', `<select id="rn-rep" class="inp"><option value="0">مش بيتكرر</option>${[3, 6, 12, 24, 36, 60].map(n => `<option value="${n}" ${cur && +cur.rep === n ? 'selected' : (!cur && n === 12 ? 'selected' : '')}>${n} شهر</option>`).join('')}</select>`, { help: 'لما تعلّمي «اتجدد» التاريخ الجديد بيتحسب لوحده.' })}
+    ${fld('المسؤولين', dpWPick(cur ? cur.ws || [] : []))}
+    ${fld('ملاحظة', `<input id="rn-n" class="inp" value="${esc(cur ? cur.n || '' : '')}">`)}
+    <div class="acts"><button class="btn pri" id="rn-sv">حفظ</button>${cur ? '<button class="btn danger" id="rn-del">حذف</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const q = m.querySelector('#rn-q'), L = m.querySelector('#rn-l');
+  q.oninput = () => { const v = q.value.trim(); L.innerHTML = v ? `<div class="card" style="max-height:200px;overflow:auto">${clientSearch(v, 12).map(c => `<div class="lrow" data-pk="${esc(c.id)}" style="cursor:pointer">${esc(c.name)}</div>`).join('')}</div>` : ''; };
+  L.addEventListener('click', e => { const r = e.target.closest('[data-pk]'); if (!r) return; pick = r.dataset.pk; q.value = ''; L.innerHTML = ''; m.querySelector('#rn-p').innerHTML = 'المختار: <b>' + esc(clientName(pick)) + '</b>'; });
+  m.querySelector('#rn-sv').onclick = () => {
+    if (!pick) return toast('اختاري العميل', 'err'); const due = m.querySelector('#rn-dd').value; if (!due) return toast('اكتبي تاريخ الانتهاء', 'err');
+    const rid = cur ? cur.id : uid('RN');
+    hrPut({ ['hr_rn_' + rid]: { ...(cur || {}), id: rid, c: resCid(pick), k: m.querySelector('#rn-k').value, due, rep: +m.querySelector('#rn-rep').value || 0, ws: dpWRead(m), n: m.querySelector('#rn-n').value.trim(), by: cur ? cur.by : ME.id, at: cur ? cur.at : nowIso(), up: nowIso() } });
+    closeModal(); toast('اتحفظ'); render();
+  };
+  const dl = m.querySelector('#rn-del'); if (dl) dl.onclick = async () => { if (!(await ask('حذف التذكير؟'))) return; hrPut({ ['hr_rn_' + cur.id]: { id: cur.id, del: 1 } }); closeModal(); toast('اتحذف'); render(); };
+}
+function rnDone(id) {
+  if (id.startsWith('EX|')) { const [, c, d] = id.split('|'); hrPut({ ['hr_rnx_' + c + '_' + d.replace(/-/g, '')]: { c, d, by: ME.id, at: nowIso() } }); toast('اتشال — لما المستخرج الجديد يتسجّل في اليومية بيظهر تذكيره'); render(); return; }
+  const r = rnMan().find(x => x.id === id); if (!r) return;
+  const nd = +r.rep ? addMonths(r.due > today() ? r.due : today(), +r.rep) : '';
+  const m = modal(`<h3>✓ ${esc(r.k)} — ${esc(clientName(r.c))}</h3>
+    ${fld('تاريخ الانتهاء الجديد', `<input id="rn-nd" type="date" class="inp" value="${esc(nd)}">`, { help: nd ? 'محسوب من التكرار — عدّليه لو مختلف.' : 'سيبيه فاضي لو مش عايزة تذكير تاني.' })}
+    <div class="acts"><button class="btn pri" id="rn-ok2">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.querySelector('#rn-ok2').onclick = () => { const v = m.querySelector('#rn-nd').value; hrPut({ ['hr_rn_' + r.id]: v ? { ...r, due: v, last: today(), lastBy: ME.id, up: nowIso() } : { id: r.id, del: 1, doneAt: nowIso(), by: ME.id } }); closeModal(); toast(v ? 'اتجدد — التذكير الجاي ' + dF(v) : 'اتقفل التذكير'); render(); };
+}
+function rnPrint() {
+  const td = today(), L = rnList();
+  printDoc({ title: 'تذكيرات التجديدات', file: 'تذكيرات_التجديدات_' + td, info: [['النوع', RNV.f || 'كل الأنواع'], ['العدد', String(L.length)]],
+    cols: [{ h: 'م', w: '28px' }, { h: 'العميل' }, { h: 'التجديد' }, { h: 'تاريخ الانتهاء' }, { h: 'الحالة' }, { h: 'المسؤول' }, { h: 'ملاحظة' }],
+    rows: L.map((x, i) => { const d = Math.round((new Date(x.due) - new Date(td)) / 864e5); return [i + 1, clientName(x.c), x.k, dF(x.due), d < 0 ? 'انتهى' : d <= 30 ? 'خلال ' + d + ' يوم' : 'بعد ' + d + ' يوم', x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).join('، '), x.n || '']; }) });
 }
 /* بحث العملاء في نافذة منبثقة: الصفحة تفضل ثابتة مكانها والهيدر ظاهر */
 function clSearchPop() {
@@ -7586,7 +7659,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261206-010000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261206-030000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -10081,6 +10154,8 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
   'cb-open': el => cbOpen(el.dataset.id),
+  'rn-add': () => rnForm(''), 'rn-ed': el => rnForm(el.dataset.id), 'rn-ok': el => rnDone(el.dataset.id), 'rn-pr': () => rnPrint(),
+  'rn-f': el => { RNV.f = el.dataset.v; render(); }, 'rn-who': el => { RNV.who = el.dataset.v; render(); },
   'sj-ok': el => { if (isFull()) sjApply([el.dataset.id]); },
   'sj-no': el => { if (!isFull()) return; hrPut({ ['hr_sjx_' + el.dataset.id]: { t: el.dataset.id, by: ME.id, at: nowIso() } }); toast('اتسجّل بدون أتعاب'); render(); },
   'sj-all': async () => { if (!isFull()) return; const L = sjPend(); if (!L.length) return; if (!(await ask(`اعتماد أتعاب ${L.length} مستخرج بالأرقام المكتوبة؟`, 'اعتماد'))) return; sjApply(L.map(t => t.id)); },
