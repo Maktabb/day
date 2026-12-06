@@ -1414,6 +1414,33 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .cal-lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11.5px;color:var(--muted)}
 .cal-tk.sys{border-inline-start:3px solid #8b5cf6}.cal-tk.dn b{text-decoration:line-through;opacity:.6}.cal-tk.late{background:color-mix(in srgb,#c0392b 6%,transparent)}
 @media (min-width:760px){.cal-d{min-height:84px}.cp{font-size:11px;height:18px;line-height:18px}}
+
+/* ===== لوحات الألوان (Color Palettes) ===== */
+:root[data-pal=p1]{--navy:#1f3a93;--navy-2:#2a4aa8;--navy-3:#3556c0;--ink-navy:#14275f;--gold:#07a37a;--gold-2:#2cc596;--gold-soft:#dff5ee;--gold-ink:#06684e}
+:root[data-pal=p1]:not([data-theme=dark]){--bg:#eef0f5;--surface-2:#f7f8fb;--line:#dde1ea;--line-2:#e9ecf2;--info:#1f3a93;--info-soft:#e6ebf8}
+:root[data-pal=p2]{--navy:#6d5dfc;--navy-2:#7c6cff;--navy-3:#a89dff;--ink-navy:#0d0e12;--gold:#7c6cff;--gold-2:#9a8dff;--gold-soft:#25223f;--gold-ink:#c5bdff;
+  --bg:#0d0e12;--surface:#1a1c23;--surface-2:#22252e;--line:#2c3039;--line-2:#24272f;--info:#a89dff;--info-soft:#221f3d}
+:root[data-pal=p2] .top{background:#111217!important}:root[data-pal=p2] .bnav{background:rgba(17,18,23,.92)!important}
+:root[data-pal=p3]{--navy:#e8630a;--navy-2:#f07a1f;--navy-3:#c95406;--ink-navy:#2e2e2e;--gold:#2e2e2e;--gold-2:#4a4a4a;--gold-soft:#f3e6d8;--gold-ink:#2e2e2e}
+:root[data-pal=p3]:not([data-theme=dark]){--bg:#fcf3ea;--surface-2:#fff9f3;--line:#ecdccb;--line-2:#f3e7da;--info:#c95406;--info-soft:#fdebdc}
+:root[data-pal=p4]{--navy:#0a8cf5;--navy-2:#2a9cf7;--navy-3:#0670c9;--ink-navy:#064f8f;--gold:#f6be1d;--gold-2:#fdcb33;--gold-soft:#fff6d6;--gold-ink:#8a6500}
+:root[data-pal=p4]:not([data-theme=dark]){--bg:#f4f8fd;--surface-2:#fbfdff;--line:#dfe8f3;--line-2:#ebf1f8;--info:#0670c9;--info-soft:#e4f1fe}
+:root[data-pal] .btn.pri,:root[data-pal] .chip.on,:root[data-pal] .rb.pri{background:linear-gradient(180deg,var(--navy-2),var(--navy) 60%,var(--ink-navy))!important;color:#fff!important;border-color:rgba(255,255,255,.25)!important}
+:root[data-pal] .bnav .plus span{background:linear-gradient(180deg,var(--navy-2),var(--navy) 60%,var(--ink-navy))!important}
+:root[data-pal] .bnav a.on,:root[data-pal] .side a.on{color:var(--navy)!important}
+:root[data-pal] h1.pg,:root[data-pal] .brand b{color:var(--ink-navy)}
+:root[data-pal][data-theme=dark] h1.pg,:root[data-pal][data-theme=dark] .brand b{color:var(--ink)}
+:root[data-pal]:not([data-theme=dark]) body{background:radial-gradient(70vmax 50vmax at 90% -10%,color-mix(in srgb,var(--navy) 28%,transparent),transparent 60%),radial-gradient(60vmax 45vmax at -10% 100%,color-mix(in srgb,var(--gold) 30%,transparent),transparent 60%),var(--bg) fixed!important}
+:root[data-pal=p2] body{background:radial-gradient(70vmax 50vmax at 90% -10%,rgba(124,108,255,.28),transparent 60%),radial-gradient(60vmax 45vmax at -10% 100%,rgba(124,108,255,.14),transparent 60%),#0d0e12 fixed!important}
+:root[data-pal] .brand small.pgn,:root[data-pal] .tk-g{color:var(--gold)}
+:root[data-pal=p3] .brand small.pgn{color:var(--navy)}
+:root[data-theme=dark] .epick .pm[class] .pmb,:root[data-theme=dark] .pm .pmb{color:var(--ink)!important}
+[data-theme=dark] .appbtn span,[data-theme=dark] .qa span,[data-theme=dark] .tile span{color:var(--ink)}
+.palg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:10px 0}
+.palc{border:3px solid transparent;border-radius:18px;padding:0;overflow:hidden;background:none;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15);position:relative}
+.palc.on{border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.2)}
+.palc i{display:block;height:34px}.palc span{position:absolute;top:6px;inset-inline-start:8px;font-weight:800;font-size:13px;color:#111;text-shadow:0 0 4px rgba(255,255,255,.8)}
+.palc b{display:block;font-size:12px;padding:5px 2px;background:var(--surface);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1669,7 +1696,9 @@ function lookOpen() {
   paint(); m._paint = paint; window._lookPaint = paint;
 }
 const lookSet = (z, f) => { if (z != null) LS.set('fz', Math.round(Math.min(1.5, Math.max(0.8, z)) * 100) / 100); if (f) LS.set('ff', f); applyLook(); if (window._lookPaint) window._lookPaint(); };
-const applyTheme = () => { const d = themeIsDark(); document.documentElement.dataset.theme = d ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0a1626' : '#f9f9fb'; };
+const PALS = [['', 'الأصلي', ['#f3f1eb', '#0f2747', '#c49a2c']], ['p1', 'أزرق وأخضر', ['#f1f2f6', '#1f3a93', '#07a37a']], ['p2', 'ليلي بنفسجي', ['#0d0e12', '#1b1d24', '#7c6cff']], ['p3', 'برتقالي', ['#fcf3ea', '#e8630a', '#2e2e2e']], ['p4', 'أزرق وأصفر', ['#ffffff', '#0a8cf5', '#fdcb33']]];
+const palGet = () => LS.get('pal', '');
+const applyTheme = () => { const pal = palGet(); if (pal) document.documentElement.dataset.pal = pal; else delete document.documentElement.dataset.pal; const d = themeIsDark() || pal === 'p2'; document.documentElement.dataset.theme = d ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0a1626' : '#f9f9fb'; };
 try { applyTheme(); applyLook(); } catch (e) { }
 /* التخزين على الجهاز: قاعدة IndexedDB (مساحة واسعة) بدل localStorage المحدودة بـ 5 ميجا على الآيفون */
 const IDB = {
@@ -2016,7 +2045,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261206-030000';
+const BUILD = '20261207-010000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2384,7 +2413,7 @@ function renderShell() {
       <div id="sync" class="sync"></div>
       <button class="themebtn hcbtn" data-act="calc-open" title="آلة حاسبة" aria-label="آلة حاسبة"><svg class="hc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" fill="currentColor" stroke="none" opacity=".85"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="13" r="1.05"/><circle cx="12" cy="13" r="1.05"/><circle cx="15.5" cy="13" r="1.05"/><circle cx="8.5" cy="16.5" r="1.05"/><circle cx="12" cy="16.5" r="1.05"/><circle cx="15.5" cy="16.5" r="1.05"/><circle cx="8.5" cy="19.5" r=".01"/></g></svg></button>
       <button class="themebtn hcbtn" data-act="look-open" title="حجم الخط ونوعه" aria-label="حجم الخط ونوعه"><b style="font-size:15px;letter-spacing:0">Aa</b></button>
-      <button class="themebtn" data-act="theme-toggle" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع الداكن">${themeIsDark() ? '☀️' : '🌙'}</button>
+      <button class="themebtn" data-act="pal-open" title="الألوان والوضع الداكن" aria-label="الألوان والوضع الداكن">🎨</button>
       <button class="me meh" data-act="user-menu" title="${esc(ME.name)}" aria-label="حسابي"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor" opacity=".16"/><circle cx="20" cy="15.5" r="6.6" fill="currentColor"/><path d="M6.8 33.2c1.6-6.5 7-9.9 13.2-9.9s11.6 3.4 13.2 9.9A19.9 19.9 0 0 1 20 40a19.9 19.9 0 0 1-13.2-6.8z" fill="currentColor"/></svg></button>
     </header>
     <nav class="side" id="side"></nav>
@@ -2940,6 +2969,14 @@ function rnPrint() {
   printDoc({ title: 'تذكيرات التجديدات', file: 'تذكيرات_التجديدات_' + td, info: [['النوع', RNV.f || 'كل الأنواع'], ['العدد', String(L.length)]],
     cols: [{ h: 'م', w: '28px' }, { h: 'العميل' }, { h: 'التجديد' }, { h: 'تاريخ الانتهاء' }, { h: 'الحالة' }, { h: 'المسؤول' }, { h: 'ملاحظة' }],
     rows: L.map((x, i) => { const d = Math.round((new Date(x.due) - new Date(td)) / 864e5); return [i + 1, clientName(x.c), x.k, dF(x.due), d < 0 ? 'انتهى' : d <= 30 ? 'خلال ' + d + ' يوم' : 'بعد ' + d + ' يوم', x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).join('، '), x.n || '']; }) });
+}
+function palOpen() {
+  const cur = palGet(), dk = document.documentElement.dataset.theme === 'dark';
+  modal(`<h3>🎨 ألوان البرنامج</h3>
+    <div class="palg">${PALS.map(([k, n, c], i) => `<button class="palc ${cur === k ? 'on' : ''}" data-act="pal-set" data-v="${k}"><span>${i || '★'}</span>${c.map(x => `<i style="background:${x}"></i>`).join('')}<b>${n}${cur === k ? ' ✓' : ''}</b></button>`).join('')}</div>
+    <button class="btn" data-act="pal-dark" style="width:100%">${dk ? '☀️ الوضع الفاتح' : '🌙 الوضع الداكن'}</button>
+    <p class="small muted" style="margin:8px 2px 0">الألوان بتتحفظ على الجهاز ده بس، وكل زميل يختار اللي يريحه. والطباعة والـPDF بيفضلوا بألوان المكتب.</p>
+    <div class="acts"><button class="btn pri" data-act="mclose">تمام</button></div>`);
 }
 /* بحث العملاء في نافذة منبثقة: الصفحة تفضل ثابتة مكانها والهيدر ظاهر */
 function clSearchPop() {
@@ -7659,7 +7696,7 @@ async function checkVersion() {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261206-030000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-010000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     applyUpdate();
   } catch (e) { }
@@ -10154,6 +10191,9 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
   'cb-open': el => cbOpen(el.dataset.id),
+  'pal-open': () => palOpen(),
+  'pal-set': el => { LS.set('pal', el.dataset.v || ''); if (el.dataset.v === 'p2') LS.set('theme', 'dark'); else if (palGet() !== 'p2' && document.documentElement.dataset.theme === 'dark' && LS.get('palDarkAuto', 0)) LS.set('theme', 'light'); LS.set('palDarkAuto', el.dataset.v === 'p2' ? 1 : 0); applyTheme(); closeModal(); palOpen(); },
+  'pal-dark': () => { LS.set('theme', themeIsDark() ? 'light' : 'dark'); if (!themeIsDark() && palGet() === 'p2') LS.set('pal', ''); applyTheme(); closeModal(); palOpen(); },
   'rn-add': () => rnForm(''), 'rn-ed': el => rnForm(el.dataset.id), 'rn-ok': el => rnDone(el.dataset.id), 'rn-pr': () => rnPrint(),
   'rn-f': el => { RNV.f = el.dataset.v; render(); }, 'rn-who': el => { RNV.who = el.dataset.v; render(); },
   'sj-ok': el => { if (isFull()) sjApply([el.dataset.id]); },
