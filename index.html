@@ -1481,6 +1481,8 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .palc.on{border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.2)}
 .palc i{display:block;height:34px}.palc span{position:absolute;top:6px;inset-inline-start:8px;font-weight:800;font-size:13px;color:#111;text-shadow:0 0 4px rgba(255,255,255,.8)}
 .palc b{display:block;font-size:12px;padding:5px 2px;background:var(--surface);color:var(--ink)}
+/* إشارة المرور في منتصف الهيدر بالظبط (مش متأثرة بنوتش الكاميرا ولا عدد الأزرار) */
+.top .sync{position:absolute!important;left:50%!important;right:auto!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;z-index:2}
 </style>
 </head>
 <body>
@@ -2085,7 +2087,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-113000';
+const BUILD = '20261207-120000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7748,7 +7750,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-113000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-120000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
