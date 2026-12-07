@@ -2097,7 +2097,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-011000';
+const BUILD = '20261208-013000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7867,7 +7867,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-011000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-013000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -8448,7 +8448,7 @@ let _tkPopFor = '';
 /* أول ما البرنامج يفتح بعد الدخول: بوب أب المهام الأول، وبعده المواعيد، وبعده الإشعارات */
 function startPops() {
   if (!ME || modalOpen()) return;
-  if (_tkPopFor !== ME.id) { _tkPopFor = ME.id; if (canTab('tasks') && tkMyOpen().length) return tkMorningPop(); }
+  if (_tkPopFor !== ME.id) { _tkPopFor = ME.id; const lp = +LS.get('tkPopAt:' + ME.id, 0) || 0; if (Date.now() - lp >= 4 * 3600000 && canTab('tasks') && tkMyOpen().length) { LS.set('tkPopAt:' + ME.id, String(Date.now())); return tkMorningPop(); } }   // مراجعة المهام: مرة كل 4 ساعات مش كل فتحة
   apPop(); if (!modalOpen()) notePop();
 }
 function tkMorningPop() {
