@@ -1486,6 +1486,7 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 /* ملخص العميل (المدفوع/الأتعاب/الرسوم/المصروفات/عليه) يفضل ثابت تحت الهيدر وانتي بتنزلي */
 .sumrow.stk{position:sticky;top:calc(var(--toph,64px) / var(--z,1));z-index:24;box-shadow:0 6px 16px rgba(0,0,0,.14)}
 @media print{.sumrow.stk{position:static;box-shadow:none}}
+.inctr span.mk{cursor:pointer;padding:2px 6px;border-radius:8px;background:var(--surface-2)}.inctr .dpprog{background:transparent!important;padding:0!important}.inctr .dpprog b{background:var(--gold-soft);color:var(--gold-ink);border-radius:999px;padding:1px 9px}.inctr .dpprog.ok b{background:#dff5e8;color:#1f8a4c}
 </style>
 </head>
 <body>
@@ -2090,7 +2091,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-225500';
+const BUILD = '20261207-233000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -6026,6 +6027,8 @@ function dpEvents() {
   if (_dpE && _dpEv === VER) return _dpE;
   const N = {}; dpNodes().forEach(n => N[nkey(n.path)] = n);
   _dpE = activeTx().filter(t => t.clientId && t.service && t.stage && !+t.deleted).map(t => { const n = N[nkey(t.service)]; return n ? { c: resCid(t.clientId), k: n.k, s: t.stage, d: String(t.date).slice(0, 10), u: t.userId, tx: t.id } : null; }).filter(Boolean);
+  const have = new Set(_dpE.map(e => e.c + '|' + e.k + '|' + nkey(e.s)));
+  hrAll('ds_').forEach(m => { const n = dpNode(m.k), c = resCid(m.c || ''); if (!n || !D.clients[c] || have.has(c + '|' + m.k + '|' + nkey(m.s))) return; _dpE.push({ c, k: m.k, s: m.s, d: String(m.d || '').slice(0, 10), u: m.u, tx: '', m: 1, hk: m._k, hid: m.id }); });
   _dpEv = VER; return _dpE;
 }
 /* عملاء الوحدة = المضافين يدوي + اللي اتسجّل لهم مراحل من اليومية */
@@ -6039,7 +6042,9 @@ const dpCliNodes = cid => { cid = resCid(cid); const ks = new Set(dpMem().filter
 function dpStHtml(n, r) {
   const got = {}; (r ? r.ev : []).forEach(e => got[nkey(e.s)] = e);
   const extra = (r ? r.ev : []).filter(e => !n.st.some(s => nkey(s.n) === nkey(e.s)));
-  return `<div class="inctr">${n.st.map(s => { const e = got[nkey(s.n)]; return `<span class="${e ? 'ok' : ''}">${e ? '✅' : '○'} ${esc(s.n)}${e ? ` <small class="num">${esc(dShort(e.d))}${e.u ? ' · ' + esc(bareName(hrName(e.u))) : ''}</small>` : ''}</span>`; }).join('')}${extra.map(e => `<span class="ok">✅ ${esc(e.s)} <small class="num">${esc(dShort(e.d))}</small></span>`).join('')}</div>`;
+  const can = !!r && dpCan(n.d.id), dn = n.st.filter(s => got[nkey(s.n)]).length, tot = n.st.length;
+  const at = s => can ? ` data-act="dp-mark" data-c="${esc(r.c)}" data-k="${esc(n.k)}" data-s="${esc(s)}" role="button" style="cursor:pointer"` : '';
+  return `<div class="inctr">${tot ? `<span class="dpprog ${dn === tot ? 'ok' : ''}"><b class="num">${dn} من ${tot}</b></span>` : ''}${n.st.map(s => { const e = got[nkey(s.n)]; return `<span class="${e ? 'ok' : ''}${can ? ' mk' : ''}"${at(s.n)}>${e ? '✅' : '○'} ${esc(s.n)}${e ? ` <small class="num">${esc(dShort(e.d))}${e.u ? ' · ' + esc(bareName(hrName(e.u))) : ''}</small>` : ''}</span>`; }).join('')}${extra.map(e => `<span class="ok">✅ ${esc(e.s)} <small class="num">${esc(dShort(e.d))}</small></span>`).join('')}</div>${can && n.st.length && !(r.done) ? '<div class="small muted no-print" style="margin-top:2px">دوسي على المرحلة عشان تعلّميها خلصت (أو ترجّعيها).</div>' : ''}`;
 }
 /* بعد حفظ حركة في اليومية: تسجيل العميل في القسم + حافز معلّق للمرحلة */
 function dpAfterSave(saved) {
@@ -6131,7 +6136,7 @@ function vDept(r, el) {
       ${dpStHtml(x.n, x)}
       <div class="rbs no-print">${c && c.phone ? rb('', icon('phone', 18), 'اتصال', { href: 'tel:' + esc(c.phone), cls: 'call' }) : ''}${rb('ap-add', '📅', 'موعد للعميل', { at: `data-c="${esc(x.c)}" data-k="other"` })}${rb('go', '📋', 'مهام العميل وحسابه', { at: `data-h="client/${esc(x.c)}"` })}
         ${isPriv() ? rb('dp-m', '✏️', 'المسؤول والفرع', { at: `data-c="${esc(x.c)}" data-k="${esc(x.n.k)}"` }) : ''}${isPriv() ? rb('dp-cl', x.done ? '↩️' : icon('check', 20, 2.6), x.done ? 'رجّعه شغال' : 'الشغل خلص', { at: `data-c="${esc(x.c)}" data-k="${esc(x.n.k)}"`, cls: x.done ? '' : 'ok' }) : ''}${isPriv() && x.m ? rb('dp-rm', '✕', 'شيله من القسم', { at: `data-id="${esc(x.m._k)}"`, cls: 'x' }) : ''}</div></div>`; }).join('') || '<div class="card"><div class="empty">مفيش عملاء هنا. ضيفي عميل بـ ➕، أو سجّلي مرحلة لعميل من اليومية وهيتضاف لوحده.</div></div>'}
-  <div class="note info" style="margin-top:12px">${icon('info', 18)}<div>المراحل بتتسجّل من <b>اليومية</b>: لما تسجّلي رسوم أو مصروف على العميل اختاري القسم والمرحلة، والمرحلة بتتعلّم ✅ باسم اللي سجّلها وتاريخها، ولو ليها حافز بينزل له ويستنى الاعتماد.</div></div>`;
+  <div class="note info" style="margin-top:12px">${icon('info', 18)}<div>مسؤول القسم يقدر <b>يدوس على أي مرحلة</b> ويعلّمها خلصت (بدون حركة في اليومية)، وبيظهر التقدم «١ من ٤». وكمان المراحل بتتسجّل من <b>اليومية</b>: لما تسجّلي رسوم أو مصروف على العميل اختاري القسم والمرحلة، والمرحلة بتتعلّم ✅ باسم اللي سجّلها وتاريخها، ولو ليها حافز بينزل له ويستنى الاعتماد.</div></div>`;
 }
 function dpMemForm(depId, cid, k) {
   const d = dpTree().find(x => x.id === depId) || (k && dpNode(k) || {}).d, ns = dpNodes().filter(n => n.d.id === d.id), cur = cid && k ? dpMem().find(m => m.c === cid && m.k === k) : null;
@@ -7754,7 +7759,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-225500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-233000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9260,6 +9265,22 @@ Object.assign(ACT, {
   'dp-new': () => dpEdit(''), 'dp-edit': el => dpEdit(el.dataset.id), 'dp-add': el => dpMemForm(el.dataset.id), 'dp-cadd': el => dpCliAdd(el.dataset.c),
   'dp-b': el => { DPV.b = el.dataset.v; render(); }, 'dp-s': el => { DPV.s = el.dataset.v; render(); }, 'dp-wk': el => { DPV.wk = +el.dataset.d ? DPV.wk + +el.dataset.d : 0; render(); },
   'dp-m': el => { const n = dpNode(el.dataset.k); dpEnsure(el.dataset.c, el.dataset.k); dpMemForm(n.d.id, el.dataset.c, el.dataset.k); },
+  'dp-mark': async el => {
+    const c = el.dataset.c, k = el.dataset.k, st = el.dataset.s, n = dpNode(k); if (!n || !dpCan(n.d.id)) return;
+    const e = dpEvents().find(x => x.c === c && x.k === k && nkey(x.s) === nkey(st));
+    if (e && !e.m) return toast('المرحلة دي اتسجّلت من اليومية، مينفعش تتشال من هنا');
+    if (e) {
+      if (!(await ask('ترجيع المرحلة «' + st + '» لمفتوحة؟'))) return;
+      const rec = hrAll('ds_').find(x => x._k === e.hk); if (rec) { const o = { ...rec }; delete o._k; o.del = 1; hrPut({ [e.hk]: o }); }
+      incAll().filter(x => x.src === 'ds:' + e.hid && +x.ap === 0).forEach(x => { const o = { ...x }; delete o._k; o.del = 1; hrPut({ [x._k]: o }); });
+      toast('اترجّعت'); render(); return;
+    }
+    dpEnsure(c, k);
+    const id = uid('DS'), now = nowIso(); hrPut({ ['hr_ds_' + id]: { id, c, k, s: st, d: today(), u: ME.id, at: now, by: ME.id } });
+    const sg = n.st.find(q => nkey(q.n) === nkey(st)), a = sg ? +sg.a || 0 : 0;
+    if (a > 0) { const iid = uid('INC'); hrPut({ ['hr_i_' + iid]: { id: iid, u: ME.id, c, k: 'dp:' + n.k, kn: n.path + ' — ' + st, a, ap: 0, d: today(), n: 'علّمها من القسم', src: 'ds:' + id, by: ME.id, at: now } }); }
+    toast('اتعلّمت ✅ ' + st); render();
+  },
   'dp-cl': el => { const m = dpEnsure(el.dataset.c, el.dataset.k); hrPut({ [m._k]: { ...m, _k: undefined, cl: m.cl ? '' : today() } }); toast(m.cl ? 'رجع شغال' : 'اتعلّم إن الشغل خلص'); render(); },
   'dp-rm': async el => { if (!(await ask('شيل العميل من القسم؟ المراحل المسجّلة في اليومية مش هتتمسح.', 'شيل', true))) return; hrPut({ [el.dataset.id]: { del: 1 } }); render(); },
   'dp-wk-ok': async () => { const [f, t] = dpWeek(DPV.wk), L = incAll().filter(x => String(x.k).startsWith('dp:') && x.d >= f && x.d <= t && x.ap === 0); if (!L.length || !(await ask(`اعتماد ${L.length} حافز (${fmt(r2(L.reduce((s, x) => s + (+x.a || 0), 0)))} ج)؟`, 'اعتماد'))) return; const mp = {}; L.forEach(x => { const { _k, ...r } = x; mp[_k] = { ...r, ap: 1, an: ME.id, up: nowIso() }; }); hrPut(mp); toast('اتعتمدوا'); render(); },
