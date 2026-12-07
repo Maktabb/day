@@ -2090,7 +2090,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-124000';
+const BUILD = '20261207-153500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7753,7 +7753,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-124000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-153500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -8235,6 +8235,7 @@ function opsHomeCard(view) {
 function opsMountForm() {
   const host = $('#f-client');
   if (!host || !F || F.editId || (TYPES[F.type] || {}).d !== -1 || (!opsCfg() && !tkAll().length)) return;
+  if (isPriv()) return;   /* المشرف/الإدارة: مفيش قايمة مهام مفتوحة في نموذج التسجيل */
   let forClient = F.clientId ? tkForClient(F.clientId) : [];
   if (!isPriv()) forClient = forClient.filter(tkMine);
   forClient.sort((a, b) => (tkMine(b) - tkMine(a)) || tkSort(a, b));
