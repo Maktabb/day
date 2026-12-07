@@ -1475,6 +1475,7 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 :root[data-pal=r3] .brand small.pgn,:root[data-pal=r3] .tk-g{color:#d31578}:root[data-pal=r3] .top{background:#fffdf0e6!important}:root[data-pal=r3][data-theme=dark] .top{background:#221e1ce6!important}:root[data-pal=r3] .mback{background:rgba(11,12,16,.55)}
 :root[data-theme=dark] .epick .pm[class] .pmb,:root[data-theme=dark] .pm .pmb{color:var(--ink)!important}
 [data-theme=dark] .appbtn span,[data-theme=dark] .qa span,[data-theme=dark] .tile span{color:var(--ink)}
+.palsel{display:flex;gap:8px;align-items:center}.palsel select{flex:1}.palsw{display:flex;border-radius:10px;overflow:hidden;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}.palsw i{width:18px;height:36px;display:block}.ffpv{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);text-align:center}
 .palg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:10px 0}
 .palc{border:3px solid transparent;border-radius:18px;padding:0;overflow:hidden;background:none;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15);position:relative}
 .palc.on{border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.2)}
@@ -2084,7 +2085,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-110000';
+const BUILD = '20261207-113000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2451,7 +2452,6 @@ function renderShell() {
       <div class="sp"></div>
       <div id="sync" class="sync"></div>
       <button class="themebtn hcbtn" data-act="calc-open" title="آلة حاسبة" aria-label="آلة حاسبة"><svg class="hc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" fill="currentColor" stroke="none" opacity=".85"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="13" r="1.05"/><circle cx="12" cy="13" r="1.05"/><circle cx="15.5" cy="13" r="1.05"/><circle cx="8.5" cy="16.5" r="1.05"/><circle cx="12" cy="16.5" r="1.05"/><circle cx="15.5" cy="16.5" r="1.05"/><circle cx="8.5" cy="19.5" r=".01"/></g></svg></button>
-      <button class="themebtn hcbtn" data-act="look-open" title="حجم الخط ونوعه" aria-label="حجم الخط ونوعه"><b style="font-size:15px;letter-spacing:0">Aa</b></button>
       <button class="themebtn" data-act="pal-open" title="الألوان والوضع الداكن" aria-label="الألوان والوضع الداكن">🎨</button>
       <button class="me meh" data-act="user-menu" title="${esc(ME.name)}" aria-label="حسابي"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor" opacity=".16"/><circle cx="20" cy="15.5" r="6.6" fill="currentColor"/><path d="M6.8 33.2c1.6-6.5 7-9.9 13.2-9.9s11.6 3.4 13.2 9.9A19.9 19.9 0 0 1 20 40a19.9 19.9 0 0 1-13.2-6.8z" fill="currentColor"/></svg></button>
     </header>
@@ -3010,12 +3010,23 @@ function rnPrint() {
     rows: L.map((x, i) => { const d = Math.round((new Date(x.due) - new Date(td)) / 864e5); return [i + 1, clientName(x.c), x.k, dF(x.due), d < 0 ? 'انتهى' : d <= 30 ? 'خلال ' + d + ' يوم' : 'بعد ' + d + ' يوم', x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).join('، '), x.n || '']; }) });
 }
 function palOpen() {
-  const cur = palGet(), dk = document.documentElement.dataset.theme === 'dark';
-  modal(`<h3>🎨 ألوان البرنامج</h3>
-    <div class="palg">${PALS.map(([k, n, c], i) => `<button class="palc ${cur === k ? 'on' : ''}" data-act="pal-set" data-v="${k}"><span>${i || '★'}</span>${c.map(x => `<i style="background:${x}"></i>`).join('')}<b>${n}${cur === k ? ' ✓' : ''}</b></button>`).join('')}</div>
-    <button class="btn" data-act="pal-dark" style="width:100%">${dk ? '☀️ الوضع الفاتح' : '🌙 الوضع الداكن'}</button>
-    <p class="small muted" style="margin:8px 2px 0">الألوان بتتحفظ على الجهاز ده بس، وكل زميل يختار اللي يريحه. والطباعة والـPDF بيفضلوا بألوان المكتب.</p>
+  FONTS.forEach(F => { if (F[3] && !document.getElementById('ff-' + F[0])) { const l = document.createElement('link'); l.id = 'ff-' + F[0]; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + F[3] + '&display=swap'; document.head.appendChild(l); } });
+  const cur = palGet(), dk = document.documentElement.dataset.theme === 'dark', { z, f } = lookGet();
+  const sw = k => ((PALS.find(x => x[0] === k) || PALS[0])[2]).map(x => `<i style="background:${x}"></i>`).join('');
+  const m = modal(`<h3>🎨 الألوان والخط</h3>
+    <div class="small muted" style="margin:4px 0 6px"><b>الألوان</b></div>
+    <div class="palsel"><select id="pal-sel" class="inp">${PALS.map(([k, n], i) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${i ? i + ' — ' : '★ '}${esc(n)}</option>`).join('')}</select><span id="pal-sw" class="palsw">${sw(cur)}</span></div>
+    <button class="btn" data-act="pal-dark" style="width:100%;margin-top:8px">${dk ? '☀️ الوضع الفاتح' : '🌙 الوضع الداكن'}</button>
+    <div class="small muted" style="margin:14px 0 6px"><b>الخط</b></div>
+    <div class="fsrow"><button type="button" class="btn" data-act="fs-dn" style="font-size:13px">أ −</button><b id="fs-v" class="num">${Math.round(z * 100)}%</b><button type="button" class="btn" data-act="fs-up" style="font-size:19px">أ +</button><button type="button" class="btn ghost sm" data-act="fs-rs">الافتراضي</button></div>
+    <select id="ff-sel" class="inp" style="margin-top:8px">${FONTS.map(([k, n]) => `<option value="${k}" ${f === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <div id="ff-pv" class="ffpv" style="font-family:${(FONTS.find(x => x[0] === f) || FONTS[0])[2] || 'inherit'}">يومية المكتب ١٢٣٤٥ — مرحبًا بكم</div>
+    <p class="small muted" style="margin:8px 2px 0">الإعدادات دي على الجهاز ده بس، وكل زميل يختار اللي يريحه. والطباعة والـPDF بيفضلوا بألوان المكتب. الخطوط الإضافية محتاجة إنترنت أول مرة.</p>
     <div class="acts"><button class="btn pri" data-act="mclose">تمام</button></div>`);
+  const ps = m.querySelector('#pal-sel'), fs = m.querySelector('#ff-sel');
+  ps.addEventListener('change', () => { const v = ps.value; LS.set('pal', v); if (v === 'q2') { LS.set('theme', 'dark'); LS.set('palDarkAuto', 1); } else if (LS.get('palDarkAuto', 0)) { LS.set('theme', 'light'); LS.set('palDarkAuto', 0); } applyTheme(); m.querySelector('#pal-sw').innerHTML = sw(v); });
+  fs.addEventListener('change', () => { lookSet(null, fs.value); const F = FONTS.find(x => x[0] === fs.value) || FONTS[0]; m.querySelector('#ff-pv').style.fontFamily = F[2] || 'inherit'; });
+  window._lookPaint = () => { const e = m.querySelector('#fs-v'); if (e) e.textContent = Math.round(lookGet().z * 100) + '%'; fs.value = lookGet().f; const F = FONTS.find(x => x[0] === fs.value) || FONTS[0]; m.querySelector('#ff-pv').style.fontFamily = F[2] || 'inherit'; };
 }
 /* بحث العملاء في نافذة منبثقة: الصفحة تفضل ثابتة مكانها والهيدر ظاهر */
 function clSearchPop() {
@@ -7737,7 +7748,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-110000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-113000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9249,7 +9260,7 @@ Object.assign(ACT, {
     setTimeout(() => m.querySelector('#ds-n').focus(), 50);
     m.querySelector('#ds-ok').onclick = () => { const nm = m.querySelector('#ds-n').value.trim(); if (!nm) return; const T = JSON.parse(JSON.stringify(dpTree())), d = T.find(x => x.id === n.d.id), arr = n.b ? d.ch.find(b => b.id === n.b.id).st : (d.st = d.st || []); arr.push({ n: nm, a: r2(+m.querySelector('#ds-a').value || 0) }); dpTreeSave(T); closeModal(); F.stage = nm; rerenderForm(); }; }
 });
-Object.assign(ACT, { 'look-open': () => lookOpen(), 'fs-up': () => lookSet(lookGet().z + 0.1), 'fs-dn': () => lookSet(lookGet().z - 0.1), 'fs-rs': () => lookSet(1, 'def'), 'ff-set': el => lookSet(null, el.dataset.f) });
+Object.assign(ACT, { 'look-open': () => palOpen(), 'fs-up': () => lookSet(lookGet().z + 0.1), 'fs-dn': () => lookSet(lookGet().z - 0.1), 'fs-rs': () => lookSet(1, 'def'), 'ff-set': el => lookSet(null, el.dataset.f) });
 Object.assign(ACT, { 'crm-rep': el => crmRepOpen(el.dataset.id), 'crm-rep-co': el => { const c = CRM.c[el.dataset.id]; if (c) crmRepOpen(c.pid, c.id); } });
 
 
