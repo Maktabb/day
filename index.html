@@ -1483,6 +1483,9 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .palc b{display:block;font-size:12px;padding:5px 2px;background:var(--surface);color:var(--ink)}
 /* إشارة المرور في منتصف الهيدر بالظبط (مش متأثرة بنوتش الكاميرا ولا عدد الأزرار) */
 .top .sync{position:absolute!important;left:50%!important;right:auto!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;z-index:2}
+/* ملخص العميل (المدفوع/الأتعاب/الرسوم/المصروفات/عليه) يفضل ثابت تحت الهيدر وانتي بتنزلي */
+.sumrow.stk{position:sticky;top:calc(var(--toph,64px) / var(--z,1));z-index:24;box-shadow:0 6px 16px rgba(0,0,0,.14)}
+@media print{.sumrow.stk{position:static;box-shadow:none}}
 </style>
 </head>
 <body>
@@ -2087,7 +2090,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-120000';
+const BUILD = '20261207-124000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3982,7 +3985,7 @@ function vClients(r, el) {
     </div>
     ${rep}
     ${hidN ? `<div class="note info no-print" style="margin-top:10px">${icon('search', 18)}<div>فيه <b>${hidN}</b> عميل تاني بنفس البحث خارج الفلتر الحالي. <button class="btn sm" data-act="cj-f" data-v="all">البحث في كل العملاء</button></div></div>` : ''}
-    ${['owing', 'owing1', 'debt'].includes(CJ.f) && isPriv() ? `<div class="card sumrow" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>👥 عدد العملاء</small><b>${arr.length}</b></div><div class="bal neg"><small>⚠️ إجمالي المستحق عليهم</small><b class="neg">${fmt(r2(arr.reduce((t, x) => t - Math.min((c[x.id] || {}).bal || 0, 0), 0)))}</b></div></div>` : ''}
+    ${['owing', 'owing1', 'debt'].includes(CJ.f) && isPriv() ? `<div class="card sumrow stk" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>👥 عدد العملاء</small><b>${arr.length}</b></div><div class="bal neg"><small>⚠️ إجمالي المستحق عليهم</small><b class="neg">${fmt(r2(arr.reduce((t, x) => t - Math.min((c[x.id] || {}).bal || 0, 0), 0)))}</b></div></div>` : ''}
     <div class="card ${per && isPriv() ? 'no-print' : ''}" style="margin-top:12px">${arr.slice(0, CJ.limit).map(x => {
       const s = c[x.id], a = ast[x.id];
       return `<div class="lrow" data-act="go" data-h="client/${x.id}"><div class="av">${esc(initials(x.name))}</div>
@@ -4932,7 +4935,7 @@ function vClient(r, el) {
     ${billCard(c)}
     ${cvSwitch(c)}
     ${cbBanner(c)}
-    <div class="card sumrow">
+    <div class="card sumrow stk">
       <div><small>💰 المدفوع</small><b class="pos">${fmt(P.paid)}</b></div>
       <div><small>💼 الأتعاب</small><b style="color:#0f766e">${fmt(P.fee)}</b></div>
       <div><small>🧾 الرسوم</small><b>${fmt(P.gov)}</b></div>
@@ -7750,7 +7753,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-120000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-124000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9489,7 +9492,7 @@ function fuHtml(c) {
     <h2 class="sec">✅ مراحل التنفيذ اللي تمت <span class="cnt">${done.length}</span></h2>
     <div class="card pad">${tl || '<div class="empty">لسه مفيش مراحل متسجلة.</div>'}${done.length > lim ? `<div class="totbar"><button class="btn sm" data-act="fu-more">عرض المزيد (${done.length - lim})</button></div>` : ''}</div>
     <h2 class="sec">💰 كشف الحساب</h2>
-    <div class="card sumrow">${kp('💰 المدفوع', fmt(P.paid), 'pos')}${kp('💼 الأتعاب', fmt(P.fee))}${kp('🧾 الرسوم', fmt(P.gov))}${kp('🚗 المصروفات', fmt(P.exp))}<div class="bal ${P.bal < -0.004 ? 'neg' : ''}"><small>${P.bal < -0.004 ? 'المستحق عليه' : 'الرصيد له'}</small><b class="${P.bal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(P.bal))}</b></div></div>
+    <div class="card sumrow stk">${kp('💰 المدفوع', fmt(P.paid), 'pos')}${kp('💼 الأتعاب', fmt(P.fee))}${kp('🧾 الرسوم', fmt(P.gov))}${kp('🚗 المصروفات', fmt(P.exp))}<div class="bal ${P.bal < -0.004 ? 'neg' : ''}"><small>${P.bal < -0.004 ? 'المستحق عليه' : 'الرصيد له'}</small><b class="${P.bal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(P.bal))}</b></div></div>
     <div class="card">${last.length ? last.map(({ t, cr, dr }) => `<div class="lrow" data-act="tx" data-id="${t.id}"><span class="num small muted" style="min-width:64px">${esc(dShort(t.date))}</span><div class="grow"><span class="stk">${esc((TYPES[t.type] || {}).s || '')}</span> ${esc(t.category || t.description || '')}</div><b class="num ${cr ? 'pos' : 'neg'}">${cr ? '+' + fmt(cr) : dr ? '−' + fmt(dr) : ''}</b></div>`).join('') : '<div class="empty">لا توجد حركات بعد.</div>'}
       <div class="totbar"><button class="btn sm pri" data-act="cv-set" data-v="st">🧾 كشف الحساب الكامل (${F.st.length} حركة)</button></div></div>
     <h2 class="sec">📈 الربحية والتحليلات</h2>
