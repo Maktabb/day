@@ -2090,7 +2090,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-153500';
+const BUILD = '20261207-155000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7753,7 +7753,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-153500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-155000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9728,7 +9728,7 @@ function billForm(cid) {
     m.querySelectorAll('[data-bm]').forEach(x => x.classList.toggle('on', x.dataset.bm === b.m));
     m.querySelector('#bl-ag').style.display = b.m === 'agree' ? '' : 'none';
     m.querySelector('#bl-h').textContent = b.m === 'agree' ? 'العميل متفق معاه على مبلغ إجمالي. البرنامج هيطلع رصيد الاتفاق (الاتفاق − المدفوع) ورصيد المصروفات (المدفوع − الرسوم والمصروفات).' : 'المحاسبة العادية: الرسوم والمصروفات + الأتعاب بتتسجل حركات على العميل.';
-    m.querySelector('#bl-it').innerHTML = b.items.map((x, i) => `<div class="row bl-r" style="gap:6px;margin-bottom:6px"><input class="inp grow" data-k="t" value="${esc(x.t || '')}" placeholder="البند (تأسيس، تعديل…)"><input class="inp num" data-k="amt" type="number" inputmode="decimal" style="width:110px" value="${esc(x.amt)}" placeholder="المبلغ"><input class="inp" data-k="d" type="date" style="width:auto" value="${esc(x.d || '')}"><button class="btn sm ghost" data-bx="${i}">✕</button></div>`).join('');
+    m.querySelector('#bl-it').innerHTML = b.items.map((x, i) => `<div class="row bl-r" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><input class="inp" data-k="t" style="flex:1 1 100%;min-height:46px;font-size:16px" value="${esc(x.t || '')}" placeholder="البند (تأسيس، تعديل…)"><input class="inp num" data-k="amt" type="number" inputmode="decimal" style="flex:1 1 90px;min-width:0" value="${esc(x.amt)}" placeholder="المبلغ"><input class="inp" data-k="d" type="date" style="flex:0 0 118px;width:118px;min-width:0;padding:6px 4px;font-size:12px" value="${esc(x.d || '')}"><button class="btn sm ghost" data-bx="${i}">✕</button></div>`).join('');
     m.querySelector('#bl-t').innerHTML = 'إجمالي الاتفاق: <b class="num">' + fmt(billTotal(b)) + '</b>';
   };
   paint();
