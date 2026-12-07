@@ -1429,6 +1429,25 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 :root[data-pal=p1] .brand small.pgn,:root[data-pal=p1] .tk-g{color:#e59a0c}
 :root[data-pal=p1] .mback{background:rgba(11,12,16,.55)}
 :root[data-pal=p1] .top{background:rgba(255,255,255,.88)!important}:root[data-pal=p1][data-theme=dark] .top{background:rgba(21,24,35,.9)!important}
+/* لوحات سابقة */
+:root[data-pal=q1]{--navy:#1f3a93;--navy-2:#2a4aa8;--navy-3:#3556c0;--ink-navy:#14275f;--gold:#07a37a;--gold-2:#2cc596;--gold-soft:#dff5ee;--gold-ink:#06684e}
+:root[data-pal=q1]:not([data-theme=dark]){--bg:#eef0f5;--surface-2:#f7f8fb;--line:#dde1ea;--line-2:#e9ecf2;--info:#1f3a93;--info-soft:#e6ebf8}
+:root[data-pal=q2]{--navy:#6d5dfc;--navy-2:#7c6cff;--navy-3:#a89dff;--ink-navy:#0d0e12;--gold:#7c6cff;--gold-2:#9a8dff;--gold-soft:#25223f;--gold-ink:#c5bdff;
+  --bg:#0d0e12;--surface:#1a1c23;--surface-2:#22252e;--line:#2c3039;--line-2:#24272f;--info:#a89dff;--info-soft:#221f3d}
+:root[data-pal=q2] .top{background:#111217!important}:root[data-pal=q2] .bnav{background:rgba(17,18,23,.92)!important}
+:root[data-pal=q3]{--navy:#e8630a;--navy-2:#f07a1f;--navy-3:#c95406;--ink-navy:#2e2e2e;--gold:#2e2e2e;--gold-2:#4a4a4a;--gold-soft:#f3e6d8;--gold-ink:#2e2e2e}
+:root[data-pal=q3]:not([data-theme=dark]){--bg:#fcf3ea;--surface-2:#fff9f3;--line:#ecdccb;--line-2:#f3e7da;--info:#c95406;--info-soft:#fdebdc}
+:root[data-pal=q4]{--navy:#0a8cf5;--navy-2:#2a9cf7;--navy-3:#0670c9;--ink-navy:#064f8f;--gold:#f6be1d;--gold-2:#fdcb33;--gold-soft:#fff6d6;--gold-ink:#8a6500}
+:root[data-pal=q4]:not([data-theme=dark]){--bg:#f4f8fd;--surface-2:#fbfdff;--line:#dfe8f3;--line-2:#ebf1f8;--info:#0670c9;--info-soft:#e4f1fe}
+:root[data-pal] .btn.pri,:root[data-pal] .chip.on,:root[data-pal] .rb.pri{background:linear-gradient(180deg,var(--navy-2),var(--navy) 60%,var(--ink-navy))!important;color:#fff!important;border-color:rgba(255,255,255,.25)!important}
+:root[data-pal] .bnav .plus span{background:linear-gradient(180deg,var(--navy-2),var(--navy) 60%,var(--ink-navy))!important}
+:root[data-pal] .bnav a.on,:root[data-pal] .side a.on{color:var(--navy)!important}
+:root[data-pal] h1.pg,:root[data-pal] .brand b{color:var(--ink-navy)}
+:root[data-pal][data-theme=dark] h1.pg,:root[data-pal][data-theme=dark] .brand b{color:var(--ink)}
+:root[data-pal]:not([data-theme=dark]) body{background:radial-gradient(70vmax 50vmax at 90% -10%,color-mix(in srgb,var(--navy) 28%,transparent),transparent 60%),radial-gradient(60vmax 45vmax at -10% 100%,color-mix(in srgb,var(--gold) 30%,transparent),transparent 60%),var(--bg) fixed!important}
+:root[data-pal=q2] body{background:radial-gradient(70vmax 50vmax at 90% -10%,rgba(124,108,255,.28),transparent 60%),radial-gradient(60vmax 45vmax at -10% 100%,rgba(124,108,255,.14),transparent 60%),#0d0e12 fixed!important}
+:root[data-pal] .brand small.pgn,:root[data-pal] .tk-g{color:var(--gold)}
+:root[data-pal=q3] .brand small.pgn{color:var(--navy)}
 :root[data-theme=dark] .epick .pm[class] .pmb,:root[data-theme=dark] .pm .pmb{color:var(--ink)!important}
 [data-theme=dark] .appbtn span,[data-theme=dark] .qa span,[data-theme=dark] .tile span{color:var(--ink)}
 .palg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:10px 0}
@@ -1691,9 +1710,9 @@ function lookOpen() {
   paint(); m._paint = paint; window._lookPaint = paint;
 }
 const lookSet = (z, f) => { if (z != null) LS.set('fz', Math.round(Math.min(1.5, Math.max(0.8, z)) * 100) / 100); if (f) LS.set('ff', f); applyLook(); if (window._lookPaint) window._lookPaint(); };
-const PALS = [['', 'الأصلي', ['#f3f1eb', '#0f2747', '#c49a2c']], ['p1', 'أزرق وكحلي وأصفر', ['#0D99FF', '#1E2B4D', '#FFB020', '#F4F6F9']]];
-const palGet = () => (LS.get('pal', '') === 'p1' ? 'p1' : '');
-const applyTheme = () => { const pal = palGet(); if (pal) document.documentElement.dataset.pal = pal; else delete document.documentElement.dataset.pal; const d = themeIsDark(); document.documentElement.dataset.theme = d ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0a1626' : '#f9f9fb'; };
+const PALS = [['', 'الأصلي', ['#f3f1eb', '#0f2747', '#c49a2c']], ['p1', 'أزرق وكحلي وأصفر', ['#0D99FF', '#1E2B4D', '#FFB020', '#F4F6F9']], ['q1', 'أزرق وأخضر', ['#f1f2f6', '#1f3a93', '#07a37a']], ['q2', 'ليلي بنفسجي', ['#0d0e12', '#1b1d24', '#7c6cff']], ['q3', 'برتقالي', ['#fcf3ea', '#e8630a', '#2e2e2e']], ['q4', 'أزرق وأصفر', ['#ffffff', '#0a8cf5', '#fdcb33']]];
+const palGet = () => (['p1','q1','q2','q3','q4'].includes(LS.get('pal', '')) ? LS.get('pal', '') : '');
+const applyTheme = () => { const pal = palGet(); if (pal) document.documentElement.dataset.pal = pal; else delete document.documentElement.dataset.pal; const d = themeIsDark() || pal === 'q2'; document.documentElement.dataset.theme = d ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0a1626' : '#f9f9fb'; };
 try { applyTheme(); applyLook(); } catch (e) { }
 /* التخزين على الجهاز: قاعدة IndexedDB (مساحة واسعة) بدل localStorage المحدودة بـ 5 ميجا على الآيفون */
 const IDB = {
@@ -2040,7 +2059,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-100000';
+const BUILD = '20261207-103000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7693,7 +7712,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-100000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-103000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10192,8 +10211,8 @@ Object.assign(ACT, {
   'cl-close': el => clClose(el.dataset.id),
   'cb-open': el => cbOpen(el.dataset.id),
   'pal-open': () => palOpen(),
-  'pal-set': el => { LS.set('pal', el.dataset.v || ''); applyTheme(); closeModal(); palOpen(); },
-  'pal-dark': () => { LS.set('theme', themeIsDark() ? 'light' : 'dark'); applyTheme(); closeModal(); palOpen(); },
+  'pal-set': el => { LS.set('pal', el.dataset.v || ''); if (el.dataset.v === 'q2') { LS.set('theme', 'dark'); LS.set('palDarkAuto', 1); } else if (LS.get('palDarkAuto', 0)) { LS.set('theme', 'light'); LS.set('palDarkAuto', 0); } applyTheme(); closeModal(); palOpen(); },
+  'pal-dark': () => { LS.set('theme', themeIsDark() ? 'light' : 'dark'); if (!themeIsDark() && palGet() === 'q2') LS.set('pal', ''); LS.set('palDarkAuto', 0); applyTheme(); closeModal(); palOpen(); },
   'rn-add': () => rnForm(''), 'rn-ed': el => rnForm(el.dataset.id), 'rn-ok': el => rnDone(el.dataset.id), 'rn-pr': () => rnPrint(),
   'rn-f': el => { RNV.f = el.dataset.v; render(); }, 'rn-who': el => { RNV.who = el.dataset.v; render(); },
   'sj-ok': el => { if (isFull()) sjApply([el.dataset.id]); },
