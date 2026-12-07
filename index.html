@@ -1491,7 +1491,8 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .dpck-r{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface-2);font-size:14px}.dpck-r.mk{cursor:pointer}.dpck-r.mk:active{transform:scale(.99)}
 .dpck-r.ok{background:#eaf8f0;border-color:#bfe8d0}.dpck-r.ok .dpck-t{color:#17703d;font-weight:700}.dpck-b{font-size:19px;line-height:1;flex:none}.dpck-t{flex:1;min-width:0}.dpck-r small{color:var(--muted);font-size:11.5px;flex:none}
 :root[data-theme=dark] .dpck-r.ok{background:#12301f;border-color:#1f5a38}:root[data-theme=dark] .dpck-r.ok .dpck-t{color:#6fdca0}
-.cs-i{background:var(--surface);color:var(--ink);border:1.5px solid var(--navy-3,#3556c0)}.cs-i.on{background:var(--navy-3,#3556c0);color:#fff}
+.cs-v{background:var(--surface);border:1.5px solid var(--muted,#888)}.cs-i{background:var(--surface);color:var(--ink);border:1.5px solid var(--navy-3,#3556c0)}.cs-i.on{background:var(--navy-3,#3556c0);color:#fff}
+.pv-lock{overflow:hidden}.pv-ov{position:fixed;inset:0;z-index:9999;background:#3b4350;display:flex;flex-direction:column}.pv-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1f2937;color:#fff;font-size:14px}.pv-bar .btn{color:#fff}.pv-pg{flex:1;overflow:auto;padding:10px;-webkit-overflow-scrolling:touch}.pv-pg img{display:block;width:100%;max-width:820px;margin:0 auto 10px;background:#fff;box-shadow:0 2px 10px #0006;border-radius:3px}.pv-ft{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#1f2937;flex-wrap:wrap;justify-content:center}.pv-ft .btn{flex:1;min-width:96px;justify-content:center}
 </style>
 </head>
 <body>
@@ -2096,7 +2097,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-002000';
+const BUILD = '20261208-004500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3728,6 +3729,7 @@ function pdCss() {   // قواعد التقرير المطبوع (جوه @media 
   return o;
 }
 async function docPdf(d) {
+  docPdf.pages = [];
   await pdfLibs(); try { await document.fonts.ready; } catch (e) { }
   const W = 794, host = document.createElement('div'); host.style.cssText = `position:fixed;left:-12000px;top:0;width:${W}px;background:#eceff3;padding:34px 30px;box-sizing:border-box;direction:rtl;font-family:var(--font);color:#000`;
   const st = document.createElement('style'); st.textContent = pdCss() + `
@@ -3760,7 +3762,8 @@ async function docPdf(d) {
       if (wm) { const ww = sl.width * 0.62, wh = ww * (wm.height / wm.width); cx.save(); cx.globalAlpha = 0.09; cx.globalCompositeOperation = 'multiply'; cx.drawImage(wm, (sl.width - ww) / 2, Math.max(0, PH * 0.45 - wh / 2), ww, wh); cx.restore(); }
       if (pg) pdf.addPage();
       pdf.setFillColor(236, 239, 243); pdf.rect(0, 0, 210, 297, 'F');
-      pdf.addImage(sl.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 10, 210, (sl.height / cv.width) * 210, undefined, 'FAST');
+      const jd = sl.toDataURL('image/jpeg', 0.92); docPdf.pages.push(jd);
+      pdf.addImage(jd, 'JPEG', 0, 10, 210, (sl.height / cv.width) * 210, undefined, 'FAST');
       y = end; pg++; if (pg > 40) break;
     }
     return pdf.output('blob');
@@ -3809,7 +3812,7 @@ function pdAr(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) L.push(w.currentNode);
   L.forEach(n => { if (/\d/.test(n.nodeValue) && !(n.parentNode && /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))) n.nodeValue = conv(n.nodeValue); });
 }
-function printDoc(o) {
+function printDocNow(o) {
   let pa = document.getElementById('print-area');
   if (!pa) { pa = document.createElement('div'); pa.id = 'print-area'; document.body.appendChild(pa); }
   pdRender(pa, o);
@@ -3819,6 +3822,24 @@ function printDoc(o) {
   if (window.AndroidBridge) { setTimeout(() => { AndroidBridge.print(document.title); setTimeout(done, 4000); }, 120); return; }
   window.addEventListener('afterprint', done, { once: true });
   setTimeout(() => window.print(), 120);
+}
+/* كل التقارير والفواتير والكشوفات: بتفتح الأول «استعراض PDF» (من غير حفظ على التليفون) وبعدين طباعة / إرسال */
+async function printDoc(o) {
+  if (o && o.now) return printDocNow(o);
+  let blob; toast('جارٍ تجهيز الاستعراض…');
+  try { blob = await docPdf(o); } catch (e) { toast('تعذّر الاستعراض — هنطبع مباشرة', 'err'); return printDocNow(o); }
+  const pages = (docPdf.pages || []).slice(), url = URL.createObjectURL(blob), name = (o.file || o.title).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+  const ov = document.createElement('div'); ov.className = 'pv-ov no-print';
+  ov.innerHTML = `<div class="pv-bar"><b class="grow">${esc(o.title)} <small>· ${pages.length} صفحة</small></b><button class="btn sm ghost" data-pv="x" aria-label="إغلاق">✕</button></div>
+    <div class="pv-pg">${pages.map((u, i) => `<img src="${u}" alt="صفحة ${i + 1}">`).join('')}</div>
+    <div class="pv-ft"><button class="btn pri" data-pv="p">${icon('print', 17)} طباعة</button><button class="btn" data-pv="s">📤 إرسال</button><button class="btn" data-pv="o">📄 فتح في برنامج PDF</button></div>`;
+  document.body.appendChild(ov); document.body.classList.add('pv-lock');
+  const close = () => { ov.remove(); document.body.classList.remove('pv-lock'); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  ov.addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (!b) return; const k = b.dataset.pv;
+    if (k === 'x') close();
+    else if (k === 'p') { close(); printDocNow(o); }
+    else if (k === 's') { sendPdf(o.phone || '', o); }
+    else if (k === 'o') { const w = window.open(url, '_blank'); if (!w) download(name, blob, 'application/pdf'); } });
 }
 const pdDesc = t => { const cn = t.clientId ? clientName(t.clientId) : '', seen = new Set([nkey(cn), nkey('مصروفات المكتب')]), out = [];
   [t.category, ...String(t.description || '').split(' — ')].forEach(x => { x = String(x || '').trim(); const k = nkey(x); if (x && !seen.has(k)) { seen.add(k); out.push(x); } }); return out.join(' — '); };
@@ -4903,7 +4924,7 @@ function stBar(c, st, filtered) {
       <span class="grow"></span>
       ${filtered ? `<button class="btn sm ghost" data-act="cs-clear">مسح الفلتر</button>` : ''}
       <div class="cs-ord" title="ترتيب العرض والطباعة"><button class="${CST.ord === 'asc' ? 'on' : ''}" data-act="cs-ord2" data-k="asc" aria-label="الأقدم أولًا" title="الأقدم أولًا">↑</button><button class="${CST.ord === 'desc' ? 'on' : ''}" data-act="cs-ord2" data-k="desc" aria-label="الأحدث أولًا" title="الأحدث أولًا">↓</button></div>
-      <button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة كشف الحساب PDF">P</button>${isPriv() ? `<button class="btn cs-p cs-i ${CST.inv ? 'on' : ''}" data-act="inv-start" aria-label="إصدار فاتورة" title="إصدار فاتورة من حركات تعلّم عليها">I</button>` : ''}</div>
+      <button class="btn cs-p cs-v" data-act="st-pv" aria-label="استعراض PDF" title="استعراض كشف الحساب PDF قبل الطباعة">👁</button><button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة كشف الحساب PDF">P</button>${isPriv() ? `<button class="btn cs-p cs-i ${CST.inv ? 'on' : ''}" data-act="inv-start" aria-label="إصدار فاتورة" title="إصدار فاتورة من حركات تعلّم عليها">I</button>` : ''}</div>
     <div class="row cs-tg"><span class="small muted">إظهار:</span><button class="chip ${CST.src ? 'on' : ''}" data-act="cs-tg" data-k="src" title="مين صرف / من أي خزينة — على الشاشة والطباعة">${CST.src ? '☑' : '☐'} المصدر</button><button class="chip ${CST.typ ? 'on' : ''}" data-act="cs-tg" data-k="typ" title="رسوم بإيصال / مصروف مباشر / وارد... — على الشاشة والطباعة">${CST.typ ? '☑' : '☐'} نوع الحركة</button><button class="chip ${CST.sjs ? 'on' : ''}" data-act="cs-tg" data-k="sjs" title="رسوم مستخرج السجل وأتعابه في سطرين منفصلين بدل سطر واحد — على الشاشة والطباعة والإرسال">${CST.sjs ? '☑' : '☐'} فصل رسوم وأتعاب المستخرج</button>${isPriv() ? `<span class="grow"></span><button class="chip ${CST.selOn ? 'on' : ''}" data-act="sel-toggle" title="حدّد حركات معينة وأصدر منها فاتورة أو مطالبة أو كشف جزئي أو إيصال">${CST.selOn ? '☑' : '☐'} تحديد حركات</button>` : ''}</div>
     ${CST.selOn ? `<div class="row cs-sel small" style="gap:8px;margin-top:6px;align-items:center"><span class="muted">${CST.inv ? 'علّم الحركات اللي عايز تعمل لها فاتورة، وبعدين دوس «إصدار فاتورة».' : 'دوس على الحركات اللي عايزها في المستند.'}</span><span class="grow"></span><button class="btn sm ghost" data-act="sel-all">تحديد الكل</button><button class="btn sm ghost" data-act="sel-clear">مسح</button></div>` : ''}
   </div>`;
@@ -7837,7 +7858,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-002000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-004500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9343,6 +9364,9 @@ Object.assign(ACT, {
   'dp-new': () => dpEdit(''), 'dp-edit': el => dpEdit(el.dataset.id), 'dp-add': el => dpMemForm(el.dataset.id), 'dp-cadd': el => dpCliAdd(el.dataset.c),
   'dp-b': el => { DPV.b = el.dataset.v; render(); }, 'dp-s': el => { DPV.s = el.dataset.v; render(); }, 'dp-wk': el => { DPV.wk = +el.dataset.d ? DPV.wk + +el.dataset.d : 0; render(); },
   'dp-m': el => { const n = dpNode(el.dataset.k); dpEnsure(el.dataset.c, el.dataset.k); dpMemForm(n.d.id, el.dataset.c, el.dataset.k); },
+  'st-pv': () => { const r = route(); const id = resCid(r.arg), c = D.clients[id]; if (!c) return; const ids = (CST.vis || []).slice(); if (!ids.length) return toast('مفيش حركات في الكشف', 'err');
+    const old = CST.sel; CST.sel = new Set(ids); let d; try { d = docBuild(id, 'st', { num: docNum('st', (+docSeq().st || 0) + 1), open: false, note: '' }); } finally { CST.sel = old; }
+    d.title = 'كشف حساب'; d.file = `كشف حساب - ${c.name} - ${today()}`; d.phone = c.phone; printDoc(d); },
   'inv-start': () => { CST.selOn = true; CST.inv = true; if (!CST.sel) CST.sel = new Set(); stRe(); toast('علّم الحركات اللي عايز تعمل لها فاتورة'); },
   'sel-inv': el => invForm(el.dataset.id),
   'iv-print': el => { const x = hrAll('iv_').find(q => q.id === el.dataset.id); if (x) printDoc(ivDoc(x)); },
