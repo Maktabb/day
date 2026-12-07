@@ -1487,6 +1487,10 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .sumrow.stk{position:sticky;top:calc(var(--toph,64px) / var(--z,1));z-index:24;box-shadow:0 6px 16px rgba(0,0,0,.14)}
 @media print{.sumrow.stk{position:static;box-shadow:none}}
 .inctr span.mk{cursor:pointer;padding:2px 6px;border-radius:8px;background:var(--surface-2)}.inctr .dpprog{background:transparent!important;padding:0!important}.inctr .dpprog b{background:var(--gold-soft);color:var(--gold-ink);border-radius:999px;padding:1px 9px}.inctr .dpprog.ok b{background:#dff5e8;color:#1f8a4c}
+.dpck{display:flex;flex-direction:column;gap:4px;margin:8px 0 2px}.dpck .dpprog b{display:inline-block;background:var(--gold-soft);color:var(--gold-ink);border-radius:999px;padding:1px 10px;font-size:12px}.dpck .dpprog.ok b{background:#dff5e8;color:#1f8a4c}
+.dpck-r{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface-2);font-size:14px}.dpck-r.mk{cursor:pointer}.dpck-r.mk:active{transform:scale(.99)}
+.dpck-r.ok{background:#eaf8f0;border-color:#bfe8d0}.dpck-r.ok .dpck-t{color:#17703d;font-weight:700}.dpck-b{font-size:19px;line-height:1;flex:none}.dpck-t{flex:1;min-width:0}.dpck-r small{color:var(--muted);font-size:11.5px;flex:none}
+:root[data-theme=dark] .dpck-r.ok{background:#12301f;border-color:#1f5a38}:root[data-theme=dark] .dpck-r.ok .dpck-t{color:#6fdca0}
 </style>
 </head>
 <body>
@@ -2091,7 +2095,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261207-233000';
+const BUILD = '20261207-234000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -6043,8 +6047,9 @@ function dpStHtml(n, r) {
   const got = {}; (r ? r.ev : []).forEach(e => got[nkey(e.s)] = e);
   const extra = (r ? r.ev : []).filter(e => !n.st.some(s => nkey(s.n) === nkey(e.s)));
   const can = !!r && dpCan(n.d.id), dn = n.st.filter(s => got[nkey(s.n)]).length, tot = n.st.length;
-  const at = s => can ? ` data-act="dp-mark" data-c="${esc(r.c)}" data-k="${esc(n.k)}" data-s="${esc(s)}" role="button" style="cursor:pointer"` : '';
-  return `<div class="inctr">${tot ? `<span class="dpprog ${dn === tot ? 'ok' : ''}"><b class="num">${dn} من ${tot}</b></span>` : ''}${n.st.map(s => { const e = got[nkey(s.n)]; return `<span class="${e ? 'ok' : ''}${can ? ' mk' : ''}"${at(s.n)}>${e ? '✅' : '○'} ${esc(s.n)}${e ? ` <small class="num">${esc(dShort(e.d))}${e.u ? ' · ' + esc(bareName(hrName(e.u))) : ''}</small>` : ''}</span>`; }).join('')}${extra.map(e => `<span class="ok">✅ ${esc(e.s)} <small class="num">${esc(dShort(e.d))}</small></span>`).join('')}</div>${can && n.st.length && !(r.done) ? '<div class="small muted no-print" style="margin-top:2px">دوسي على المرحلة عشان تعلّميها خلصت (أو ترجّعيها).</div>' : ''}`;
+  const at = s => can ? ` data-act="dp-mark" data-c="${esc(r.c)}" data-k="${esc(n.k)}" data-s="${esc(s)}" role="button"` : '';
+  const row = (s, e, mk) => `<div class="dpck-r ${e ? 'ok' : ''}${mk ? ' mk' : ''}"${mk ? at(s) : ''}><span class="dpck-b">${e ? '✅' : '⬜'}</span><span class="dpck-t">${esc(s)}</span>${e ? `<small class="num">${esc(dShort(e.d))}${e.u ? ' · ' + esc(bareName(hrName(e.u))) : ''}</small>` : ''}</div>`;
+  return `<div class="dpck">${tot ? `<div class="dpprog ${dn === tot ? 'ok' : ''}"><b class="num">${dn} من ${tot}</b></div>` : ''}${n.st.map(s => row(s.n, got[nkey(s.n)], can)).join('')}${extra.map(e => row(e.s, e, false)).join('')}</div>${can && n.st.length && !(r.done) ? '<div class="small muted no-print" style="margin-top:2px">دوسي على المرحلة عشان تعلّميها خلصت (أو ترجّعيها).</div>' : ''}`;
 }
 /* بعد حفظ حركة في اليومية: تسجيل العميل في القسم + حافز معلّق للمرحلة */
 function dpAfterSave(saved) {
@@ -7759,7 +7764,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-233000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261207-234000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
