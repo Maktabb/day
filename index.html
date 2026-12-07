@@ -1491,6 +1491,7 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .dpck-r{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface-2);font-size:14px}.dpck-r.mk{cursor:pointer}.dpck-r.mk:active{transform:scale(.99)}
 .dpck-r.ok{background:#eaf8f0;border-color:#bfe8d0}.dpck-r.ok .dpck-t{color:#17703d;font-weight:700}.dpck-b{font-size:19px;line-height:1;flex:none}.dpck-t{flex:1;min-width:0}.dpck-r small{color:var(--muted);font-size:11.5px;flex:none}
 :root[data-theme=dark] .dpck-r.ok{background:#12301f;border-color:#1f5a38}:root[data-theme=dark] .dpck-r.ok .dpck-t{color:#6fdca0}
+.cs-i{background:var(--surface);color:var(--ink);border:1.5px solid var(--navy-3,#3556c0)}.cs-i.on{background:var(--navy-3,#3556c0);color:#fff}
 </style>
 </head>
 <body>
@@ -2095,7 +2096,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-000500';
+const BUILD = '20261208-002000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4241,6 +4242,49 @@ function prepSection() {
   return `<div class="card prep" style="margin-top:10px"><div class="row" style="padding:12px 14px 4px"><b>🔍 تجهيز للتحصيل</b><span class="sp"></span><span class="small muted">${L.length} عميل — راجع حسابهم وبعدين انقلهم للتحصيل</span></div>
     ${L.map(x => { const b = cliStat(x.c).bal || 0; return `<div class="lrow" style="cursor:default;gap:8px"><a class="grow" href="#client/${esc(x.c)}"><b>${esc(clientName(x.c))}</b><div class="small muted">اتضاف ${esc(dA(x.at || ''))}${x.by ? ' · ' + esc(bareName(hrName(x.by))) : ''}</div></a><b class="num ${b < 0 ? 'neg' : ''}">${fmt(b)}</b>${rb('prep-go', '💰', 'نقله للتحصيل', { at: `data-id="${esc(x.c)}"`, cls: 'ok' })}${rb('prep-del', '✕', 'شيله من التجهيز', { at: `data-id="${esc(x.c)}"`, cls: 'x' })}</div>`; }).join('')}</div>`;
 }
+/* ====== فواتير العملاء: تتعمل من حركات معلَّمة في الحساب (زرار I) وتظهر في التحصيل ====== */
+const IV = { all: false };
+function ivDoc(x) { const old = CST.sel; CST.sel = new Set(x.ids || []); try { return docBuild(resCid(x.c), 'inv', { num: x.dn, open: !!x.op, note: x.n || '' }); } finally { CST.sel = old; } }
+function invForm(cid) {
+  const c = D.clients[cid]; if (!c || !isPriv()) return;
+  let open = false; const seq = () => (+docSeq().inv || 0) + 1; let auto = docNum('inv', seq());
+  const D0 = () => docData(cid, open);
+  const m = modal(`<h3>🧾 فاتورة — ${esc(c.name)}</h3><div class="small muted" id="iv-sum"></div>
+    <div style="margin-top:8px">${fld('الرصيد القديم المرحّل', `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="iv-o"> إظهاره في الفاتورة وحسابه ضمن الإجمالي</label>`)}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${fld('رقم الفاتورة', `<input id="iv-n" class="inp ltr" value="${esc(auto)}">`)}${fld('آخر موعد للسداد (اختياري)', `<input id="iv-d" type="date" class="inp">`)}</div>
+    ${fld('ملاحظة (اختياري)', `<input id="iv-t" class="inp">`)}
+    ${fld('تحصيلها (مسؤول)', `<select id="iv-w" class="inp"><option value="">بدون تكليف</option>${liveUsers().filter(u => +u.active !== 0).map(u => `<option value="${u.id}">${esc(bareName(u.name))}</option>`).join('')}</select>`)}
+    <div class="acts"><button class="btn pri" id="iv-p">${icon('print', 17)} طباعة / PDF</button><button class="btn" id="iv-wa">واتساب</button><button class="btn" id="iv-s">💾 حفظ في الفواتير</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const paint = () => { const d = D0(); m.querySelector('#iv-sum').innerHTML = `${d.rows.length} حركة · عليه <b class="num">${fmt(d.dr)}</b> · له <b class="num">${fmt(d.cr)}</b> · المستحق <b class="num neg">${fmt(d.net < -0.004 ? r2(-d.net) : d.dr)}</b>`; };
+  m.querySelector('#iv-o').onchange = e => { open = e.target.checked; paint(); };
+  const save = () => {
+    const d = D0(); if (!d.rows.length) { toast('مفيش حركات معلَّمة', 'err'); return null; }
+    const num = m.querySelector('#iv-n').value.trim() || auto, due = m.querySelector('#iv-d').value, nt = m.querySelector('#iv-t').value.trim();
+    const note = nt + (due ? (nt ? ' — ' : '') + 'آخر موعد للسداد: ' + dF(due) : '');
+    const id = uid('IV'), x = { id, c: resCid(cid), dn: num, a: d.net < -0.004 ? r2(-d.net) : r2(d.dr), ids: [...CST.sel].slice(0, 300), op: open ? 1 : 0, n: note, due, w: m.querySelector('#iv-w').value, d: today(), by: ME.id, at: nowIso(), paid: 0 };
+    hrPut({ ['hr_iv_' + id]: x }); if (num === auto) docBump('inv');
+    return x;
+  };
+  const fin = () => { CST.selOn = false; CST.sel = new Set(); CST.inv = false; };
+  m.querySelector('#iv-p').onclick = () => { const x = save(); if (!x) return; closeModal(); printDoc(ivDoc(x)); fin(); render(); };
+  m.querySelector('#iv-wa').onclick = () => { const x = save(); if (!x) return; closeModal(); sendPdf(c.phone, ivDoc(x)); fin(); render(); };
+  m.querySelector('#iv-s').onclick = () => { const x = save(); if (!x) return; closeModal(); toast('اتحفظت في «الفواتير» بالتحصيل'); fin(); render(); };
+  paint();
+}
+function ivSection() {
+  const td = today(), pv = isPriv(), all = hrAll('iv_').filter(x => D.clients[resCid(x.c)] && (pv || (x.w && ME && x.w === ME.id)));
+  if (!all.length) return '';
+  const due = all.filter(x => !x.paid).sort((a, b) => String(a.due || a.d).localeCompare(String(b.due || b.d))), paid = all.filter(x => x.paid).sort((a, b) => String(b.pd || '').localeCompare(String(a.pd || '')));
+  const tot = r2(due.reduce((n, x) => n + (+x.a || 0), 0)), L = IV.all ? due.concat(paid) : due;
+  const row = x => { const c = D.clients[resCid(x.c)], late = !x.paid && x.due && x.due < td, bal = ((calc().cli || {})[resCid(x.c)] || {}).bal;
+    return `<div class="card co-c${late ? ' late' : ''}${x.paid ? ' cdone' : ''}"><div class="co-top">${pv ? `<a class="co-n" href="#client/${esc(c.id)}">${esc(c.name)}</a>` : `<span class="co-n">${esc(c.name)}</span>`}<div class="co-amt"><small>فاتورة ${esc(x.dn || '')}</small><b class="${x.paid ? 'pos' : 'neg'}">${fmt(+x.a || 0)}</b></div></div>
+      <div class="co-meta"><span>🗓️ ${esc(dShort(x.d))}</span>${x.due ? `<span class="${late ? 'neg' : ''}">⏳ سداد ${esc(dShort(x.due))}</span>` : ''}${x.w ? `<span class="co-w">👤 ${esc(bareName(hrName(x.w)))}</span>` : ''}<span>${(x.ids || []).length} حركة</span>${bal != null && !x.paid ? `<span>رصيد العميل الحالي: <b class="num ${bal < -0.004 ? 'neg' : 'pos'}">${fmt(Math.abs(bal))}${bal < -0.004 ? ' عليه' : ' له'}</b></span>` : ''}${x.paid ? `<span class="dlp ok">✅ اتسددت ${esc(dShort(x.pd || ''))}</span>` : ''}</div>
+      ${x.n ? `<div class="co-note">📝 ${esc(x.n)}</div>` : ''}
+      <div class="rbs no-print">${rb('iv-print', icon('print', 18), 'طباعة الفاتورة', { at: `data-id="${esc(x.id)}"`, cls: 'pdf' })}${c.phone ? rb('iv-wa', icon('chat', 18), 'إرسال واتساب', { at: `data-id="${esc(x.id)}"`, cls: 'wa' }) : ''}${c.phone ? rb('', icon('phone', 18), 'اتصال', { href: 'tel:' + esc(c.phone), cls: 'call' }) : ''}${rb('iv-paid', x.paid ? '↩️' : icon('check', 20, 2.6), x.paid ? 'رجّعها مستحقة' : 'اتسددت', { at: `data-id="${esc(x.id)}"`, cls: x.paid ? '' : 'ok' })}${pv ? rb('iv-del', '✕', 'حذف الفاتورة', { at: `data-id="${esc(x.id)}"`, cls: 'x' }) : ''}</div></div>`; };
+  return `<h2 class="sec" style="margin-top:16px">🧾 الفواتير المستحقة <small class="muted">${due.length} فاتورة · ${fmt(tot)} ج</small></h2>
+    ${paid.length ? `<div class="tk-who"><button class="chip ${IV.all ? 'on' : ''}" data-act="iv-all">${IV.all ? '☑' : '☐'} إظهار المتسددة <small>${paid.length}</small></button></div>` : ''}
+    ${L.length ? L.map(row).join('') : '<div class="card pad empty">مفيش فواتير مستحقة 🎉</div>'}`;
+}
 function vCollect(r, el) {
   apMigrate();
   const rowsAll = collRows(), td = today();
@@ -4286,6 +4330,7 @@ function vCollect(r, el) {
           ${pv ? rb('coll-del', '✕', 'إغلاق — شيليه من التحصيل', { at: `data-id="${c.id}"`, cls: 'x' }) : ''}
           ${pv ? rb('co-more', '⋯', 'تعديل / حالة الشغل / موعد', { at: `data-id="${c.id}"`, cls: 'more' }) : ''}</div></div>`; }).join('')
     : `<div class="card pad empty" style="margin-top:12px">لسه ماحدّدتيش عملاء للتحصيل. اضغط «إضافة عميل»، أو افتح أي عميل واضغط «علّم للتحصيل».</div>`}
+    ${ivSection()}
     ${isPriv() && canTab('tax') ? taxSection() : ''}
     <p class="small muted" style="margin-top:12px">المبلغ المعروض هو رصيد العميل الحالي (المستحق عليه) ويتحدّث تلقائيًا مع كل دفعة تسجّلينها. العميل اللي رصيده مسدَّد يفضل في القائمة لحد ما تشيله.</p>`;
 }
@@ -4858,9 +4903,9 @@ function stBar(c, st, filtered) {
       <span class="grow"></span>
       ${filtered ? `<button class="btn sm ghost" data-act="cs-clear">مسح الفلتر</button>` : ''}
       <div class="cs-ord" title="ترتيب العرض والطباعة"><button class="${CST.ord === 'asc' ? 'on' : ''}" data-act="cs-ord2" data-k="asc" aria-label="الأقدم أولًا" title="الأقدم أولًا">↑</button><button class="${CST.ord === 'desc' ? 'on' : ''}" data-act="cs-ord2" data-k="desc" aria-label="الأحدث أولًا" title="الأحدث أولًا">↓</button></div>
-      <button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة PDF">P</button></div>
+      <button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة كشف الحساب PDF">P</button>${isPriv() ? `<button class="btn cs-p cs-i ${CST.inv ? 'on' : ''}" data-act="inv-start" aria-label="إصدار فاتورة" title="إصدار فاتورة من حركات تعلّم عليها">I</button>` : ''}</div>
     <div class="row cs-tg"><span class="small muted">إظهار:</span><button class="chip ${CST.src ? 'on' : ''}" data-act="cs-tg" data-k="src" title="مين صرف / من أي خزينة — على الشاشة والطباعة">${CST.src ? '☑' : '☐'} المصدر</button><button class="chip ${CST.typ ? 'on' : ''}" data-act="cs-tg" data-k="typ" title="رسوم بإيصال / مصروف مباشر / وارد... — على الشاشة والطباعة">${CST.typ ? '☑' : '☐'} نوع الحركة</button><button class="chip ${CST.sjs ? 'on' : ''}" data-act="cs-tg" data-k="sjs" title="رسوم مستخرج السجل وأتعابه في سطرين منفصلين بدل سطر واحد — على الشاشة والطباعة والإرسال">${CST.sjs ? '☑' : '☐'} فصل رسوم وأتعاب المستخرج</button>${isPriv() ? `<span class="grow"></span><button class="chip ${CST.selOn ? 'on' : ''}" data-act="sel-toggle" title="حدّد حركات معينة وأصدر منها فاتورة أو مطالبة أو كشف جزئي أو إيصال">${CST.selOn ? '☑' : '☐'} تحديد حركات</button>` : ''}</div>
-    ${CST.selOn ? `<div class="row cs-sel small" style="gap:8px;margin-top:6px;align-items:center"><span class="muted">دوس على الحركات اللي عايزاها في المستند.</span><span class="grow"></span><button class="btn sm ghost" data-act="sel-all">تحديد الكل</button><button class="btn sm ghost" data-act="sel-clear">مسح</button></div>` : ''}
+    ${CST.selOn ? `<div class="row cs-sel small" style="gap:8px;margin-top:6px;align-items:center"><span class="muted">${CST.inv ? 'علّم الحركات اللي عايز تعمل لها فاتورة، وبعدين دوس «إصدار فاتورة».' : 'دوس على الحركات اللي عايزها في المستند.'}</span><span class="grow"></span><button class="btn sm ghost" data-act="sel-all">تحديد الكل</button><button class="btn sm ghost" data-act="sel-clear">مسح</button></div>` : ''}
   </div>`;
 }
 const stDt = d => dF(d);
@@ -4934,7 +4979,7 @@ function vClient(r, el) {
   const openR = openRow ? `<tr class="st-open"><td class="c">—</td><td class="num">${esc(CST.from)}</td><td><b>رصيد ما قبل الفترة</b></td><td class="src"></td><td class="n">${openBal < 0 ? fmt(-openBal) : '<span class="z">—</span>'}</td><td class="n">${openBal > 0 ? fmt(openBal) : '<span class="z">—</span>'}</td><td class="n"><b class="${openBal < 0 ? 'neg' : ''}">${fmt(openBal)}</b></td>${isPriv() ? '<td class="no-print"></td>' : ''}</tr>` : '';
   const rowsM = stMerge(rows), rowsXM = stMerge(rowsX);
   CST.vis = rowsXM.filter(x => !x.x).flatMap(x => x.mg ? [x.t.id, 'SJF-' + x.t.id] : [x.t.id]);
-  const selRows = CST.selOn ? stAll.filter(x => CST.sel.has(x.t.id) && !x.x) : [], selBar = CST.selOn && isPriv() ? `<div class="sel-bar no-print"><div class="grow"><b>${selRows.length}</b> محددة${selRows.length ? ` · عليه <b class="num">${fmt(r2(selRows.reduce((a, x) => a + x.dr, 0)))}</b> · له <b class="num">${fmt(r2(selRows.reduce((a, x) => a + x.cr, 0)))}</b>` : ''}</div><button class="btn sm" data-act="sel-fee" data-id="${c.id}">＋ أتعاب</button><button class="btn sm pri" data-act="sel-doc" data-id="${c.id}" ${selRows.length ? '' : 'disabled'}>📄 إصدار مستند</button><button class="btn sm ghost" data-act="sel-toggle" aria-label="إنهاء">✕</button></div>` : '';
+  const selRows = CST.selOn ? stAll.filter(x => CST.sel.has(x.t.id) && !x.x) : [], selBar = CST.selOn && isPriv() ? `<div class="sel-bar no-print"><div class="grow"><b>${selRows.length}</b> محددة${selRows.length ? ` · عليه <b class="num">${fmt(r2(selRows.reduce((a, x) => a + x.dr, 0)))}</b> · له <b class="num">${fmt(r2(selRows.reduce((a, x) => a + x.cr, 0)))}</b>` : ''}</div><button class="btn sm" data-act="sel-fee" data-id="${c.id}">＋ أتعاب</button><button class="btn sm pri" data-act="${CST.inv ? 'sel-inv' : 'sel-doc'}" data-id="${c.id}" ${selRows.length ? '' : 'disabled'}>${CST.inv ? '🧾 إصدار فاتورة' : '📄 إصدار مستند'}</button><button class="btn sm ghost" data-act="sel-toggle" aria-label="إنهاء">✕</button></div>` : '';
   const rowH = ({ t, cr, dr, bal, mg }, i) => `<tr data-act="tx" data-id="${t.id}" style="cursor:pointer"><td class="c">${i + 1}</td><td class="num">${dF(t.date)}</td>
         <td><span class="stk">${esc((TYPES[t.type] || {}).s || '')}</span> ${esc(t.category || t.description || '')}${mg ? `<div class="st-mg"><div>رسوم: <b class="num">${fmt(mg.g)}</b></div><div>أتعاب: <b class="num">${fmt(mg.f)}</b></div><div class="t">إجمالي: <b class="num">${fmt(mg.g + mg.f)}</b></div></div>` : ''}${t.type === 'TAXC' ? ` — <b class="num">${fmt(+t.amount || 0)}</b> <span class="small muted">(مطالبة للمتابعة — لا تؤثر على الرصيد)</span>` : ''}${t.receiptNo ? ` <span class="small muted">إيصال ${esc(t.receiptNo)}</span>` : ''}${(d => d && d !== t.category ? `<div class="small muted">${esc(d)}</div>` : '')(t.category ? stDesc(t, c) : '')}</td>
         <td class="small src">${esc(accName(t.fromAcc || t.toAcc).replace('عهدة ', ''))}</td>
@@ -7792,7 +7837,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-000500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-002000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9298,6 +9343,13 @@ Object.assign(ACT, {
   'dp-new': () => dpEdit(''), 'dp-edit': el => dpEdit(el.dataset.id), 'dp-add': el => dpMemForm(el.dataset.id), 'dp-cadd': el => dpCliAdd(el.dataset.c),
   'dp-b': el => { DPV.b = el.dataset.v; render(); }, 'dp-s': el => { DPV.s = el.dataset.v; render(); }, 'dp-wk': el => { DPV.wk = +el.dataset.d ? DPV.wk + +el.dataset.d : 0; render(); },
   'dp-m': el => { const n = dpNode(el.dataset.k); dpEnsure(el.dataset.c, el.dataset.k); dpMemForm(n.d.id, el.dataset.c, el.dataset.k); },
+  'inv-start': () => { CST.selOn = true; CST.inv = true; if (!CST.sel) CST.sel = new Set(); stRe(); toast('علّم الحركات اللي عايز تعمل لها فاتورة'); },
+  'sel-inv': el => invForm(el.dataset.id),
+  'iv-print': el => { const x = hrAll('iv_').find(q => q.id === el.dataset.id); if (x) printDoc(ivDoc(x)); },
+  'iv-wa': el => { const x = hrAll('iv_').find(q => q.id === el.dataset.id); if (!x) return; const c = D.clients[resCid(x.c)]; if (!c || !c.phone) return toast('العميل ملوش رقم موبايل', 'err'); sendPdf(c.phone, ivDoc(x)); },
+  'iv-paid': async el => { const x = hrAll('iv_').find(q => q.id === el.dataset.id); if (!x) return; const o = { ...x }; delete o._k; if (x.paid) { o.paid = 0; o.pd = ''; } else { if (!(await ask('تعليم الفاتورة ' + (x.dn || '') + ' إنها اتسددت؟'))) return; o.paid = 1; o.pd = today(); o.pb = ME.id; } hrPut({ ['hr_iv_' + x.id]: o }); toast(o.paid ? 'اتعلّمت متسددة ✅' : 'رجعت مستحقة'); render(); },
+  'iv-del': async el => { const x = hrAll('iv_').find(q => q.id === el.dataset.id); if (!x || !isPriv()) return; if (!(await ask('حذف الفاتورة ' + (x.dn || '') + ' من الفواتير؟ (الحركات مش هتتأثر)', 'حذف', true))) return; const o = { ...x }; delete o._k; o.del = 1; hrPut({ ['hr_iv_' + x.id]: o }); toast('اتحذفت'); render(); },
+  'iv-all': () => { IV.all = !IV.all; render(); },
   'dp-mark': async el => {
     const c = el.dataset.c, k = el.dataset.k, st = el.dataset.s, n = dpNode(k); if (!n || !dpCan(n.d.id)) return;
     const e = dpEvents().find(x => x.c === c && x.k === k && nkey(x.s) === nkey(st));
@@ -10017,7 +10069,7 @@ Object.assign(ACT, {
   'tk-arch-view': () => { LS.set('tkArchOn', LS.get('tkArchOn', 0) ? 0 : 1); stRe(); },
   'tk-unarch': el => { const st = tkArchSet(); st.delete(el.dataset.id); tkArchSave(st); toast('اترجعت'); stRe(); },
   'tk-sys': () => { LS.set('tkSys', LS.get('tkSys', 0) ? 0 : 1); stRe(); },
-  'sel-toggle': () => { CST.selOn = !CST.selOn; if (!CST.selOn) CST.sel = new Set(); stRe(); },
+  'sel-toggle': () => { CST.selOn = !CST.selOn; if (!CST.selOn) { CST.sel = new Set(); CST.inv = false; } stRe(); },
   'st-pick': el => { const ids = String(el.dataset.id).split(','), on = !CST.sel.has(ids[0]); ids.forEach(i => on ? CST.sel.add(i) : CST.sel.delete(i)); stRe(); },
   'sel-all': () => { CST.vis.forEach(i => CST.sel.add(i)); stRe(); },
   'sel-clear': () => { CST.sel = new Set(); stRe(); },
