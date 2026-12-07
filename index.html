@@ -1662,7 +1662,7 @@ const TYPES = {
   OP_EXP: { em: '🚗', n: 'مصروف مباشر', s: 'مصروف مباشر', d: -1, c: '#c2571a', ic: 'route', hint: 'مصروف على ملف العميل بدون إيصال: انتقالات وتصوير وغيرها', client: 1, lines: 1, list: 'opExp' },
   OFFICE_EXP: { em: '🏢', n: 'مصروف عمومي', s: 'مصروف عمومي', d: -1, c: '#9b2c2c', ic: 'building', hint: 'مصروفات تشغيل المكتب', lines: 1, list: 'officeExp' },
   IN_OWNER: { em: '👤', n: 'وارد من الأستاذ محمود', s: 'وارد من أ. محمود', d: 1, c: '#0e7490', ic: 'bank', hint: 'مبلغ استلمته من الأستاذ محمود' },
-  PERSONAL: { em: '🛍️', n: 'مصروف شخصي', s: 'مصروف شخصي', d: -1, c: '#7c3aed', ic: 'out', hint: 'مصروف شخصي للأستاذ محمود — لا يدخل في مصروفات المكتب' },
+  PERSONAL: { em: '🛍️', n: 'مسحوبات شخصية', s: 'مسحوبات شخصية', d: -1, c: '#7c3aed', ic: 'out', hint: 'مصروف شخصي للأستاذ محمود — لا يدخل في مصروفات المكتب' },
   OUT_OWNER: { em: '💸', n: 'مسحوبات الإدارة', s: 'مسحوبات', d: -1, c: '#6b3fa0', ic: 'out', hint: 'مبالغ مسحوبة لصالح أ. محمود' },
   CLIENT_REFUND: { em: '↩️', n: 'رد مبلغ لعميل', s: 'رد لعميل', d: -1, c: '#be185d', ic: 'undo', hint: 'إرجاع جزء من مدفوعات العميل', client: 1 },
   FEE: { em: '💼', n: 'أتعاب مستحقة', s: 'أتعاب', d: 0, c: '#0f766e', ic: 'chart', hint: 'أتعاب المكتب المتفق عليها للعميل — تُسجَّل على حسابه ولا تحرّك الخزينة', client: 1 },
@@ -1698,7 +1698,7 @@ const normUser = u => ({ ...u, role: normRole(u.role), code: String(u.code), act
 const PAY_BANK = 'فيزا / إنستاباي / تحويل بنكي', PAY_WAL = 'محفظة كاش (فودافون)', PAY_LIST = ['نقدي', PAY_BANK, PAY_WAL];
 const payNorm = m => { m = String(m || '').trim(); if (!m) return ''; if (PAY_LIST.includes(m)) return m; if (/فيزا|visa|انستا|إنستا|insta|تحويل|بنك|شيك/i.test(m)) return PAY_BANK; if (/كاش|فودافون|اتصالات|محفظ/.test(m)) return PAY_WAL; return /نقد/.test(m) ? 'نقدي' : m; };
 const LIST_NAMES = { govFees: 'أنواع الرسوم الحكومية', opExp: 'بنود مصروفات العملية', officeExp: 'بنود المصروفات العمومية',
-  feeKinds: 'أنواع الأتعاب', taxKinds: 'أنواع مطالبات الضرائب', taskCats: 'تصنيفات المهام', places: 'أماكن الخدمة', services: 'أنواع الخدمات', stages: 'مراحل ملف العميل' };
+  feeKinds: 'أنواع الأتعاب', taxKinds: 'أنواع مطالبات الضرائب', persKinds: 'تصنيفات المسحوبات الشخصية', taskCats: 'تصنيفات المهام', places: 'أماكن الخدمة', services: 'أنواع الخدمات', stages: 'مراحل ملف العميل' };
 
 /* ====== التخزين المحلي ====== */
 const LS = {
@@ -1900,7 +1900,7 @@ const isFull = () => ME && ME.role === 'full';           // إدارة الفر�
 const liveUsers = () => D.users.filter(u => !+u.deleted);
 const activeFull = () => liveUsers().filter(u => u.role === 'full' && +u.active !== 0);
 const myAcc = () => ME ? ME.account : '';
-const LIST_DEF = { crmInc: ['أشخاص اعتبارية (شركات)', 'أشخاص طبيعيين — نشاط تجاري وصناعي', 'أشخاص طبيعيين — مهن حرة', 'مشروعات صغيرة (نظام مبسط)'], taskCats: ['تأسيس', 'تعديل', 'فواتير إلكترونية', 'ضرائب', 'تأمينات', 'علامات تجارية', 'سجل تجاري', 'بطاقة ضريبية', 'أخرى'], taxKinds: ['ضريبة دخل', 'قيمة مضافة', 'مساهمة تكافلية', 'أخرى'], feeKinds: ['أتعاب تأسيس', 'أتعاب تعديل', 'أتعاب ضرائب'] };
+const LIST_DEF = { persKinds: ['مسحوبات شخصية'], crmInc: ['أشخاص اعتبارية (شركات)', 'أشخاص طبيعيين — نشاط تجاري وصناعي', 'أشخاص طبيعيين — مهن حرة', 'مشروعات صغيرة (نظام مبسط)'], taskCats: ['تأسيس', 'تعديل', 'فواتير إلكترونية', 'ضرائب', 'تأمينات', 'علامات تجارية', 'سجل تجاري', 'بطاقة ضريبية', 'أخرى'], taxKinds: ['ضريبة دخل', 'قيمة مضافة', 'مساهمة تكافلية', 'أخرى'], feeKinds: ['أتعاب تأسيس', 'أتعاب تعديل', 'أتعاب ضرائب'] };
 const list = n => (D.lists && D.lists[n] && D.lists[n].length) ? D.lists[n] : (LIST_DEF[n] || []);
 const activeClients = () => Object.values(D.clients).filter(c => +c.active !== 0);
 
@@ -1965,7 +1965,7 @@ const listTx = () => {
   if (_ltx && _ltxVer === VER && _ltxMe === me && _atxD === D.txs) return _ltx;
   const a = activeTx();
   const hidAcc = D.accounts.some(x => !accVisible(x)), noTax = !canTab('tax'), noFee = !isFull();
-  _ltx = (hidAcc || noTax || noFee) ? a.filter(t => (!hidAcc || !txHidden(t)) && taxSeen(t) && !(noFee && t.type === 'FEE')) : a; _ltxVer = VER; _ltxMe = me; return _ltx;
+  _ltx = (hidAcc || noTax || noFee) ? a.filter(t => (!hidAcc || !txHidden(t)) && taxSeen(t) && !(noFee && (t.type === 'FEE' || t.type === 'PERSONAL'))) : a; _ltxVer = VER; _ltxMe = me; return _ltx;
 };
 const pendTxs = () => activeTx().filter(isPend);
 const queueTxs = () => activeTx().filter(t => isQueue(t) && (isFull() || t.type !== 'FEE'));
@@ -2097,7 +2097,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-005500';
+const BUILD = '20261208-011000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3168,7 +3168,7 @@ function formFromTx(t) {
   const f = newForm(t.type);
   Object.assign(f, {
     editId: t.id, date: t.date, clientId: t.clientId || '', place: t.place || '', stage: t.stage || '', service: t.service || '',
-    feeKind: t.type === 'FEE' ? (t.category || '') : '', projectRef: t.projectRef || '', description: t.description || '', payMethod: payNorm(t.payMethod), fromAcc: t.fromAcc || '', toAcc: t.toAcc || '',
+    feeKind: t.type === 'FEE' ? (t.category || '') : '', persKind: t.type === 'PERSONAL' ? (t.category || '') : '', projectRef: t.projectRef || '', description: t.description || '', payMethod: payNorm(t.payMethod), fromAcc: t.fromAcc || '', toAcc: t.toAcc || '',
     stmt: t.stage !== TAX_OFF, amount: String(t.amount), receiptNo: t.receiptNo || '', openTarget: t.clientId && t.type === 'OPENING' ? 'client' : 'acc'
   });
   if (t.type === 'TRANSFER') { f.lines = [{ toAcc: t.toAcc, amount: String(t.amount) }]; f.mode = t.fromAcc === 'TRS' ? 'in' : 'out'; }
@@ -3282,6 +3282,8 @@ function formHTML() {
   if (t === 'TAXC') parts.push(fld('كشف حساب العميل', `<label class="row" style="gap:10px;cursor:pointer;font-weight:600"><input type="checkbox" style="width:22px;height:22px" data-act="f-tog" data-k="stmt" ${F.stmt ? 'checked' : ''}> تظهر هذه المطالبة في كشف حساب العميل</label><small class="help">لو ماعلّمتيش عليها تفضل في اليومية وفي متابعة التحصيل بس، من غير ما تظهر في كشف العميل.</small>`));
   if (t === 'OUT_OWNER' || t === 'PERSONAL') parts.push(fld('لصالح مين؟', `<input class="inp" data-f="place" list="dl-ppl" value="${esc(F.place)}" placeholder="اسم الشخص اللي اتسحب له"><datalist id="dl-ppl">${[...new Set(liveUsers().map(u => bareName(u.name)).concat(activeTx().filter(x => x.type === 'OUT_OWNER' || x.type === 'PERSONAL').map(x => x.place).filter(Boolean)))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="chips" style="margin-top:6px">${[bareName(ME.name)].concat(liveUsers().filter(u => u.role === 'full' && u.id !== ME.id).map(u => bareName(u.name))).map(n => `<button class="chip ${F.place === n ? 'on' : ''}" data-act="f-set" data-k="place" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`, { help: 'عشان تعرف كل واحد سحب كام — من الإعدادات ← HR ← المسحوبات الشخصية.' }));
+  if (t === 'PERSONAL') { const pk = list('persKinds').slice(); if (F.persKind && !pk.includes(F.persKind)) pk.push(F.persKind);
+    parts.push(fld('تصنيف المسحوبات الشخصية', chipsRow('persKind', pk, F.persKind, { more: `<button type="button" class="chip" data-act="pers-kind-add">${icon('plus', 14)} تصنيف جديد</button>` }), { help: 'تصنيفاتك الخاصة — بتظهر لصلاحيتك الكاملة بس' })); }
   if (t === 'FEE') { const fk = list('feeKinds').slice(); if (F.feeKind && !fk.includes(F.feeKind)) fk.push(F.feeKind);
     parts.push(fld('نوع الأتعاب', chipsRow('feeKind', fk, F.feeKind, { more: `<button type="button" class="chip" data-act="fee-kind-add">${icon('plus', 14)} نوع جديد</button>` }), { req: 1, help: 'بيظهر في كشف الحساب وتقرير الأتعاب حسب النوع' })); }
   // البيان
@@ -3533,6 +3535,7 @@ async function saveEntry(again) {
     if (t === 'FEE' && !F.feeKind) return bad('[data-act="fee-kind-add"]', 'اختار نوع الأتعاب');
     const row = { ...base, amount: a, payMethod: F.payMethod || '' };
     if (t === 'FEE') row.category = F.feeKind;
+    if (t === 'PERSONAL') row.category = F.persKind || 'مسحوبات شخصية';
     if (t === 'IN_CLIENT' || t === 'IN_OWNER') { if (!F.toAcc) return bad('[data-f="toAcc"]', 'حدد الحساب'); row.toAcc = F.toAcc; }
     if (t === 'IN_OWNER') {
       if (isFull() && !F.fromAcc) return bad('[data-f="fromAcc"]', 'حدد الخزينة التي سُحب منها المبلغ');
@@ -7535,7 +7538,7 @@ const ACT = {
   'acc-add': () => {
     if (!isFull()) return;
     const m = modal(`<h3>${icon('bank', 20)} خزينة / حساب بنكي جديد</h3><div class="form">
-      <div class="chips" style="margin-bottom:4px"><button class="chip" data-p="الخزينة الرئيسية - بنك مصر" data-o="1">${icon('plus', 14)} الخزينة الرئيسية - بنك مصر</button><button class="chip" data-p="خزينة أمانات العملاء" data-o="0">${icon('plus', 14)} خزينة أمانات العملاء</button></div>
+      <div class="chips" style="margin-bottom:4px"><button class="chip" data-p="خزنة بنك مصر $" data-o="1">＋ خزنة بنك مصر $</button><button class="chip" data-p="خزنة أبو ظبي الإسلامي مصري" data-o="1">＋ خزنة أبو ظبي الإسلامي مصري</button><button class="chip" data-p="خزنة أبو ظبي الإسلامي $" data-o="1">＋ خزنة أبو ظبي الإسلامي $</button><button class="chip" data-p="الخزينة الرئيسية - بنك مصر" data-o="1">${icon('plus', 14)} الخزينة الرئيسية - بنك مصر</button><button class="chip" data-p="خزينة أمانات العملاء" data-o="0">${icon('plus', 14)} خزينة أمانات العملاء</button></div>
       ${fld('اسم الخزينة', '<input id="na-n" class="inp">', { req: 1 })}
       <label class="row" style="gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="na-o" style="width:20px;height:20px"> <span>خزينة خاصة: تظهر لي فقط (${esc(ME.name)})</span></label>
       <p class="small muted" style="margin:0">الخزينة الخاصة وحركاتها لا تظهر لباقي الفريق داخل البرنامج. (البيانات نفسها محفوظة في الشيت، ومن يفتح الشيت مباشرة يراها.)</p></div>
@@ -7725,6 +7728,12 @@ const ACT = {
     if (c.length < 4) return toast('الكود لا يقل عن 4 أرقام/حروف', 'err');
     D.lists.delCodeH = [hashCode(c)]; queue('saveLists', { lists: { delCodeH: D.lists.delCodeH } }); changed(); toast('تم حفظ كود الحذف'); render();
   },
+  'pers-kind-add': () => {
+    const m = modal(`<h3>تصنيف مسحوبات شخصية جديد</h3><div class="fld"><label>اسم التصنيف</label><input id="pk-n" class="inp" placeholder="مثال: مصاريف البيت" autocomplete="off"></div>
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn pri" id="pk-ok">إضافة</button><button class="btn ghost" data-act="mclose">إلغاء</button></div>`);
+    const go = () => { const v = ($('#pk-n').value || '').trim(); if (!v) return; const L = list('persKinds').slice(); if (!L.includes(v)) L.push(v); D.lists = D.lists || {}; D.lists.persKinds = L; queue('saveLists', { lists: { persKinds: L } }); changed(); F.persKind = v; closeModal(); rerenderForm(); };
+    $('#pk-ok').onclick = go; $('#pk-n').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('#pk-n').focus(), 50);
+  },
   'fee-kind-add': () => {
     const m = modal(`<h3>نوع أتعاب جديد</h3><div class="fld"><label>اسم النوع</label><input id="fk-n" class="inp" placeholder="مثال: أتعاب محاسبة شهرية" autocomplete="off"></div>
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn pri" id="fk-ok">إضافة</button><button class="btn ghost" data-act="mclose">إلغاء</button></div>`);
@@ -7858,7 +7867,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-005500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-011000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
