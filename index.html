@@ -2097,7 +2097,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-020500';
+const BUILD = '20261208-071500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2521,7 +2521,7 @@ function pgBack(vw, r) {
 }
 /* سكاشن بتجمّع شاشات في شاشة واحدة بتابات */
 const GRP = { books: ['الخزينة والعهد واليومية', [['review', 'مراجعة الاعتماد'], ['accounts', 'الخزينة والعهد'], ['journal', 'اليومية']]],
-  cmatch: ['مراجعة ومطابقة العملاء', [['dups', 'مراجعة التكرار'], ['recon', 'المطابقة مع اليومية']]],
+  cmatch: ['مراجعة ومطابقة العملاء', [['dups', 'مراجعة التكرار'], ['recon', 'المطابقة مع اليومية'], ['cbpts', 'نقاط الحساب الجديد']]],
 };
 const grpOk = n => n === 'accounts' || n === 'journal' || n === 'review' ? isPriv() : n === 'dups' || n === 'reports' ? isPriv() && !isSup() : isFull();
 const grpOf = n => Object.keys(GRP).find(k => GRP[k][1].some(t => t[0] === n));
@@ -2540,11 +2540,12 @@ function render() {
   if (r.name === 'reports' || r.name === 'analytics') return go('office');
   if (r.name === 'taxes' || r.name === 'work') return go('home');
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
-    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, office: vOffice, tkrep: vTkRep, depts: vDepts, extq: vExtq, renew: vRenew, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
+    account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, cbpts: vCbPts, office: vOffice, tkrep: vTkRep, depts: vDepts, extq: vExtq, renew: vRenew, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
   if (((r.name === 'analytics' && !isFull()) || r.name === 'reports' || r.name === 'review' || r.name === 'dups' || r.name === 'clients' || r.name === 'client') && !isPriv()) return go('home');
   if ((r.name === 'collect' || r.name === 'deliver' || r.name === 'tasks') && !canTab(r.name)) return go('home');
   if (r.name === 'balq') return go('home');
+  if (r.name === 'cbpts' && !isFull()) return go('home');
   if (isSup() && (r.name === 'reports' || r.name === 'dups')) return go('home');
   const vw = $('#view');
   vw.innerHTML = '';
@@ -4073,6 +4074,10 @@ function vClients(r, el) {
 let _cbV = -1, _cbM = null;
 function cbAll() { if (_cbM && _cbV === VER) return _cbM; const o = {}; hrAll('cb_').forEach(r => { if (r.c && r.d) o[r.c] = r; }); _cbV = VER; return (_cbM = o); }
 const cbGet = id => cbAll()[resCid(id)] || null;
+/* فرق التسوية لكل نقطة: رصيد البرنامج قبل التاريخ مقابل الرصيد المرحَّل */
+const CBK = { '': '❔ لسه ما اتحددش', pl: '📊 تسوية فعلية — تدخل أرباح وخسائر الفترة', old: '🗂️ حساب قديم — فرق إدخال بيانات (مش ربح ولا خسارة)' };
+const cbBefore = (id, d) => { const L = clientStatement(id, false, true).filter(x => x.t.date < d); return L.length ? r2(L[L.length - 1].bal) : 0; };
+function cbRows() { return Object.values(cbAll()).filter(b => D.clients[b.c]).map(b => { const pre = cbBefore(b.c, b.d), bal = r2(+b.bal || 0); return { ...b, pre, bal, gain: r2(pre - bal) }; }).sort((a, b) => String(b.d).localeCompare(String(a.d))); }
 function cbOpen(id) {
   id = resCid(id); const c = D.clients[id]; if (!c || !isFull()) return;
   const cur = cbGet(id), d0 = cur ? cur.d : today();
@@ -4083,6 +4088,7 @@ function cbOpen(id) {
     ${fld('تاريخ بداية الحساب الجديد', `<input id="cb-d" type="date" class="inp" value="${esc(d0)}">`)}
     <div class="note warn" id="cb-s" style="margin:8px 0"></div>
     ${fld('الرصيد المرحَّل', `<div class="row" style="gap:8px"><select id="cb-k" class="inp" style="width:auto"><option value="-1" ${b0 < 0 ? 'selected' : ''}>عليه (مدين)</option><option value="1" ${b0 >= 0 ? 'selected' : ''}>له (دائن)</option></select><input id="cb-b" type="number" step="0.01" class="inp ltr grow" value="${Math.abs(b0)}"></div>`, { help: 'اكتب الرصيد اللي بيتراحل من الحساب القديم (من كشف المحاسب الذكي لو ده المعتمد). صفر = حساب جديد من الصفر.' })}
+    ${fld('نوع فرق التسوية', `<select id="cb-x" class="inp">${Object.entries(CBK).map(([k, l]) => `<option value="${k}" ${(cur ? cur.k || '' : '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`, { help: 'الفرق = الرصيد المرحَّل − رصيد البرنامج قبل التاريخ' })}
     ${fld('ملاحظة', `<input id="cb-n" class="inp" value="${esc(cur ? cur.n || '' : '')}" placeholder="مثال: تصفية الحساب القديم">`)}
     <div class="acts"><button class="btn pri" id="cb-ok">حفظ النقطة</button>${cur ? '<button class="btn danger" id="cb-del">إلغاء النقطة</button>' : ''}<button class="btn" data-act="mclose">إغلاق</button></div>`);
   const hint = () => { const d = m.querySelector('#cb-d').value, s = sug(d); m.querySelector('#cb-s').innerHTML = `رصيد البرنامج قبل ${esc(dF(d))}: <b class="num">${fmt(Math.abs(s))}</b> ${s < 0 ? 'عليه' : s > 0 ? 'له' : '(صفر)'} <button class="btn sm" id="cb-use" type="button">استخدامه</button>`; m.querySelector('#cb-use').onclick = () => { m.querySelector('#cb-k').value = s < 0 ? '-1' : '1'; m.querySelector('#cb-b').value = Math.abs(s); }; };
@@ -4090,7 +4096,7 @@ function cbOpen(id) {
   m.querySelector('#cb-ok').onclick = () => {
     const d = m.querySelector('#cb-d').value; if (!d) return toast('اختار التاريخ', 'err');
     const bal = r2((+m.querySelector('#cb-k').value) * Math.abs(+m.querySelector('#cb-b').value || 0));
-    hrPut({ ['hr_cb_' + id]: { c: id, d, bal, n: m.querySelector('#cb-n').value.trim(), by: ME.id, at: nowIso() } });
+    hrPut({ ['hr_cb_' + id]: { c: id, d, bal, b0: cbBefore(id, d), k: m.querySelector('#cb-x').value, n: m.querySelector('#cb-n').value.trim(), by: ME.id, at: nowIso() } });
     closeModal(); toast('اتحفظت النقطة — الكشف بيبدأ من ' + dF(d)); render();
   };
   const dl = m.querySelector('#cb-del'); if (dl) dl.onclick = async () => { if (!(await ask('إلغاء النقطة؟ الكشف هيرجع يعرض الحساب كله من الأول.'))) return; hrPut({ ['hr_cb_' + id]: { c: id, del: 1 } }); closeModal(); toast('اتلغت النقطة'); render(); };
@@ -5460,6 +5466,22 @@ function rcPick(k, id) {
   paint(); m.querySelector('#rp-q').addEventListener('input', paint);
   m.addEventListener('click', e => { const b = e.target.closest('[data-rp]'); if (!b) return; closeModal(); rcFix([{ k, t, c: b.dataset.rp }]); });
 }
+/* ====== نقاط الحساب الجديد: مين اتعمل له تسوية وفرقها راح فين ====== */
+const CBF = { k: 'all' };
+function vCbPts(r, el) {
+  const R = cbRows(), T = k => r2(R.filter(x => k === 'all' || (x.k || '') === k).reduce((n, x) => n + x.gain, 0));
+  const L = R.filter(x => CBF.k === 'all' || (x.k || '') === CBF.k);
+  const sg = v => `<b class="num ${v < -0.004 ? 'neg' : v > 0.004 ? 'pos' : ''}">${fmt(Math.abs(v))}</b> ${v < -0.004 ? 'خسارة' : v > 0.004 ? 'مكسب' : ''}`;
+  const bl = v => `<span class="num">${fmt(Math.abs(v))}</span> ${v < -0.004 ? 'عليه' : v > 0.004 ? 'له' : ''}`;
+  el.innerHTML = `<h1 class="pg">📍 نقاط الحساب الجديد <small>${R.length} عميل</small></h1>
+    <div class="note info">${icon('info', 18)}<div>العملاء اللي اتعمل لهم بداية حساب جديد. <b>الفرق</b> = رصيد البرنامج قبل النقطة − الرصيد المرحَّل: لو العميل اتسامح في جزء من اللي عليه يبقى خسارة على المكتب، ولو اتحمّل أكتر يبقى مكسب. حددي لكل عميل نوع الفرق.</div></div>
+    <div class="grid g3" style="margin-top:10px">${ofK('📊 تسويات تدخل أرباح وخسائر', Math.abs(T('pl')), { cls: T('pl') < 0 ? 'neg' : 'pos', s: (T('pl') < 0 ? 'خسارة' : 'مكسب') + ' · ' + R.filter(x => x.k === 'pl').length + ' عميل' })}${ofK('🗂️ فروق حساب قديم', Math.abs(T('old')), { s: R.filter(x => x.k === 'old').length + ' عميل' })}${ofK('❔ لسه ما اتحددش', Math.abs(T('')), { cls: R.some(x => !x.k) ? 'neg' : '', s: R.filter(x => !x.k).length + ' عميل' })}</div>
+    <div class="chips no-print" style="margin:10px 0">${[['all', 'الكل'], ['', '❔ ما اتحددش'], ['pl', '📊 أرباح وخسائر'], ['old', '🗂️ حساب قديم']].map(([k, l]) => `<button class="chip ${CBF.k === k ? 'on' : ''}" data-act="cbf" data-k="${k}">${l} <small>${k === 'all' ? R.length : R.filter(x => (x.k || '') === k).length}</small></button>`).join('')}</div>
+    <div class="card">${L.map(x => `<div class="lrow" style="align-items:flex-start"><div class="grow"><a href="#client/${esc(x.c)}"><b>${esc(clientName(x.c))}</b></a>
+      <div class="small muted">📍 من ${esc(dShort(x.d))} · قبلها في البرنامج ${bl(x.pre)} · المرحَّل ${bl(x.bal)}${x.n ? ' · ' + esc(x.n) : ''}${x.by ? ' · ' + esc(bareName(hrName(x.by))) : ''}</div>
+      <div class="small">الفرق: ${Math.abs(x.gain) > 0.004 ? sg(x.gain) : '<span class="muted">مفيش فرق</span>'}</div>
+      <div class="chips" style="margin-top:6px">${[['pl', '📊 أرباح وخسائر'], ['old', '🗂️ حساب قديم']].map(([k, l]) => `<button class="chip ${x.k === k ? 'on' : ''}" data-act="cbk" data-id="${esc(x.c)}" data-k="${k}">${l}</button>`).join('')}<button class="chip" data-act="cb-open" data-id="${esc(x.c)}">✏️ تعديل</button></div></div></div>`).join('') || '<div class="empty">مفيش عملاء هنا.</div>'}</div>`;
+}
 function vRecon(r, el) {
   if (!isFull()) return go('home');
   const pend = !DV.pairs.a;   // أول مرة: الأسماء المتشابهة بتتحسب بعد ما الصفحة تظهر
@@ -6056,6 +6078,8 @@ function vOffice(r, el) {
   <div class="grid g4">${ofK(revL, X.rev, { cls: 'pos', d: P ? ofD(X.rev, P.rev) : '' })}${ofK('🏢 مصروفات المكتب', X.exp, { cls: 'neg', d: P ? ofD(X.exp, P.exp, 1) : '' })}${ofK(win ? '✅ صافي المكسب' : '🔻 صافي الخسارة', Math.abs(X.net), { hl: 1, cls: win ? 'pos' : 'neg', d: P ? ofD(X.net, P.net) : '', s: 'هامش ' + ofPct(X.net, X.rev) })}${ofK('🏦 السيولة دلوقتي', S.cash, { s: `خزينة ${fmt(S.trs)} · عهد ${fmt(S.cus)}` })}</div>
   <div class="grid g4" style="margin-top:8px">${ofK('🤝 التحصيلات من العملاء', r2(X.col - X.ref), { d: P ? ofD(X.col - X.ref, P.col - P.ref) : '' })}${ofK('📥 لينا عند العملاء', S.recv, { cls: 'neg', s: R.owe.length + ' عميل' })}${ofK('📤 علينا للعملاء (مقدمات)', S.adv, { s: R.advs.length + ' عميل' })}${ofK('👥 عملاء اشتغلنا لهم', 0, { raw: `${X.nCli}`, s: X.nNew ? `منهم ${X.nNew} جداد` : '', d: P ? ofD(X.nCli, P.nCli) : '' })}</div>
 
+  ${(() => { const C = cbRows().filter(x => x.d >= R.f && x.d <= R.t), pl = C.filter(x => x.k === 'pl'), g = r2(pl.reduce((n, x) => n + x.gain, 0)), un = C.filter(x => !x.k).length; if (!C.length) return '';
+    return `<div class="card pad" style="margin-top:8px"><b>📍 تسويات حسابات العملاء في الفترة</b> <a class="small no-print" href="#cbpts">التفاصيل</a><div class="grid g3" style="margin-top:8px">${ofK('تسويات تدخل الأرباح والخسائر', Math.abs(g), { cls: g < 0 ? 'neg' : 'pos', s: (g < 0 ? 'خسارة' : 'مكسب') + ' · ' + pl.length + ' عميل' })}${ofK((X.net + g) >= 0 ? '✅ الصافي بعد التسويات' : '🔻 الصافي بعد التسويات', Math.abs(r2(X.net + g)), { hl: 1, cls: (X.net + g) >= 0 ? 'pos' : 'neg' })}${ofK('❔ تسويات لسه ما اتحددش نوعها', un, { raw: String(un), cls: un ? 'neg' : '', s: 'مش داخلة في الحساب' })}</div></div>`; })()}
   <h2 class="sec">٢. العملاء: اشتغلنا لهم بكام وكسبنا قد إيه</h2>
   <div class="card tblwrap"><table class="tbl sm"><thead><tr><th>العميل</th><th class="n">الأتعاب</th><th class="n">دفع</th><th class="n">اتصرف له</th><th class="n">تحمّلناه</th><th class="n">المكسب</th><th class="n">رصيده الآن</th></tr></thead><tbody>
     ${CLs.map(c => `<tr><td>${cn(c.id)}</td><td class="n">${c.fee ? fmt(c.fee) : '—'}</td><td class="n">${c.col ? fmt(c.col - c.ref) : '—'}</td><td class="n">${c.pass ? fmt(c.pass) : '—'}</td><td class="n ${c.abs ? 'neg' : ''}">${c.abs ? fmt(c.abs) : '—'}</td><td class="n ${c.prof < 0 ? 'neg' : 'pos'}"><b>${fmt(c.prof)}</b></td><td class="n ${c.bal < -0.004 ? 'neg' : ''}">${Math.abs(c.bal) > 0.004 ? (c.bal < 0 ? 'عليه ' + fmt(-c.bal) : 'له ' + fmt(c.bal)) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">مفيش حركات على عملاء في الفترة دي</td></tr>'}
@@ -7050,7 +7074,7 @@ function vSettings(r, el) {
   if (argK && secs[argK]) { el.innerHTML = `<div class="row" style="margin-bottom:6px"><a href="#settings" class="btn ghost sm"><span class="bkx">↩️</span> الإعدادات</a></div><h1 class="pg">${CATS.find(c => c[0] === argK)[1]}</h1>` + (argK === 'gen' ? secs.gen : secs[argK].replace(/<h2 class="sec">(القوائم|كود الحذف|كود التعديل)<\/h2>/, '')); if ((argK === 'gen' && secs.log || argK === 'log') && colOpen('slog', 0)) setTimeout(logLoad, 0); return; }
   el.innerHTML = `<h1 class="pg">الإعدادات</h1>${FAILED.length ? `<div class="note err" style="margin-bottom:10px">${icon('alert', 18)}<div>${FAILED.length} عملية لم تُحفظ على الشيت. <a href="#settings/conn">التفاصيل</a></div></div>` : ''}
     <div class="setcats">${CATS.map(([k, l, i, d]) => `<div class="setcat" data-act="go" data-h="settings/${k}">${appic(k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}
-    ${[...(isPriv() ? [['review', 'الخزينة والعهد واليومية', 'مراجعة الاعتماد · الخزينة والعهد · اليومية']] : []), ...(isFull() ? [['office', 'حسابات المكتب', 'المكسب والخسارة · العملاء · المصروفات · قائمة الدخل والمركز المالي']] : []), ...(canTab('formation') ? [['formation', 'مشاريع التأسيس', 'مشاريع تأسيس الشركات وأتعابها ومدفوعاتها']] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
+    ${[...(isPriv() ? [['review', 'الخزينة والعهد واليومية', 'مراجعة الاعتماد · الخزينة والعهد · اليومية']] : []), ...(isFull() ? [['office', 'حسابات المكتب', 'المكسب والخسارة · العملاء · المصروفات · قائمة الدخل والمركز المالي']] : []), ...(canTab('formation') ? [['formation', 'مشاريع التأسيس', 'مشاريع تأسيس الشركات وأتعابها ومدفوعاتها']] : []), ...(isFull() ? [['dups', 'مراجعة ومطابقة العملاء', 'مراجعة تكرار العملاء والمطابقة بين اليومية وحسابات العملاء ونقاط الحساب الجديد (التسويات)']] : [])].map(([k, l, d]) => `<div class="setcat" data-act="${k === 'ntlog' ? 'nt-log' : 'go'}" data-h="${k}">${appic(k === 'ntlog' ? 'review' : k, 44)}<div class="grow"><b>${l}</b><small>${d}</small></div>${icon('back', 16)}</div>`).join('')}</div>
     <div style="text-align:center;margin-top:18px">${canInstallUI() ? `<button class="btn pri sm" data-act="pwa-install" style="margin-inline-end:8px">${icon('download', 15)} تثبيت التطبيق على هذا الجهاز</button>` : ''}<button class="btn sm" data-act="app-update">${icon('sync', 15)} تحديث البرنامج لآخر نسخة</button>
     <p class="small muted" style="margin-top:8px">إصدار التطبيق ${APP_VER} · ${BUILD}</p></div>`;
 }
@@ -7405,6 +7429,8 @@ const ACT = {
   'cs-per': el => { CST.per = el.dataset.per; [CST.from, CST.to] = csPeriod(el.dataset.per); render(); },
   'cs-kind': el => { CST.kind = el.dataset.k; render(); },
   'pd-clients': () => { _pdClients && _pdClients(); },
+  'cbf': el => { CBF.k = el.dataset.k; render(); },
+  'cbk': el => { const b = cbGet(el.dataset.id); if (!b) return; const o = { ...b }; delete o._k; o.k = o.k === el.dataset.k ? '' : el.dataset.k; if (o.b0 == null) o.b0 = cbBefore(b.c, b.d); hrPut({ ['hr_cb_' + b.c]: o }); render(); },
   'cj-sk': el => { CJ.sk = el.value || 'bal'; if (!CJ.sort) CJ.sort = 'asc'; CJ.limit = 80; render(); },
   'cj-sort': el => { CJ.sort = CJ.sort === el.dataset.k ? '' : el.dataset.k; CJ.limit = 80; render(); },
   'pd-journal': () => printJournal(),
@@ -7885,7 +7911,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-020500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-071500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
