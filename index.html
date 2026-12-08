@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-110500';
+const BUILD = '20261208-112000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4373,7 +4373,7 @@ function vCollect(r, el) {
         <div class="rbs no-print">
           ${c.phone ? rb('', icon('phone', 18), 'اتصال بالعميل', { href: 'tel:' + esc(c.phone), cls: 'call' }) : ''}
           ${pv && c.phone ? rb('client-wa', icon('chat', 18), 'إرسال كشف الحساب واتساب', { at: `data-id="${c.id}"`, cls: 'wa' }) : ''}
-          ${pv ? rb('rem-open', '🔔', 'تذكير بالسداد (PDF للواتساب)', { at: `data-id="${c.id}"` }) : ''}
+          ${pv || (x.w && ME && wIds(x.w).includes(ME.id)) ? rb('rem-open', '🔔', 'تذكير بالسداد (PDF للواتساب)', { at: `data-id="${c.id}"` }) : ''}
           ${rb('co-log', '📝', 'ملاحظة الاتصال', { at: `data-id="${c.id}"` })}
           ${pv || (x.w && ME && wIds(x.w).includes(ME.id) && !x.cd) ? rb('coll-inv', '🧾', 'الفاتورة / المطالبة', { at: `data-id="${c.id}"` }) : ''}
           ${(st => rb('co-dl', '🛵', st.k === 'pend' ? 'التسليم: لسه ما اتسلمش' : st.k === 'done' ? 'التسليم: اتسلّم' : 'التسليم: حدد الحالة', { at: `data-id="${c.id}"`, dot: st.k === 'pend' ? 'w' : st.k === 'done' ? 'ok' : st.k === 'none' ? 'q' : '' }))(coDlSt(x))}
@@ -4733,7 +4733,7 @@ function collHomeCard(view) {
   const tx0 = taxRows().filter(x => !x.done);
   d.innerHTML = `<div class="row" style="padding:12px 14px 4px"><b>💰 التحصيل</b><span class="sp"></span><a href="#collect" class="small">كل التحصيل ←</a></div>
     ${rows.length ? `<div class="tks"><div class="tks-i"><b>${rows.length}</b><small>عملاء</small></div><div class="tks-i ${tot ? 'late' : ''}"><b>${fmt(tot)}</b><small>المتوقع تحصيله</small></div><div class="tks-i ${late ? 'late' : ''}"><b>${late}</b><small>متأخر</small></div></div>
-    ${open.slice(0, 4).map(q => `<a class="lrow" href="#client/${q.x.c}"><b class="grow">${esc(clientName(q.x.c))}</b><span class="num neg">${fmt(q.owe)}</span></a>`).join('')}${tx0.length ? `<a class="lrow" href="#collect"><b class="grow">🏛️ مطالبات ضرائب مفتوحة (${tx0.length})</b><span class="num neg">${fmt(r2(tx0.reduce((n, x) => n + (+x.t.amount || 0), 0)))}</span></a>` : ''}` : `<div class="small muted" style="padding:6px 14px 12px">لا يوجد عملاء في قائمة التحصيل.</div>`}`;
+    ${open.slice(0, 30).map(q => `<div class="lrow" style="gap:6px"><a class="grow" href="#client/${q.x.c}" style="min-width:0"><b>${esc(clientName(q.x.c))}</b>${q.x.d ? `<div class="small ${q.x.d < td ? 'neg' : 'muted'}">${q.x.d < td ? '⏰ متأخر من ' : '🗓️ '}${esc(dShort(q.x.d))}${q.lbl ? ' · ' + esc(q.lbl.replace(/^\S+\s/, '')) : ''}</div>` : q.lbl ? `<div class="small muted">${esc(q.lbl)}</div>` : ''}</a><span class="num neg">${fmt(q.owe)}</span>${rb('rem-open', '🔔', 'تذكير بالسداد', { at: `data-id="${q.x.c}"` })}</div>`).join('')}${open.length > 30 ? `<a class="lrow" href="#collect"><span class="small">+ ${open.length - 30} عميل تاني ← كل التحصيل</span></a>` : ''}${tx0.length ? `<a class="lrow" href="#collect"><b class="grow">🏛️ مطالبات ضرائب مفتوحة (${tx0.length})</b><span class="num neg">${fmt(r2(tx0.reduce((n, x) => n + (+x.t.amount || 0), 0)))}</span></a>` : ''}` : `<div class="small muted" style="padding:6px 14px 12px">لا يوجد عملاء في قائمة التحصيل.</div>`}`;
   (view.querySelector('.hops') || view).appendChild(d);
 }
 /* متابعة الأستاذة: تعارض بين التحصيل والتسليم واليومية */
@@ -7949,7 +7949,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-110500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-112000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10146,7 +10146,7 @@ function remDoc(cid, amt, o) {
   return { fit: true, title: 'تذكير بسداد مستحقات', file: `تذكير بالسداد - ${c.name} - ${today()}`, info, body, phone: c.phone };
 }
 function remForm(id) {
-  const cid = resCid(id), c = D.clients[cid]; if (!c || !isPriv()) return;
+  const cid = resCid(id), c = D.clients[cid]; if (!c) return; const _ci = collList().find(q => q.c === cid); if (!isPriv() && !(_ci && wHas(_ci.w, ME.id))) return;
   const st = cliStat(cid) || {}, bal = st.bal || 0, ci = collList().find(q => q.c === cid), ca = ci ? collAmt(ci, st) : null, a0 = ca && ca.amt > 0.004 ? ca.amt : bal < -0.004 ? r2(-bal) : '', src = ca && ca.amt > 0.004 ? 'مبلغ التحصيل' + (ca.lbl ? ' (' + ca.lbl.replace(/^\S+\s/, '') + ')' : '') : bal < -0.004 ? 'رصيده الحالي' : '';
   const m = modal(`<h3>🔔 تذكير بالسداد</h3><p style="margin:0 0 8px"><b>${esc(c.name)}</b></p>
     ${fld('المبلغ المستحق في التذكير', `<div class="row" style="gap:8px;align-items:center"><input id="rm-a" type="number" step="0.01" class="inp ltr grow" value="${a0}" ${a0 ? 'readonly' : ''}>${a0 ? '<button type="button" class="chip" id="rm-e">✏️ تعديل</button>' : ''}</div>`, { help: a0 ? '✅ ' + src + ' — اتحط تلقائي. دوسي «تعديل» لو عايزة تغيّريه' : 'العميل مفيش عليه رصيد ولا تحصيل، اكتبي المبلغ' })}
