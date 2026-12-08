@@ -2098,7 +2098,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-092000';
+const BUILD = '20261208-094000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4976,7 +4976,7 @@ function stList(rows, nInc, openBal, showBal, P, endBal, oldRows, cbp) {
     const sl = CST.selOn && priv && !ex && !isOld, ids = mg ? [t.id, 'SJF-' + t.id] : [t.id], on = sl && CST.sel.has(t.id);
     return `<div class="sr${isOld ? ' sold' : ''}${ex ? ' xr' : ''}${sl ? ' selr' : ''}${on ? ' sel' : ''}" data-act="${sl ? 'st-pick' : 'tx'}" data-id="${sl ? ids.join(',') : t.id}"><div class="sr1">${sl ? `<span class="sck${on ? ' on' : ''}">${on ? '✓' : ''}</span>` : ''}<span class="sn num">${i + 1}</span><span class="sd num">${stDt(t.date)}</span><span class="sb">${CST.typ ? `<span class="stk">${esc((TYPES[t.type] || {}).s || '')}</span> ` : ''}<b>${esc(t.category || t.description || '')}</b>${d && d !== t.category ? ` <span class="muted">· ${esc(d)}</span>` : ''}${t.type === 'TAXC' ? ` <b class="num">${fmt(+t.amount || 0)}</b> <span class="muted">(مطالبة — لا تؤثر على الرصيد)</span>` : ''}${t.receiptNo ? ` <span class="muted">إيصال ${esc(t.receiptNo)}</span>` : ''}</span>${CST.src ? `<span class="ss">${esc(src)}</span>` : ''}${priv && (t.type === 'GOV_FEE' || t.type === 'OP_EXP') ? `<button class="sx${ex ? ' on' : ''}" data-act="tx-excl" data-id="${t.id}" aria-pressed="${ex}" title="${ex ? 'رجّعها لحساب العميل' : 'استبعدها من حساب العميل (تتحمّلها المكتب)'}"><i>${ex ? '✓' : ''}</i>مستبعد</button>` : ''}</div>
       ${mg ? `<div class="sr-mg"><span>رسوم <b class="num">${fmt(mg.g)}</b></span><span>أتعاب <b class="num">${fmt(mg.f)}</b></span><span class="t">إجمالي <b class="num">${fmt(mg.g + mg.f)}</b></span></div>` : ''}
-      <div class="sr2 ${showBal ? '' : 'nb'}">${cell('عليه', 'dr', dr ? cj(dr) : '—')}${cell('له', 'cr', cr ? cj(cr) : '—')}${showBal ? cell('الرصيد', 'bl' + (bal < 0 && !ex ? ' neg' : ''), ex ? '—' : cj(bal)) : ''}${priv && isSJ(D.txs[t.id]) ? `<button class="sed sjb" data-act="sj-one" data-id="${t.id}" title="إضافة أتعاب للمستخرج" aria-label="إضافة أتعاب للمستخرج">＋ أتعاب</button>` : ''}${priv && t.type !== 'OPENING' ? `<button class="sed" data-act="tx-retype" data-id="${t.id}" title="تغيير التصنيف" aria-label="تغيير التصنيف">${icon('edit', 12)}</button>` : '<span></span>'}</div></div>`;
+      <div class="sr2 ${showBal ? '' : 'nb'}">${cell('عليه', 'dr', dr ? cj(dr) : '—')}${cell('له', 'cr', cr ? cj(cr) : '—')}${showBal ? cell('الرصيد', 'bl' + (bal < 0 && !ex ? ' neg' : ''), ex ? '—' : cj(bal)) : ''}${priv && feeOn(D.txs[t.id]) ? `<button class="sed sjb" data-act="sj-one" data-id="${t.id}" title="إضافة أتعاب للمستخرج" aria-label="إضافة أتعاب للمستخرج">＋ أتعاب</button>` : ''}${priv && t.type !== 'OPENING' ? `<button class="sed" data-act="tx-retype" data-id="${t.id}" title="تغيير التصنيف" aria-label="تغيير التصنيف">${icon('edit', 12)}</button>` : '<span></span>'}</div></div>`;
   };
   const L = rows.map((x, i) => mk(x, i, false)), LO = (oldRows || []).map((x, i) => mk(x, i, true));
   const open = openBal == null ? '' : `<div class="sr st-open"><div class="sr1"><span class="sb"><b>رصيد ما قبل الفترة</b></span><b class="${openBal < 0 ? 'neg' : ''}">${cj(openBal)}</b></div></div>`;
@@ -5039,7 +5039,7 @@ function vClient(r, el) {
   const rowH = ({ t, cr, dr, bal, mg }, i) => `<tr data-act="tx" data-id="${t.id}" style="cursor:pointer"><td class="c">${i + 1}</td><td class="num">${dF(t.date)}</td>
         <td><span class="stk">${esc((TYPES[t.type] || {}).s || '')}</span> ${esc(t.category || t.description || '')}${mg ? `<div class="st-mg"><div>رسوم: <b class="num">${fmt(mg.g)}</b></div><div>أتعاب: <b class="num">${fmt(mg.f)}</b></div><div class="t">إجمالي: <b class="num">${fmt(mg.g + mg.f)}</b></div></div>` : ''}${t.type === 'TAXC' ? ` — <b class="num">${fmt(+t.amount || 0)}</b> <span class="small muted">(مطالبة للمتابعة — لا تؤثر على الرصيد)</span>` : ''}${t.receiptNo ? ` <span class="small muted">إيصال ${esc(t.receiptNo)}</span>` : ''}${(d => d && d !== t.category ? `<div class="small muted">${esc(d)}</div>` : '')(t.category ? stDesc(t, c) : '')}</td>
         <td class="small src">${esc(accName(t.fromAcc || t.toAcc).replace('عهدة ', ''))}</td>
-        <td class="n neg">${dr ? fmt(dr) : '<span class="z">—</span>'}</td><td class="n pos">${cr ? fmt(cr) : '<span class="z">—</span>'}</td>${showBal ? `<td class="n"><b class="${bal < 0 ? 'neg' : ''}">${fmt(bal)}</b></td>` : ''}${isPriv() ? `<td class="no-print" style="white-space:nowrap">${isSJ(D.txs[t.id]) ? `<button class="btn sm" data-act="sj-one" data-id="${t.id}" title="إضافة أتعاب للمستخرج">＋ أتعاب</button>` : ''}${t.type !== 'OPENING' ? `<button class="btn sm" data-act="tx-retype" data-id="${t.id}" title="تغيير التصنيف">${icon('edit', 15)}</button>` : ''}</td>` : ''}</tr>`;
+        <td class="n neg">${dr ? fmt(dr) : '<span class="z">—</span>'}</td><td class="n pos">${cr ? fmt(cr) : '<span class="z">—</span>'}</td>${showBal ? `<td class="n"><b class="${bal < 0 ? 'neg' : ''}">${fmt(bal)}</b></td>` : ''}${isPriv() ? `<td class="no-print" style="white-space:nowrap">${feeOn(D.txs[t.id]) ? `<button class="btn sm" data-act="sj-one" data-id="${t.id}" title="إضافة أتعاب للمستخرج">＋ أتعاب</button>` : ''}${t.type !== 'OPENING' ? `<button class="btn sm" data-act="tx-retype" data-id="${t.id}" title="تغيير التصنيف">${icon('edit', 15)}</button>` : ''}</td>` : ''}</tr>`;
   const stBody = pr => { const o = pr ? CST.pord : CST.ord, L = rowsM.map((x, i) => rowH(x, i)); return `<tbody class="${pr ? 'st-p' : 'st-v'}">${o === 'desc' ? L.reverse().join('') + openR : openR + L.join('')}</tbody>`; };
   el.innerHTML = `<div class="print-only st-head">
       <div class="st-top"><div class="st-org">${LOGO ? `<img src="${LOGO}" alt="">` : '<div class="mono">م س</div>'}<div><b>مكتب محمود سالم</b><span>للمحاسبة والمراجعة وتأسيس الشركات</span></div></div>
@@ -7942,7 +7942,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-092000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-094000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9992,19 +9992,21 @@ function sjApply(ids) {
 document.addEventListener('input', e => { const n = e.target.closest && e.target.closest('[data-sjn]'); if (!n) return; const t = D.txs[n.dataset.sjn], f = $(`[data-sjf="${n.dataset.sjn}"]`); if (t && f) f.value = r2(Math.max(1, +n.value || 1) * SJ_PRICE() - (+t.amount || 0)); });
 try { CST.sjs = !!+LS.get('sjSep', 0); } catch (e) { }
 /* إضافة أتعاب لمستخرج قديم من كشف العميل: الأتعاب = الإجمالي اللي تكتبيه − رسوم المستخرج */
+const feeOn = t => !!t && (t.type === 'GOV_FEE' || t.type === 'OP_EXP') && !!t.clientId && !+t.deleted && !isExcl(t) && !D.txs['SJF-' + t.id] && !String(t.id).startsWith('SJF-');   // أي رسم/مصروف على عميل ينفع يتحط عليه أتعاب
+const isExt = t => /مستخرج/.test((t.category || '') + ' ' + (t.description || ''));
 function sjOne(id) {
-  const t = D.txs[id]; if (!isSJ(t) || !isPriv()) return;
+  const t = D.txs[id]; if (!feeOn(t) || !isPriv()) return;
   const fee0 = +t.amount || 0, P = SJ_PRICE();
-  const m = modal(`<h3>🧾 أتعاب مستخرج</h3><p style="margin:0 0 8px"><b>${esc(clientName(t.clientId))}</b> · <span class="num">${esc(dA(t.date))}</span></p>
+  const m = modal(`<h3>🧾 أتعاب على ${esc(t.category || 'المصروف')}</h3><p style="margin:0 0 8px"><b>${esc(clientName(t.clientId))}</b> · <span class="num">${esc(dA(t.date))}</span></p>
     <div class="note info">${icon('info', 18)}<div>رسوم المستخرج المسجلة <b class="num">${fmt(fee0)}</b> ج. اكتبي <b>إجمالي المبلغ</b> على العميل والأتعاب هتتحسب تلقائي = الإجمالي − الرسوم.</div></div>
-    ${fld('إجمالي المبلغ على العميل', `<input id="sj1-t" type="number" step="0.01" class="inp ltr" value="${P}">`)}
+    ${fld('إجمالي المبلغ على العميل', `<input id="sj1-t" type="number" step="0.01" class="inp ltr" value="${isExt(t) ? P : ''}" placeholder="مثال: ${P}">`)}
     <div class="note ok" id="sj1-f" style="margin:8px 0"></div>
     <div class="acts"><button class="btn pri" id="sj1-ok">إضافة الأتعاب</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
   const calc1 = () => r2((+m.querySelector('#sj1-t').value || 0) - fee0), paint = () => { const f = calc1(); m.querySelector('#sj1-f').innerHTML = f > 0 ? `الأتعاب اللي هتتضاف: <b class="num">${fmt(f)}</b> ج` : '<span class="neg">الإجمالي لازم يكون أكبر من الرسوم</span>'; };
   m.querySelector('#sj1-t').oninput = paint; paint();
   m.querySelector('#sj1-ok').onclick = () => {
     const a = calc1(); if (a <= 0) return toast('الإجمالي لازم يكون أكبر من الرسوم', 'err');
-    const x = sjMake(t, 1, a), tot = r2(+m.querySelector('#sj1-t').value || 0); x.description = `أتعاب مستخرج سجل (إجمالي ${fmt(tot)} − رسوم ${fmt(fee0)})`;
+    const x = sjMake(t, 1, a), tot = r2(+m.querySelector('#sj1-t').value || 0); x.category = isExt(t) ? 'أتعاب مستخرج سجل تجاري' : 'أتعاب ' + (t.category || 'مصروف'); x.description = `${x.category} (إجمالي ${fmt(tot)} − مصروف ${fmt(fee0)})`;
     D.txs[x.id] = x; queue('saveTx', { txs: [x] }); changed(); closeModal(); toast('اتضافت الأتعاب ' + fmt(a)); render();
   };
 }
