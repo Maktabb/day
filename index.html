@@ -2098,7 +2098,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-094000';
+const BUILD = '20261208-095500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2477,6 +2477,8 @@ function renderShell() {
 /* اسم الصفحة الحالية في الهيدر الثابت تحت «يومية المكتب» */
 const PGN = { clients: '👥 العملاء', client: '👥 العملاء', collect: '💰 التحصيل', deliver: '🛵 التسليم', tasks: '📋 المهام', calendar: '📅 التقويم', depts: '🗂️ الأقسام', journal: '📒 اليومية', accounts: '🏦 الحسابات', account: '🏦 كشف حساب', review: '✅ الاعتماد', settings: '⚙️ الإعدادات', more: '🧰 المزيد', entry: '➕ حركة جديدة', office: '📊 حسابات المكتب', incent: '🎯 الحوافز', extq: '📄 آخر مستخرج', renew: '🔔 التجديدات', crm: '🗂️ قاعدة البيانات', tkrep: '📋 تقرير المهام', recon: '🧮 المطابقة', dups: '🧩 المكررات', archive: '📚 أرشيف الإكسيل' };
 function pgnPaint() { const e = $('#pgn'); if (!e || !ME) return; const n = PGN[route().name]; e.textContent = n || ME.name; e.classList.toggle('pgn', !!n); }
+/* تاب التحصيل بدل المهام في الشريط السفلي — اختيار كل مستخدم لنفسه */
+const navCol = () => !!ME && isPriv() && canTab('collect') && !!+LS.get('navCol:' + ME.id, 0);
 function paintNav() {
   pgnPaint();
   const r = route().name;
@@ -2486,10 +2488,10 @@ function paintNav() {
     `<hr><a href="#" data-act="logout">${appic('logout', 28)} تسجيل الخروج</a>`;
   $('#bnav').innerHTML = `
     <a href="#home" class="${on('home')}"><i class="ne">${EMO.home}</i>الرئيسية</a>
-    ${isPriv() ? `<a href="#tasks" class="${on('tasks')}"><i class="ne">${EMO.tasks || '✅'}</i>المهام</a>` : `<a href="#journal" class="${on('journal')}"><i class="ne">${EMO.journal}</i>حركاتي</a>`}
+    ${isPriv() && navCol() ? `<a href="#collect" class="${on('collect')}"><i class="ne">${EMO.collect || '💰'}</i>التحصيل</a>` : isPriv() ? `<a href="#tasks" class="${on('tasks')}"><i class="ne">${EMO.tasks || '✅'}</i>المهام</a>` : `<a href="#journal" class="${on('journal')}"><i class="ne">${EMO.journal}</i>حركاتي</a>`}
     <a href="#entry" class="plus ${on('entry')}"><span>${icon('plus', 24, 2.4)}</span>حركة</a>
     ${isPriv() ? `<a href="#clients" class="${on('clients')}"><i class="ne">${EMO.clients}</i>العملاء</a>` : `<a href="#account/${myAcc()}" class="${on('accounts')}"><i class="ne">👛</i>عهدتي</a>`}
-    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'incent', 'office', 'formation', 'tkrep', 'depts'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
+    <a href="#more" class="${['more', 'accounts', 'account', 'reports', 'analytics', 'settings', 'dups', 'recon', 'journal', 'review', 'tasks', 'collect', 'incent', 'office', 'formation', 'tkrep', 'depts'].includes(r) ? 'on' : ''}"><i class="ne">${EMO.more}</i>المزيد</a>`;
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || 'home');
@@ -3031,6 +3033,7 @@ function palOpen() {
     <div class="small muted" style="margin:4px 0 6px"><b>الألوان</b></div>
     <div class="palsel"><select id="pal-sel" class="inp">${PALS.map(([k, n], i) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${i ? i + ' — ' : '★ '}${esc(n)}</option>`).join('')}</select><span id="pal-sw" class="palsw">${sw(cur)}</span></div>
     <button class="btn" data-act="pal-dark" style="width:100%;margin-top:8px">${dk ? '☀️ الوضع الفاتح' : '🌙 الوضع الداكن'}</button>
+    ${ME && isPriv() && canTab('collect') ? `<div class="small muted" style="margin:14px 0 6px"><b>الشريط السفلي</b></div><button class="btn" data-act="nav-col" style="width:100%">${navCol() ? '✅ التحصيل بدل المهام (دوسي للرجوع للمهام)' : '💰 استبدال تاب المهام بتاب التحصيل'}</button>` : ''}
     <div class="small muted" style="margin:14px 0 6px"><b>الخط</b></div>
     <div class="fsrow"><button type="button" class="btn" data-act="fs-dn" style="font-size:13px">أ −</button><b id="fs-v" class="num">${Math.round(z * 100)}%</b><button type="button" class="btn" data-act="fs-up" style="font-size:19px">أ +</button><button type="button" class="btn ghost sm" data-act="fs-rs">الافتراضي</button></div>
     <select id="ff-sel" class="inp" style="margin-top:8px">${FONTS.map(([k, n]) => `<option value="${k}" ${f === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
@@ -7462,6 +7465,7 @@ const ACT = {
   'cxk': el => { hrPut({ ['hr_cx_' + el.dataset.id]: { c: el.dataset.id, k: el.dataset.k, by: ME.id, at: nowIso(), ...(el.dataset.k ? {} : { del: 1 }) } }); render(); },
   'cbf': el => { CBF.k = el.dataset.k; render(); },
   'cbk': el => { const b = cbGet(el.dataset.id); if (!b) return; const o = { ...b }; delete o._k; o.k = o.k === el.dataset.k ? '' : el.dataset.k; if (o.b0 == null) o.b0 = cbBefore(b.c, b.d); hrPut({ ['hr_cb_' + b.c]: o }); render(); },
+  'nav-col': el => { LS.set('navCol:' + ME.id, navCol() ? 0 : 1); paintNav(); el.textContent = navCol() ? '✅ التحصيل بدل المهام (دوسي للرجوع للمهام)' : '💰 استبدال تاب المهام بتاب التحصيل'; toast(navCol() ? 'التحصيل ظهر في الشريط السفلي' : 'رجعت المهام'); },
   'cj-sk': el => { CJ.sk = el.value || 'bal'; if (!CJ.sort) CJ.sort = 'asc'; CJ.limit = 80; render(); },
   'cj-sort': el => { CJ.sort = CJ.sort === el.dataset.k ? '' : el.dataset.k; CJ.limit = 80; render(); },
   'pd-journal': () => printJournal(),
@@ -7942,7 +7946,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-094000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-095500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
