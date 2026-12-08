@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-122000';
+const BUILD = '20261208-123000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7255,7 +7255,7 @@ const ACT = {
     box.querySelectorAll('.pmb').forEach(b => b.classList.toggle('sel', !same && b === el));
     if (same) { list.innerHTML = ''; return; }
     const tmp = document.createElement('div'); tmp.innerHTML = box.dataset[g];
-    list.innerHTML = [...tmp.children].map(o => `<button class="btn eopt ${g}" data-act="go" data-h="${o.getAttribute('value')}">${o.textContent}</button>`).join('');
+    list.innerHTML = (g === 'out' && canTab('bal') ? `<button class="btn eopt ${g}" data-act="bq-open">🔍 هل رصيد العميل يسمح بالصرف؟</button>` : '') + [...tmp.children].map(o => `<button class="btn eopt ${g}" data-act="go" data-h="${o.getAttribute('value')}">${o.textContent}</button>`).join('');
   },
   logout: a => { if (a !== 'force' && unsent()) { syncNow(); toast('لسه البيانات لم يتم حفظها على الشيت. انتظر حتى تظهر الإشارة الخضراء «متزامن» ثم اخرج.', 'err'); return; } ME = null; F = null; LS.del('session'); history.replaceState(null, '', location.pathname); $('#app').innerHTML = ''; renderLogin(); },
   'new-type': el => { F = null; go('entry/' + el.dataset.t); },
@@ -7950,7 +7950,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-122000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-123000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
