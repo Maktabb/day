@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-105000';
+const BUILD = '20261208-110500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7949,7 +7949,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-105000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-110500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10147,12 +10147,13 @@ function remDoc(cid, amt, o) {
 }
 function remForm(id) {
   const cid = resCid(id), c = D.clients[cid]; if (!c || !isPriv()) return;
-  const bal = (cliStat(cid) || {}).bal || 0, a0 = bal < -0.004 ? r2(-bal) : '';
+  const st = cliStat(cid) || {}, bal = st.bal || 0, ci = collList().find(q => q.c === cid), ca = ci ? collAmt(ci, st) : null, a0 = ca && ca.amt > 0.004 ? ca.amt : bal < -0.004 ? r2(-bal) : '', src = ca && ca.amt > 0.004 ? 'مبلغ التحصيل' + (ca.lbl ? ' (' + ca.lbl.replace(/^\S+\s/, '') + ')' : '') : bal < -0.004 ? 'رصيده الحالي' : '';
   const m = modal(`<h3>🔔 تذكير بالسداد</h3><p style="margin:0 0 8px"><b>${esc(c.name)}</b></p>
-    ${fld('المبلغ المستحق في التذكير', `<input id="rm-a" type="number" step="0.01" class="inp ltr" value="${a0}">`, { help: bal < -0.004 ? 'رصيده الحالي عليه ' + fmt(-bal) + ' — تقدري تغيّريه' : 'العميل مفيش عليه رصيد، اكتبي المبلغ' })}
+    ${fld('المبلغ المستحق في التذكير', `<div class="row" style="gap:8px;align-items:center"><input id="rm-a" type="number" step="0.01" class="inp ltr grow" value="${a0}" ${a0 ? 'readonly' : ''}>${a0 ? '<button type="button" class="chip" id="rm-e">✏️ تعديل</button>' : ''}</div>`, { help: a0 ? '✅ ' + src + ' — اتحط تلقائي. دوسي «تعديل» لو عايزة تغيّريه' : 'العميل مفيش عليه رصيد ولا تحصيل، اكتبي المبلغ' })}
     ${fld('آخر موعد للسداد (اختياري)', `<input id="rm-d" type="date" class="inp">`)}
     ${fld('ملاحظة (اختياري)', `<input id="rm-n" class="inp">`)}
     <div class="acts"><button class="btn pri" id="rm-p">👁 استعراض PDF</button>${c.phone ? '<button class="btn" id="rm-w">📤 واتساب</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const re = m.querySelector('#rm-e'); if (re) re.onclick = () => { const i = m.querySelector('#rm-a'); i.readOnly = false; i.focus(); i.select(); re.remove(); };
   const mk = () => { const a = r2(+m.querySelector('#rm-a').value || 0); if (a <= 0) { toast('اكتبي المبلغ', 'err'); return null; } return remDoc(cid, a, { due: m.querySelector('#rm-d').value, note: m.querySelector('#rm-n').value.trim() }); };
   m.querySelector('#rm-p').onclick = () => { const d = mk(); if (d) { closeModal(); printDoc(d); } };
   const w = m.querySelector('#rm-w'); if (w) w.onclick = () => { const d = mk(); if (d) { closeModal(); sendPdf(c.phone, d); } };
