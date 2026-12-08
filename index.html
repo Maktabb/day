@@ -2098,7 +2098,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-090500';
+const BUILD = '20261208-092000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3074,8 +3074,9 @@ function femWalk(root) {
 function clSearchPop() {
   const priv = isPriv(), c = calc().cli;
   const m = modal(`<h3>🔍 بحث في العملاء</h3><div class="search">${icon('search', 18)}<input id="cs-q" class="inp" type="text" value="${esc(CJ.q)}" placeholder="اكتب الاسم أو رقم الموبايل…" autocomplete="off" enterkeyhint="search"></div>
-    <div id="cs-l" style="margin-top:8px;max-height:58vh;overflow:auto"></div>
+    <div id="cs-l" style="margin-top:8px;max-height:min(38vh,300px);overflow:auto"></div>
     <div class="acts"><button class="btn pri" id="cs-all">عرض النتايج في القائمة</button><button class="btn" data-act="mclose">إغلاق</button></div>`);
+  const mb = m.closest('.mback') || m.parentElement; if (mb) { mb.style.alignItems = 'flex-start'; mb.style.paddingTop = 'max(8px, env(safe-area-inset-top))'; } m.style.borderRadius = '16px'; m.style.maxHeight = '62vh'; m.style.margin = '0 8px';   // أعلى الشاشة: الكيبورد ما يغطيش النتايج
   const q = m.querySelector('#cs-q'), L = m.querySelector('#cs-l');
   const paint = () => { const v = q.value.trim(); if (!v) { L.innerHTML = '<div class="empty">اكتب جزء من الاسم أو الرقم.</div>'; return; }
     const R = clientSearch(v, 40); L.innerHTML = R.length ? `<div class="card">${R.map(x => { const b = (c[x.id] || {}).bal || 0; return `<a class="lrow" href="#client/${esc(x.id)}" data-cs="1"><div class="grow"><b>${esc(x.name)}</b>${x.phone ? `<div class="small muted num">${esc(x.phone)}</div>` : ''}</div>${priv ? `<b class="num ${b < -0.004 ? 'neg' : b > 0.004 ? 'pos' : 'muted'}">${b < -0.004 ? 'عليه ' + fmt(-b) : b > 0.004 ? 'له ' + fmt(b) : 'مسدّد'}</b>` : ''}</a>`; }).join('')}</div>` : '<div class="empty">مفيش عميل بالاسم ده.</div>'; };
@@ -7941,7 +7942,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-090500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-092000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
