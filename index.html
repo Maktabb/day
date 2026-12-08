@@ -2097,7 +2097,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-071500';
+const BUILD = '20261208-074000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -5466,6 +5466,17 @@ function rcPick(k, id) {
   paint(); m.querySelector('#rp-q').addEventListener('input', paint);
   m.addEventListener('click', e => { const b = e.target.closest('[data-rp]'); if (!b) return; closeModal(); rcFix([{ k, t, c: b.dataset.rp }]); });
 }
+/* إغلاقات الحسابات والمصروفات المستبعدة: تتحسب أرباح/خسائر افتراضيًا، وتقدري تعلّمي إنها «مش ربح ولا خسارة» (حساب قديم) */
+const cxMap = () => { const o = {}; hrAll('cx_').forEach(r => { if (r.c) o[r.c] = r.k || ''; }); return o; };
+function cxRows() {
+  const M = cxMap();
+  return activeTx().filter(t => t.clientId && ((t.type === 'FEE' && t.batchId === 'CLOSE') || isExcl(t))).map(t => {
+    const a = +t.amount || 0, ex = isExcl(t), net = ex ? -a : (t.type === 'FEE' ? a : 0);   // الأثر على الصافي (أساس الاستحقاق)
+    return { t, k: M[t.id] || '', ex, a, eff: net, lbl: ex ? 'مصروف مستبعد — تحمّله المكتب' : a < 0 ? 'إغلاق حساب — خصم للعميل' : 'إغلاق حساب — أتعاب للمكتب' };
+  }).sort((x, y) => String(y.t.date).localeCompare(String(x.t.date)));
+}
+/* تعديل الصافي لمدة: نشيل أثر اللي اتعلّم «مش ربح ولا خسارة» */
+const cxAdj = (f, t, acc) => r2(-cxRows().filter(x => x.k === 'old' && x.t.date >= f && x.t.date <= t && (acc || x.ex)).reduce((n, x) => n + x.eff, 0));
 /* ====== نقاط الحساب الجديد: مين اتعمل له تسوية وفرقها راح فين ====== */
 const CBF = { k: 'all' };
 function vCbPts(r, el) {
@@ -5481,6 +5492,13 @@ function vCbPts(r, el) {
       <div class="small muted">📍 من ${esc(dShort(x.d))} · قبلها في البرنامج ${bl(x.pre)} · المرحَّل ${bl(x.bal)}${x.n ? ' · ' + esc(x.n) : ''}${x.by ? ' · ' + esc(bareName(hrName(x.by))) : ''}</div>
       <div class="small">الفرق: ${Math.abs(x.gain) > 0.004 ? sg(x.gain) : '<span class="muted">مفيش فرق</span>'}</div>
       <div class="chips" style="margin-top:6px">${[['pl', '📊 أرباح وخسائر'], ['old', '🗂️ حساب قديم']].map(([k, l]) => `<button class="chip ${x.k === k ? 'on' : ''}" data-act="cbk" data-id="${esc(x.c)}" data-k="${k}">${l}</button>`).join('')}<button class="chip" data-act="cb-open" data-id="${esc(x.c)}">✏️ تعديل</button></div></div></div>`).join('') || '<div class="empty">مفيش عملاء هنا.</div>'}</div>`;
+  const X = cxRows();
+  if (X.length) el.insertAdjacentHTML('beforeend', `<h2 class="sec">🔒 إغلاقات الحسابات والمصروفات المستبعدة <small class="muted">${X.length}</small></h2>
+    <div class="note info">${icon('info', 18)}<div>الإغلاق بيتحسب أتعاب أو خصم، والمصروف المستبعد بيتحسب على المكتب، وده بيدخل أرباح وخسائر افتراضيًا. اللي عملتي له إغلاق لحساب قديم وهو مش ربح ولا خسارة، علّميه <b>«🗂️ مش ربح ولا خسارة»</b> وهيتشال من صافي حسابات المكتب (الكشف والرصيد بيفضلوا زي ما هما).</div></div>
+    <div class="grid g3" style="margin-top:8px">${ofK('📊 داخلة في الأرباح والخسائر', Math.abs(r2(X.filter(x => x.k !== 'old').reduce((n, x) => n + x.eff, 0))), { s: X.filter(x => x.k !== 'old').length + ' حركة' })}${ofK('🗂️ مش ربح ولا خسارة', Math.abs(r2(X.filter(x => x.k === 'old').reduce((n, x) => n + x.eff, 0))), { s: X.filter(x => x.k === 'old').length + ' حركة' })}</div>
+    <div class="card" style="margin-top:8px">${X.map(x => `<div class="lrow" style="align-items:flex-start"><div class="grow"><a href="#client/${esc(resCid(x.t.clientId))}"><b>${esc(clientName(resCid(x.t.clientId)))}</b></a>
+      <div class="small muted">${esc(dShort(x.t.date))} · ${x.lbl} · <span class="num ${x.eff < 0 ? 'neg' : ''}">${fmt(Math.abs(x.a))}</span></div>
+      <div class="chips" style="margin-top:6px"><button class="chip ${x.k !== 'old' ? 'on' : ''}" data-act="cxk" data-id="${esc(x.t.id)}" data-k="">📊 أرباح وخسائر</button><button class="chip ${x.k === 'old' ? 'on' : ''}" data-act="cxk" data-id="${esc(x.t.id)}" data-k="old">🗂️ مش ربح ولا خسارة</button></div></div></div>`).join('')}</div>`);
 }
 function vRecon(r, el) {
   if (!isFull()) return go('home');
@@ -6078,8 +6096,8 @@ function vOffice(r, el) {
   <div class="grid g4">${ofK(revL, X.rev, { cls: 'pos', d: P ? ofD(X.rev, P.rev) : '' })}${ofK('🏢 مصروفات المكتب', X.exp, { cls: 'neg', d: P ? ofD(X.exp, P.exp, 1) : '' })}${ofK(win ? '✅ صافي المكسب' : '🔻 صافي الخسارة', Math.abs(X.net), { hl: 1, cls: win ? 'pos' : 'neg', d: P ? ofD(X.net, P.net) : '', s: 'هامش ' + ofPct(X.net, X.rev) })}${ofK('🏦 السيولة دلوقتي', S.cash, { s: `خزينة ${fmt(S.trs)} · عهد ${fmt(S.cus)}` })}</div>
   <div class="grid g4" style="margin-top:8px">${ofK('🤝 التحصيلات من العملاء', r2(X.col - X.ref), { d: P ? ofD(X.col - X.ref, P.col - P.ref) : '' })}${ofK('📥 لينا عند العملاء', S.recv, { cls: 'neg', s: R.owe.length + ' عميل' })}${ofK('📤 علينا للعملاء (مقدمات)', S.adv, { s: R.advs.length + ' عميل' })}${ofK('👥 عملاء اشتغلنا لهم', 0, { raw: `${X.nCli}`, s: X.nNew ? `منهم ${X.nNew} جداد` : '', d: P ? ofD(X.nCli, P.nCli) : '' })}</div>
 
-  ${(() => { const C = cbRows().filter(x => x.d >= R.f && x.d <= R.t), pl = C.filter(x => x.k === 'pl'), g = r2(pl.reduce((n, x) => n + x.gain, 0)), un = C.filter(x => !x.k).length; if (!C.length) return '';
-    return `<div class="card pad" style="margin-top:8px"><b>📍 تسويات حسابات العملاء في الفترة</b> <a class="small no-print" href="#cbpts">التفاصيل</a><div class="grid g3" style="margin-top:8px">${ofK('تسويات تدخل الأرباح والخسائر', Math.abs(g), { cls: g < 0 ? 'neg' : 'pos', s: (g < 0 ? 'خسارة' : 'مكسب') + ' · ' + pl.length + ' عميل' })}${ofK((X.net + g) >= 0 ? '✅ الصافي بعد التسويات' : '🔻 الصافي بعد التسويات', Math.abs(r2(X.net + g)), { hl: 1, cls: (X.net + g) >= 0 ? 'pos' : 'neg' })}${ofK('❔ تسويات لسه ما اتحددش نوعها', un, { raw: String(un), cls: un ? 'neg' : '', s: 'مش داخلة في الحساب' })}</div></div>`; })()}
+  ${(() => { const C = cbRows().filter(x => x.d >= R.f && x.d <= R.t), pl = C.filter(x => x.k === 'pl'), cg = r2(pl.reduce((n, x) => n + x.gain, 0)), ca = cxAdj(R.f, R.t, acc), g = r2(cg + ca), un = C.filter(x => !x.k).length; if (!C.length && !ca) return '';
+    return `<div class="card pad" style="margin-top:8px"><b>📍 تسويات حسابات العملاء في الفترة</b> <a class="small no-print" href="#cbpts">التفاصيل</a><div class="grid g3" style="margin-top:8px">${ofK('تسويات الأرباح والخسائر', Math.abs(cg), { cls: cg < 0 ? 'neg' : 'pos', s: (cg < 0 ? 'خسارة' : 'مكسب') + ' · ' + pl.length + ' عميل' })}${ca ? ofK('🗂️ إغلاقات اتشالت (مش ربح ولا خسارة)', Math.abs(ca), { s: ca > 0 ? 'زوّدت الصافي' : 'نقّصت الصافي' }) : ''}${ofK((X.net + g) >= 0 ? '✅ الصافي بعد التسويات' : '🔻 الصافي بعد التسويات', Math.abs(r2(X.net + g)), { hl: 1, cls: (X.net + g) >= 0 ? 'pos' : 'neg' })}${ofK('❔ تسويات لسه ما اتحددش نوعها', un, { raw: String(un), cls: un ? 'neg' : '', s: 'مش داخلة في الحساب' })}</div></div>`; })()}
   <h2 class="sec">٢. العملاء: اشتغلنا لهم بكام وكسبنا قد إيه</h2>
   <div class="card tblwrap"><table class="tbl sm"><thead><tr><th>العميل</th><th class="n">الأتعاب</th><th class="n">دفع</th><th class="n">اتصرف له</th><th class="n">تحمّلناه</th><th class="n">المكسب</th><th class="n">رصيده الآن</th></tr></thead><tbody>
     ${CLs.map(c => `<tr><td>${cn(c.id)}</td><td class="n">${c.fee ? fmt(c.fee) : '—'}</td><td class="n">${c.col ? fmt(c.col - c.ref) : '—'}</td><td class="n">${c.pass ? fmt(c.pass) : '—'}</td><td class="n ${c.abs ? 'neg' : ''}">${c.abs ? fmt(c.abs) : '—'}</td><td class="n ${c.prof < 0 ? 'neg' : 'pos'}"><b>${fmt(c.prof)}</b></td><td class="n ${c.bal < -0.004 ? 'neg' : ''}">${Math.abs(c.bal) > 0.004 ? (c.bal < 0 ? 'عليه ' + fmt(-c.bal) : 'له ' + fmt(c.bal)) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">مفيش حركات على عملاء في الفترة دي</td></tr>'}
@@ -7429,6 +7447,7 @@ const ACT = {
   'cs-per': el => { CST.per = el.dataset.per; [CST.from, CST.to] = csPeriod(el.dataset.per); render(); },
   'cs-kind': el => { CST.kind = el.dataset.k; render(); },
   'pd-clients': () => { _pdClients && _pdClients(); },
+  'cxk': el => { hrPut({ ['hr_cx_' + el.dataset.id]: { c: el.dataset.id, k: el.dataset.k, by: ME.id, at: nowIso(), ...(el.dataset.k ? {} : { del: 1 }) } }); render(); },
   'cbf': el => { CBF.k = el.dataset.k; render(); },
   'cbk': el => { const b = cbGet(el.dataset.id); if (!b) return; const o = { ...b }; delete o._k; o.k = o.k === el.dataset.k ? '' : el.dataset.k; if (o.b0 == null) o.b0 = cbBefore(b.c, b.d); hrPut({ ['hr_cb_' + b.c]: o }); render(); },
   'cj-sk': el => { CJ.sk = el.value || 'bal'; if (!CJ.sort) CJ.sort = 'asc'; CJ.limit = 80; render(); },
@@ -7911,7 +7930,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-071500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-074000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
