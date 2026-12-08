@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-121000';
+const BUILD = '20261208-122000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3219,6 +3219,7 @@ function vEntry(r, el) {
     const extra = types.filter(k => ['OUT_OWNER', 'PERSONAL', 'CLIENT_REFUND', 'OPENING'].includes(k));
     el.innerHTML = `<h1 class="pg">حركة جديدة <small>${canInAny(ME.role) ? 'وارد أم صرف؟' : 'اختر نوع الحركة'}</small></h1>
       ${mainPair()}
+      ${canTab('bal') ? `<div class="biglist" style="margin-top:10px"><button class="bigbtn" style="--c:#0f766e" data-act="bq-open"><span class="em">🔍</span><span class="tx"><b>هل رصيد العميل يسمح بالصرف؟</b><small>استعلم قبل ما تصرف</small></span></button></div>` : ''}
       ${extra.length ? `<h2 class="sec">حركات أخرى</h2><div class="tiles2">${extra.map(k => `<button class="btn" data-act="new-type" data-t="${k}"><i class="tdot" style="background:${TYPES[k].c}"></i>${TYPES[k].n}</button>`).join('')}</div>` : ''}
       <div class="note info" style="margin-top:18px">${icon('info', 18)}<div><b>مسار المال في المكتب:</b> يصلك الوارد من خزنة المكتب أو من الأستاذ محمود أو من عميل، ثم تصرف على ملف العميل رسومًا بإيصال أو مصروفًا مباشرًا، أو مصروفًا عموميًا للمكتب، أو تحوّل عهدة لزميل.</div></div>`;
     return;
@@ -7949,7 +7950,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-121000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-122000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
