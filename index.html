@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-123000';
+const BUILD = '20261208-211500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3994,7 +3994,8 @@ function vOld(r, el) {
 }
 
 /* ====== العملاء ====== */
-const CJ = { q: '', f: 'all', limit: 80, sort: '', sk: 'bal' };   // sort: '' = آخر نشاط، asc = الرصيد تصاعدي (الأكثر مديونية أولًا)، desc = تنازلي (الأكبر له أولًا)
+const CJ = { q: '', f: 'all', limit: 80, sort: '', sk: 'bal', bz: 'all' };
+const CJ_BZ = { all: ['👥', 'الكل'], nz: ['🚫0', 'بدون الأصفار'], cr: ['⬆️', 'ليهم فلوس'], db: ['⬇️', 'عليهم فلوس'] }, CJ_BZ_NEXT = { all: 'nz', nz: 'cr', cr: 'db', db: 'all' };   // sort: '' = آخر نشاط، asc = الرصيد تصاعدي (الأكثر مديونية أولًا)، desc = تنازلي (الأكبر له أولًا)
 const ccGet = id => { const r = hrGet('cc_' + id); return r ? r.s : ''; };
 const CC_L = { ok: '✅ حسابه مظبوط', rev: '⚠️ محتاج مراجعة حساب' };
 function ccPick(id) {
@@ -4036,6 +4037,7 @@ function vClients(r, el) {
     owing1: x => (c[x.id] || {}).bal < -0.004 && pa(x.id) >= d1
   };
   arr = arr.filter(filt[CJ.f] || filt.all);
+  if (isPriv() && CJ.bz !== 'all') { const bb = x => (c[x.id] || {}).bal || 0; arr = arr.filter(x => CJ.bz === 'nz' ? Math.abs(bb(x)) >= 0.005 : CJ.bz === 'cr' ? bb(x) > 0.004 : bb(x) < -0.004); }
   arr = clSort(arr, x => x);
   const hidN = CJ.q && CJ.f !== 'all' && !sup ? clientSearch(CJ.q, 500).filter(x => !(filt[CJ.f] || filt.all)(x)).length : 0;   // نتائج البحث اللي خارج الفلتر الحالي
   if (CJ.q && !sup) { const qk = nkey(CJ.q); if (qk) Object.values(D.clients).filter(x => +x.active === 0 && !x.mergedInto && nkey(x.name).includes(qk)).forEach(x => arr.push(x)); }
@@ -4056,9 +4058,9 @@ function vClients(r, el) {
       <tfoot><tr><td colspan="4">الإجمالي (${rows.length} عميل)</td><td class="n">${fmt(sm('inc'))}</td><td class="n">${fmt(sm('exp'))}</td><td class="n">${fmt(sm('fee'))}</td><td class="n">${fmt(r2(cr - db))}</td></tr></tfoot></table></div>`;
   }
   const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', cw: 'تعاملنا معهم الأسبوع الحالي', pw: 'تعاملنا معهم الأسبوع السابق', month: 'تعاملنا معهم الشهر الحالي', pm: 'تعاملنا معهم الشهر السابق', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
-  _pdClients = () => printClients(arr, _lbl + (CJ.q ? ' · بحث: ' + CJ.q : ''));
+  _pdClients = () => printClients(arr, _lbl + (isPriv() && CJ.bz !== 'all' ? ' · ' + CJ_BZ[CJ.bz][1] : '') + (CJ.q ? ' · بحث: ' + CJ.q : ''));
   el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? 'تقرير عملاء ' + PL[CJ.f] + ' — من ' + dF(from) + ' إلى ' + dF(to) : 'العملاء'}</div></div></div>
-    <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
+    <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn sm ${CJ.bz !== 'all' ? 'pri' : ''}" data-act="cj-bz" title="فلتر الرصيد: اضغط للتبديل" aria-label="فلتر الرصيد">${CJ_BZ[CJ.bz][0]} ${CJ_BZ[CJ.bz][1]}</button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
     <div class="filters card pad">
       <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل" readonly data-act="cl-spop" style="cursor:pointer"></div>
       <div class="row" style="align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="small muted">عرض</span><select class="inp" style="flex:1 1 220px;max-width:340px" data-act-change="cj-f">${[['all', 'كل العملاء'], ['fu', '📊 المتابعة'], ['cw', '📅 تعاملنا معهم الأسبوع الحالي'], ['pw', '📅 تعاملنا معهم الأسبوع السابق'], ['month', '📅 تعاملنا معهم الشهر الحالي'], ['pm', '📅 تعاملنا معهم الشهر السابق'], ['quarter', '📅 تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['cw', 'pw', 'month', 'pm', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<option value="${k}" ${CJ.f === k ? 'selected' : ''}>${l} (${counts[k]})</option>`).join('')}</select></div>
@@ -7464,6 +7466,7 @@ const ACT = {
   'cs-per': el => { CST.per = el.dataset.per; [CST.from, CST.to] = csPeriod(el.dataset.per); render(); },
   'cs-kind': el => { CST.kind = el.dataset.k; render(); },
   'pd-clients': () => { _pdClients && _pdClients(); },
+  'cj-bz': () => { CJ.bz = CJ_BZ_NEXT[CJ.bz] || 'all'; CJ.limit = 80; render(); },
   'sj-one': el => sjOne(el.dataset.id),
   'rem-open': el => remForm(el.dataset.id),
   'cxk': el => { hrPut({ ['hr_cx_' + el.dataset.id]: { c: el.dataset.id, k: el.dataset.k, by: ME.id, at: nowIso(), ...(el.dataset.k ? {} : { del: 1 }) } }); render(); },
@@ -7950,7 +7953,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-123000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-211500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
