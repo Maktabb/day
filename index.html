@@ -313,6 +313,7 @@ textarea.inp{min-height:70px;resize:vertical}
   padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
 @media (min-width:700px){.modal{border-radius:20px}}
 .modal.wide{max-width:860px}
+body.kb-pad{padding-bottom:60vh}
 .modal h3{margin:0 0 14px;color:var(--navy);font-size:17px;display:flex;align-items:center;gap:8px}
 .modal .acts{display:flex;gap:8px;justify-content:flex-start;margin-top:16px;flex-wrap:wrap}
 .toast{position:fixed;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-16px);
@@ -1296,6 +1297,7 @@ html{overscroll-behavior-y:none}
 body.srch .filters.card{position:sticky;top:var(--toph,64px);z-index:25;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .brand small.pgn{color:#b8975a;font-weight:700;font-size:13px}
 body.srch .filters .search{margin:0}
+body.srch .filters.card{padding-top:8px;padding-bottom:8px;gap:6px}body.srch .filters.card>*:not(:has(.search input:focus)){display:none}body.srch .filters .fbar>*:not(.search){display:none}
 body.srch #ai-fab{display:none}
 .pg-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}.pg-row .pgt{flex:1;min-width:0}.pg-row .pgt small{display:block;white-space:nowrap}.ib-pr{background:var(--fill);color:var(--navy,#0f2747)}.pg-row{gap:8px}.ib-plus{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;flex:none}
 
@@ -2099,7 +2101,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261210-001500';
+const BUILD = '20261210-012000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2416,8 +2418,16 @@ function modal(html, cls = '') {
   xb.type = 'button'; xb.className = 'gls mx no-print'; xb.title = 'إغلاق'; xb.setAttribute('aria-label', 'إغلاق'); xb.innerHTML = '<i>✖️</i>';
   xb.onclick = () => { const c = md.querySelector('[data-k="0"], #ec-no, [data-act="mclose"]'); if (c) c.click(); else closeModal(); };
   md.prepend(xb);
+  /* أي نافذة فيها مربع بحث: تتثبّت أعلى الشاشة عشان الكيبورد ما يغطيش نتايج البحث */
+  if (md.querySelector('.search input, input[type=search], input[id$="-q"]') && !cls.includes('nosearchtop')) { const mb = md.parentElement; mb.style.alignItems = 'flex-start'; mb.style.paddingTop = 'max(8px, env(safe-area-inset-top))'; md.style.borderRadius = '16px'; md.style.margin = '0 8px'; md.style.maxHeight = '94dvh'; }
   return md;
 }
+/* مربعات البحث جوه الصفحات (اليومية، العملاء، المتابعة…): أول ما تضغط عليها تطلع لأعلى الشاشة وتتوسّع مساحة النتايج فوق الكيبورد */
+(() => {
+  const isS = el => el && el.matches && el.matches('.search input:not([readonly]), input[type=search], #log-q') && !el.closest('#modal-root');
+  document.addEventListener('focusin', e => { const el = e.target; if (!isS(el)) return; document.body.classList.add('kb-pad'); [200, 500].forEach(t => setTimeout(() => { if (document.activeElement === el) { const f = el.closest('.filters.card') || el, r = f.getBoundingClientRect(), th = f === el ? 78 : (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--toph')) || 64) + 4; if (Math.abs(r.top - th) > 6) window.scrollTo(0, window.scrollY + r.top - th); } }, t)); });
+  document.addEventListener('focusout', e => { if (isS(e.target)) setTimeout(() => { if (!isS(document.activeElement)) document.body.classList.remove('kb-pad'); }, 250); });
+})();
 function closeModal() { $('#modal-root').innerHTML = ''; document.body.style.overflow = ''; if (_pendingRefresh) { _pendingRefresh = false; render(); } }
 const modalOpen = () => !!$('#modal-root').firstChild;
 function ask(msg, ok = 'متابعة', danger = false) {
@@ -7972,7 +7982,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261210-001500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261210-012000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
