@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261208-224500';
+const BUILD = '20261209-084500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3877,17 +3877,18 @@ function printReview(list, tabName, who) {
 }
 /* بيان أرصدة العملاء */
 /* ترتيب العملاء: أبجدي / آخر دفعة / آخر مصروف / الرصيد — تصاعدي أو تنازلي */
-const CJ_SK = [['bal', 'الرصيد'], ['name', 'أبجدي'], ['pay', 'آخر دفعة'], ['exp', 'آخر مصروف']];
+const CJ_SK = [['bal', 'الرصيد'], ['ag', '🤝 رصيد الاتفاق'], ['name', 'أبجدي'], ['pay', 'آخر دفعة'], ['exp', 'آخر مصروف']];
 function clSort(list, get) {
   if (!CJ.sort) return list;
   const c = calc().cli, last = { pay: {}, exp: {} };
   if (CJ.sk === 'pay' || CJ.sk === 'exp') activeTx().forEach(t => { if (!t.clientId) return; const k = CJ.sk === 'pay' ? t.type === 'IN_CLIENT' : (t.type === 'GOV_FEE' || t.type === 'OP_EXP'); if (!k) return; const id = resCid(t.clientId), m = last[CJ.sk]; if (!m[id] || t.date > m[id]) m[id] = t.date; });
   const x0 = e => get(e), d = CJ.sort === 'asc' ? 1 : -1;
-  const v = e => { const x = x0(e); return CJ.sk === 'name' ? String(x.name || '').replace(/^\s*ال/, '').trim() : CJ.sk === 'bal' ? (((c[x.id] || {}).bal) || 0) : (last[CJ.sk][x.id] || ''); };
-  return list.slice().sort((a, b) => { const A = v(a), B = v(b); if (CJ.sk === 'pay' || CJ.sk === 'exp') { if (!A && !B) return 0; if (!A) return 1; if (!B) return -1; }   // اللي ملوش دفعة/مصروف في الآخر دايمًا
+  const v = e => { const x = x0(e); return CJ.sk === 'name' ? String(x.name || '').replace(/^\s*ال/, '').trim() : CJ.sk === 'bal' ? (((c[x.id] || {}).bal) || 0) : CJ.sk === 'ag' ? agMap()[x.id] : (last[CJ.sk][x.id] || ''); };
+  return list.slice().sort((a, b) => { const A = v(a), B = v(b); if (CJ.sk === 'ag') { if (A == null && B == null) return 0; if (A == null) return 1; if (B == null) return -1; }
+    if (CJ.sk === 'pay' || CJ.sk === 'exp') { if (!A && !B) return 0; if (!A) return 1; if (!B) return -1; }   // اللي ملوش دفعة/مصروف في الآخر دايمًا
     return (CJ.sk === 'name' ? String(A).localeCompare(String(B), 'ar') : (A < B ? -1 : A > B ? 1 : 0)) * d; });
 }
-const cjDesc = () => { const o = { bal: ['الأكثر مديونية أولًا', 'الأكبر رصيد له أولًا'], name: ['أ ← ي', 'ي ← أ'], pay: ['الأقدم دفعة أولًا', 'الأحدث دفعة أولًا'], exp: ['الأقدم مصروف أولًا', 'الأحدث مصروف أولًا'] }[CJ.sk]; return o; };
+const cjDesc = () => { const o = { bal: ['الأكثر مديونية أولًا', 'الأكبر رصيد له أولًا'], ag: ['الأكثر مديونية في الاتفاق أولًا', 'الأكبر رصيد له في الاتفاق أولًا'], name: ['أ ← ي', 'ي ← أ'], pay: ['الأقدم دفعة أولًا', 'الأحدث دفعة أولًا'], exp: ['الأقدم مصروف أولًا', 'الأحدث مصروف أولًا'] }[CJ.sk]; return o; };
 function printClients(arr, label) {
   const c = calc().cli;
   const rows = arr.map(x => ({ x, s: c[x.id] || { n: 0, paid: 0, opening: 0, chg: 0, fees: 0, ops: 0, refund: 0, bal: 0 } }));
@@ -3994,8 +3995,12 @@ function vOld(r, el) {
 }
 
 /* ====== العملاء ====== */
-const CJ = { q: '', f: 'all', limit: 80, sort: '', sk: 'bal', bz: 'all' };
-const CJ_BZ = { all: ['👥', 'الكل'], nz: ['🚫', 'بدون الأصفار'], cr: ['⬆️', 'ليهم فلوس'], db: ['⬇️', 'عليهم فلوس'] }, CJ_BZ_NEXT = { all: 'nz', nz: 'cr', cr: 'db', db: 'all' };   // sort: '' = آخر نشاط، asc = الرصيد تصاعدي (الأكثر مديونية أولًا)، desc = تنازلي (الأكبر له أولًا)
+const CJ = { q: '', f: 'all', limit: 80, sort: '', sk: 'bal', bz: 'all', ab: 'all' };
+const CJ_BZ = { all: ['👥', 'الكل'], nz: ['🚫', 'بدون الأصفار'], cr: ['⬆️', 'ليهم فلوس'], db: ['⬇️', 'عليهم فلوس'], zr: ['0️⃣', 'رصيدهم خالص'] }, CJ_BZ_NEXT = { all: 'nz', nz: 'cr', cr: 'db', db: 'zr', zr: 'all' };
+const bzOk = (m, v) => m === 'nz' ? Math.abs(v) >= 0.005 : m === 'cr' ? v > 0.004 : m === 'db' ? v < -0.004 : m === 'zr' ? Math.abs(v) < 0.005 : true;
+/* رصيد الاتفاق لكل عميل محاسَب باتفاق (موجب = له، سالب = عليه) — بيتحسب مرة واحدة لكل تغيير في البيانات */
+let _agM = null, _agV = -1;
+const agMap = () => { if (_agM && _agV === VER) return _agM; const o = {}; Object.keys((D && D.lists) || {}).forEach(k => { if (!k.startsWith('bill_')) return; const id = k.slice(5), b = billGet(id); if (b.m !== 'agree' || !D.clients[id]) return; try { o[id] = -billCalc(id).agBal; } catch (e) { } }); _agM = o; _agV = VER; return o; };   // sort: '' = آخر نشاط، asc = الرصيد تصاعدي (الأكثر مديونية أولًا)، desc = تنازلي (الأكبر له أولًا)
 const ccGet = id => { const r = hrGet('cc_' + id); return r ? r.s : ''; };
 const CC_L = { ok: '✅ حسابه مظبوط', rev: '⚠️ محتاج مراجعة حساب' };
 function ccPick(id) {
@@ -4038,7 +4043,9 @@ function vClients(r, el) {
   };
   arr = arr.filter(filt[CJ.f] || filt.all);
   const _bz = CJ_BZ[CJ.bz] ? CJ.bz : 'all';
-  if (isPriv() && _bz !== 'all') { const bb = x => (c[x.id] || {}).bal || 0; arr = arr.filter(x => _bz === 'nz' ? Math.abs(bb(x)) >= 0.005 : _bz === 'cr' ? bb(x) > 0.004 : bb(x) < -0.004); }
+  if (isPriv() && _bz !== 'all') arr = arr.filter(x => bzOk(_bz, (c[x.id] || {}).bal || 0));
+  const _ab = CJ_BZ[CJ.ab] ? CJ.ab : 'all', _ag = isPriv() ? agMap() : {};
+  if (isPriv() && _ab !== 'all') arr = arr.filter(x => _ag[x.id] != null && bzOk(_ab, _ag[x.id]));
   arr = clSort(arr, x => x);
   const hidN = CJ.q && CJ.f !== 'all' && !sup ? clientSearch(CJ.q, 500).filter(x => !(filt[CJ.f] || filt.all)(x)).length : 0;   // نتائج البحث اللي خارج الفلتر الحالي
   if (CJ.q && !sup) { const qk = nkey(CJ.q); if (qk) Object.values(D.clients).filter(x => +x.active === 0 && !x.mergedInto && nkey(x.name).includes(qk)).forEach(x => arr.push(x)); }
@@ -4059,12 +4066,13 @@ function vClients(r, el) {
       <tfoot><tr><td colspan="4">الإجمالي (${rows.length} عميل)</td><td class="n">${fmt(sm('inc'))}</td><td class="n">${fmt(sm('exp'))}</td><td class="n">${fmt(sm('fee'))}</td><td class="n">${fmt(r2(cr - db))}</td></tr></tfoot></table></div>`;
   }
   const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', cw: 'تعاملنا معهم الأسبوع الحالي', pw: 'تعاملنا معهم الأسبوع السابق', month: 'تعاملنا معهم الشهر الحالي', pm: 'تعاملنا معهم الشهر السابق', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
-  _pdClients = () => printClients(arr, _lbl + (isPriv() && _bz !== 'all' ? ' · ' + CJ_BZ[_bz][1] : '') + (CJ.q ? ' · بحث: ' + CJ.q : ''));
+  _pdClients = () => printClients(arr, _lbl + (isPriv() && _bz !== 'all' ? ' · ' + CJ_BZ[_bz][1] : '') + (isPriv() && _ab !== 'all' ? ' · الاتفاق: ' + CJ_BZ[_ab][1] : '') + (CJ.q ? ' · بحث: ' + CJ.q : ''));
   el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? 'تقرير عملاء ' + PL[CJ.f] + ' — من ' + dF(from) + ' إلى ' + dF(to) : 'العملاء'}</div></div></div>
-    <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn sm ${_bz !== 'all' ? 'pri' : ''}" data-act="cj-bz" style="white-space:nowrap" title="فلتر الرصيد: اضغط للتبديل" aria-label="فلتر الرصيد">${CJ_BZ[_bz][0]} ${CJ_BZ[_bz][1]}</button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
+    <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
     <div class="filters card pad">
       <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل" readonly data-act="cl-spop" style="cursor:pointer"></div>
       <div class="row" style="align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="small muted">عرض</span><select class="inp" style="flex:1 1 220px;max-width:340px" data-act-change="cj-f">${[['all', 'كل العملاء'], ['fu', '📊 المتابعة'], ['cw', '📅 تعاملنا معهم الأسبوع الحالي'], ['pw', '📅 تعاملنا معهم الأسبوع السابق'], ['month', '📅 تعاملنا معهم الشهر الحالي'], ['pm', '📅 تعاملنا معهم الشهر السابق'], ['quarter', '📅 تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['cw', 'pw', 'month', 'pm', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<option value="${k}" ${CJ.f === k ? 'selected' : ''}>${l} (${counts[k]})</option>`).join('')}</select></div>
+      ${isPriv() ? `<div class="row no-print" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><span class="small muted">الرصيد</span><button class="btn sm ${_bz !== 'all' ? 'pri' : ''}" data-act="cj-bz" style="white-space:nowrap" title="فلتر الرصيد: اضغط للتبديل" aria-label="فلتر الرصيد">${CJ_BZ[_bz][0]} ${CJ_BZ[_bz][1]}</button><button class="btn sm ${_ab !== 'all' ? 'pri' : ''}" data-act="cj-ab" style="white-space:nowrap" title="فلتر رصيد الاتفاق: اضغط للتبديل" aria-label="فلتر رصيد الاتفاق">🤝 الاتفاق: ${_ab === 'all' ? 'الكل' : CJ_BZ[_ab][1]}</button></div>` : ''}
       ${isPriv() ? `<div class="row no-print" style="gap:8px;margin-top:8px;align-items:center"><span class="small muted">ترتيب</span><select class="inp" style="width:auto;padding:6px 8px" data-act-change="cj-sk" aria-label="الترتيب حسب">${CJ_SK.map(([k, l]) => `<option value="${k}" ${CJ.sk === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="cs-ord"><button class="${CJ.sort === 'asc' ? 'on' : ''}" data-act="cj-sort" data-k="asc" title="تصاعدي: ${cjDesc()[0]}" aria-label="تصاعدي">↑</button><button class="${CJ.sort === 'desc' ? 'on' : ''}" data-act="cj-sort" data-k="desc" title="تنازلي: ${cjDesc()[1]}" aria-label="تنازلي">↓</button></div>${CJ.sort ? `<button class="btn sm ghost" data-act="cj-sort" data-k="">ترتيب النشاط</button>` : ''}<span class="grow"></span><button class="btn sm" data-act="pd-clients">👁 استعراض PDF</button></div>` : ''}
     </div>
     ${rep}
@@ -4075,7 +4083,7 @@ function vClients(r, el) {
       return `<div class="lrow" data-act="go" data-h="client/${x.id}"><div class="av">${esc(initials(x.name))}</div>
         <div class="grow"><b>${esc(x.name)}</b>${+x.active === 0 ? ' <span class="badge warn">محذوف</span>' : ''}<div class="small muted">${x.phone ? `<span class="num">${esc(x.phone)}</span>` : '<span class="badge warn">بدون رقم</span>'}
         ${a ? ` · ${a.n} حركة في الإكسيل` : ''}${act(x.id) ? ` · آخر نشاط ${dShort(act(x.id))}` : ''}</div>${(b => b ? `<div class="small">${b}</div>` : '')(fuBadge(x.id))}${ccGet(x.id) ? `<div class="small ${ccGet(x.id) === 'rev' ? 'neg' : 'pos'}">${CC_L[ccGet(x.id)]}</div>` : ''}</div>
-        ${s && s.n ? `<b class="${s.bal < 0 ? 'neg' : 'pos'}">${money(s.bal)}</b>` : (SAB[x.id] != null ? `<b class="${SAB[x.id] < 0 ? 'neg' : 'pos'}" title="رصيد المحاسب الذكي">${money(SAB[x.id])}</b>` : '')}${cliCollBtn(x.id)}</div>`;
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${s && s.n ? `<b class="${s.bal < 0 ? 'neg' : 'pos'}">${money(s.bal)}</b>` : (SAB[x.id] != null ? `<b class="${SAB[x.id] < 0 ? 'neg' : 'pos'}" title="رصيد المحاسب الذكي">${money(SAB[x.id])}</b>` : '')}${_ag[x.id] != null ? `<small class="${_ag[x.id] < -0.004 ? 'neg' : 'pos'}" style="white-space:nowrap" title="رصيد الاتفاق">🤝 <span class="num">${money(_ag[x.id])}</span></small>` : ''}</div>${cliCollBtn(x.id)}</div>`;
     }).join('') || '<div class="empty">لا يوجد عملاء مطابقون.</div>'}
     ${arr.length > CJ.limit ? `<div class="totbar"><button class="btn sm" data-act="cj-more">عرض المزيد (${arr.length - CJ.limit})</button></div>` : ''}</div>`;
 }
@@ -7468,6 +7476,7 @@ const ACT = {
   'cs-kind': el => { CST.kind = el.dataset.k; render(); },
   'pd-clients': () => { _pdClients && _pdClients(); },
   'cj-bz': () => { CJ.bz = CJ_BZ_NEXT[CJ.bz] || 'all'; CJ.limit = 80; render(); },
+  'cj-ab': () => { CJ.ab = CJ_BZ_NEXT[CJ.ab] || 'all'; CJ.limit = 80; render(); },
   'sj-one': el => sjOne(el.dataset.id),
   'rem-open': el => remForm(el.dataset.id),
   'cxk': el => { hrPut({ ['hr_cx_' + el.dataset.id]: { c: el.dataset.id, k: el.dataset.k, by: ME.id, at: nowIso(), ...(el.dataset.k ? {} : { del: 1 }) } }); render(); },
@@ -7954,7 +7963,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261208-224500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261209-084500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
