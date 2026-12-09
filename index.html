@@ -2101,7 +2101,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261210-012000';
+const BUILD = '20261210-015000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7982,7 +7982,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261210-012000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261210-015000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -8935,8 +8935,10 @@ function crmFilings() {
   _crmF = out.sort((a, b) => a.due.localeCompare(b.due)); _crmFk = k; return _crmF;
 }
 /* مستخرج السجل من اليومية: ينتهي بعد 3 شهور من تاريخه */
+let _crxV = -1, _crxR = null, _crxC = 0;
 function crmExtracts() {
-  const res = { by: {}, pend: [] };
+  if (_crxR && _crxV === VER && _crxC === (typeof CRM_ST !== 'undefined' ? CRM_ST.at || 0 : 0)) return _crxR;   // محسوبة مرة واحدة لكل تغيير (كانت بتتحسب لكل شركة وتعلّق الصفحة)
+  const res = { by: {}, pend: [] }; _crxR = res; _crxV = VER; _crxC = typeof CRM_ST !== 'undefined' ? CRM_ST.at || 0 : 0;
   activeTx().filter(t => t.clientId && /مستخرج/.test((t.category || '') + ' ' + (t.description || '')) && /سجل/.test((t.category || '') + ' ' + (t.description || ''))).forEach(t => {
     const cl = D.clients[resCid(t.clientId)], p = cl && crmPByPhone(cl.phone); if (!p) return;
     const cos = crmCos(p.id); if (!cos.length) return;
@@ -9132,9 +9134,9 @@ function vCrm(r, el) {
     if (canTab('formation') && Date.now() - FP.at > 300000) fpSync();
     return;
   }
-  const qn = nkey(CV.q), all = crmP(), F = {
+  const EXV = crmExtracts(), EXL = addDays(today(), 30), qn = nkey(CV.q), all = crmP(), F = {
     '': () => true, vat: p => crmCos(p.id).some(c => yes(c.vat)), simpl: p => crmCos(p.id).some(c => yes(c.simpl)), einv: p => crmCos(p.id).some(c => yes(c.einv)),
-    exp: p => crmCos(p.id).some(c => { const x = crExpOf(c); return x && x <= addDays(today(), 30); }), nolink: p => !crmAccOf(p).length
+    exp: p => crmCos(p.id).some(c => { const x = crExpOf(c, EXV); return x && x <= EXL; }), nolink: p => !crmAccOf(p).length
   };
   const L = all.filter(p => (!qn || nkey(p.name).includes(qn) || normPhone(p.phone).includes(normPhone(CV.q)) || crmCos(p.id).some(c => nkey(c.name).includes(qn) || String(c.tax).includes(CV.q))) && (F[CV.f] || F[''])(p));
   const byPh = {}; activeClients().forEach(c => { const n = normPhone(c.phone); if (n) (byPh[n] = byPh[n] || []).push(c); });
