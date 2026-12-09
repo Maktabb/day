@@ -2099,7 +2099,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261209-084500';
+const BUILD = '20261210-001500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4348,6 +4348,15 @@ function ivSection() {
     ${paid.length ? `<div class="tk-who"><button class="chip ${IV.all ? 'on' : ''}" data-act="iv-all">${IV.all ? '☑' : '☐'} إظهار المتسددة <small>${paid.length}</small></button></div>` : ''}
     ${L.length ? L.map(row).join('') : '<div class="card pad empty">مفيش فواتير مستحقة 🎉</div>'}`;
 }
+/* تقسيم التحصيل لأقسام حسب المسؤول: تحصيلات محمود سالم الأول، وبعدين كل زميل، وآخرها «بدون مسؤول» */
+function coGroup(rows) {
+  if (!isPriv()) return [{ h: '', r: rows }];
+  const us = liveUsers().filter(u => +u.active !== 0), isBoss = u => /محمود\s*سالم/.test(u.name || ''), order = us.filter(isBoss).concat(us.filter(u => !isBoss(u))), seen = new Set(), out = [];
+  const mk = (title, list) => { if (!list.length) return; out.push({ h: `<div class="co-grp" style="margin:16px 4px 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:1.05em">${title}</b><span class="badge">${list.length}</span><span class="grow"></span><small class="muted">المطلوب: <b class="num neg">${fmt(r2(list.reduce((n, q) => n + Math.max(q.owe, 0), 0)))}</b></small></div>`, r: list }); };
+  order.forEach(u => { const L = rows.filter(q => !seen.has(q.x.c) && wHas(q.x.w, u.id)); L.forEach(q => seen.add(q.x.c)); mk(isBoss(u) ? '👔 تحصيلات ' + esc(bareName(u.name)) : '👤 ' + esc(bareName(u.name)), L); });
+  mk('❔ بدون مسؤول', rows.filter(q => !seen.has(q.x.c)));
+  return out.length ? out : [{ h: '', r: rows }];
+}
 function vCollect(r, el) {
   apMigrate();
   const rowsAll = collRows(), td = today();
@@ -4373,7 +4382,7 @@ function vCollect(r, el) {
       <div data-act="co-s" data-k="wo" style="cursor:pointer"><small>📄 ما خلصش</small><b>${nOpen}</b></div>
       <div class="bal ${tot > 0 ? 'neg' : ''}"><small>المتوقع تحصيله (الشغل الخلصان)</small><b class="${tot > 0 ? 'neg' : 'pos'}">${fmt(tot)}</b></div>
     </div>
-    ${rows.length ? rows.map(({ x, s, owe, own, lbl }) => { const c = D.clients[x.c], isLate = owe > 0.004 && x.d && x.d < td, has = owe > 0.004;
+    ${rows.length ? coGroup(rows).map(g => g.h + g.r.map(({ x, s, owe, own, lbl }) => { const c = D.clients[x.c], isLate = owe > 0.004 && x.d && x.d < td, has = owe > 0.004;
       const pv = isPriv(), LG = (x.log || []).slice().reverse();
       return `<div class="card co-c${isLate ? ' late' : ''}${x.cd ? ' cdone' : ''}"><div class="co-top">${pv ? `<a class="co-n" href="#client/${c.id}">${esc(c.name)}</a>` : `<span class="co-n">${esc(c.name)}</span>`}
           <div class="co-amt"><small>${lbl ? esc(lbl) : (has ? 'المطلوب تحصيله' : (s.bal > 0.004 ? 'له رصيد دائن' : 'مسدَّد'))}</small><b class="${has ? 'neg' : 'pos'}">${fmt(has ? owe : Math.max(s.bal || 0, 0))}</b></div></div>
@@ -4392,7 +4401,7 @@ function vCollect(r, el) {
           ${pv ? rb('ap-add', '📅', 'موعد تحصيل', { at: `data-c="${c.id}" data-k="collect"` }) : ''}
           ${rb('co-done', x.cd ? '↩️' : icon('check', 20, 2.6), x.cd ? 'تراجع عن «تم التحصيل»' : 'تم التحصيل', { at: `data-id="${c.id}"`, cls: x.cd ? '' : 'ok' })}
           ${pv ? rb('coll-del', '✕', 'إغلاق — شيليه من التحصيل', { at: `data-id="${c.id}"`, cls: 'x' }) : ''}
-          ${pv ? rb('co-more', '⋯', 'تعديل / حالة الشغل / موعد', { at: `data-id="${c.id}"`, cls: 'more' }) : ''}</div></div>`; }).join('')
+          ${pv ? rb('co-more', '⋯', 'تعديل / حالة الشغل / موعد', { at: `data-id="${c.id}"`, cls: 'more' }) : ''}</div></div>`; }).join('')).join('')
     : `<div class="card pad empty" style="margin-top:12px">لسه ماحدّدتيش عملاء للتحصيل. اضغط «إضافة عميل»، أو افتح أي عميل واضغط «علّم للتحصيل».</div>`}
     ${ivSection()}
     ${isPriv() && canTab('tax') ? taxSection() : ''}
@@ -7963,7 +7972,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261209-084500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261210-001500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
