@@ -2101,7 +2101,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261210-021500';
+const BUILD = '20261212-181500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2968,7 +2968,7 @@ function vExtq(r, el) {
 }
 /* ===== تذكيرات التجديدات: مستخرج السجل من اليومية (3 شهور) + تذكيرات بتتسجّل يدوي (بطاقة ضريبية، قيمة مضافة، ختم، توقيع…) ===== */
 const RN_K = ['بطاقة ضريبية', 'شهادة قيمة مضافة', 'سجل تجاري (تجديد القيد)', 'مستخرج سجل تجاري', 'فاتورة إلكترونية / توقيع إلكتروني', 'ختم إلكتروني', 'رخصة', 'عضوية غرفة / اتحاد', 'توكيل', 'أخرى'];
-const RNV = { f: '', who: '' };
+const RNV = { f: '', who: '', g: 'k' };
 const rnMan = () => hrAll('rn_').filter(r => r.id && !r.del);
 function rnItems() {
   const td = today(), out = [], E = extAll(), X = new Set(hrAll('rnx_').filter(r => r.c && !r.del).map(r => r.c + '|' + r.d));
@@ -2993,11 +2993,19 @@ function vRenew(r, el) {
   const td = today(), L = rnList(), late = L.filter(x => x.due < td), soon = L.filter(x => x.due >= td && x.due <= addDays(td, 30)), later = L.filter(x => x.due > addDays(td, 30));
   const ks = [...new Set(rnItems().map(x => x.k))];
   const sec = (t, a, cls) => a.length ? `<div class="tk-g ${cls || ''}">${t} <small>(${a.length})</small></div><div class="card">${a.map(rnRow).join('')}</div>` : '';
+  /* تقسيم حسب نوع التجديد: سجل تجاري، بطاقة ضريبية، فواتير… وجوه كل نوع الأقرب انتهاءً الأول */
+  const KI = { 'سجل تجاري (تجديد القيد)': '📘', 'مستخرج سجل تجاري': '📄', 'بطاقة ضريبية': '🪪', 'شهادة قيمة مضافة': '🧾', 'فاتورة إلكترونية / توقيع إلكتروني': '🧮', 'ختم إلكتروني': '🔏', 'رخصة': '📜', 'عضوية غرفة / اتحاد': '🏛️', 'توكيل': '✍️', 'أخرى': '📌' };
+  const kOrd = k => { const i = RN_K.indexOf(k); return i < 0 ? 99 : i; };
+  const byK = () => [...new Set(L.map(x => x.k))].sort((a, b) => kOrd(a) - kOrd(b) || a.localeCompare(b, 'ar')).map(k => {
+    const a = L.filter(x => x.k === k), lt = a.filter(x => x.due < td).length, sn = a.filter(x => x.due >= td && x.due <= addDays(td, 30)).length;
+    return `<div class="tk-g ${lt ? 'late' : ''}">${KI[k] || '🔔'} ${esc(k)} <small>(${a.length}${lt ? ' · ⚠️ ' + lt + ' انتهت' : ''}${sn ? ' · 📌 ' + sn + ' قريب' : ''})</small></div><div class="card">${a.map(rnRow).join('')}</div>`;
+  }).join('');
   el.innerHTML = `<h1 class="pg">🔔 تذكيرات التجديدات <span class="sp"></span>${rb('rn-add', '➕', 'تذكير جديد', { cls: 'pri' })}${pdfRb('rn-pr', 'طباعة التذكيرات')}</h1>
     <div class="card sumrow"><div><small>⚠️ انتهت</small><b class="${late.length ? 'neg' : ''}">${late.length}</b></div><div><small>📌 خلال 30 يوم</small><b>${soon.length}</b></div><div><small>🗓️ بعد كده</small><b>${later.length}</b></div></div>
     <div class="chips scroll" style="margin:10px 0"><button class="chip ${!RNV.f ? 'on' : ''}" data-act="rn-f" data-v="">كل الأنواع</button>${ks.map(k => `<button class="chip ${RNV.f === k ? 'on' : ''}" data-act="rn-f" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>
     <div class="chips" style="margin-bottom:10px"><button class="chip ${RNV.who !== 'me' ? 'on' : ''}" data-act="rn-who" data-v="">الكل</button><button class="chip ${RNV.who === 'me' ? 'on' : ''}" data-act="rn-who" data-v="me">المسندة ليّا</button></div>
-    ${sec('⚠️ انتهت', late, 'late')}${sec('📌 خلال 30 يوم', soon)}${sec('🗓️ بعد كده', later)}
+    <div class="chips" style="margin-bottom:10px"><button class="chip ${RNV.g === 'k' ? 'on' : ''}" data-act="rn-g" data-v="k">🗂️ حسب النوع</button><button class="chip ${RNV.g !== 'k' ? 'on' : ''}" data-act="rn-g" data-v="t">⏳ حسب الموعد</button></div>
+    ${RNV.g === 'k' ? byK() : sec('⚠️ انتهت', late, 'late') + sec('📌 خلال 30 يوم', soon) + sec('🗓️ بعد كده', later)}
     ${L.length ? '' : '<div class="card pad empty">مفيش تذكيرات. دوس ➕ وضيف تذكير (بطاقة ضريبية، قيمة مضافة، ختم…). ومستخرجات السجل بتظهر هنا لوحدها من اليومية.</div>'}
     <p class="small muted" style="margin:10px 2px">مستخرج السجل بيظهر لوحده قبل انتهاء الـ3 شهور من آخر مستخرج اتصرف في اليومية، وبيفضل ظاهر لحد شهر بعد انتهائه. لما يتجدد ويتسجّل في اليومية، التذكير بيتحدّث لوحده.</p>`;
 }
@@ -3005,19 +3013,20 @@ function rnForm(id) {
   const cur = id ? rnMan().find(r => r.id === id) : null; let pick = cur ? cur.c : '';
   const m = modal(`<h3>🔔 ${cur ? 'تعديل تذكير' : 'تذكير تجديد جديد'}</h3>
     ${fld('العميل', `<div id="rn-p" class="small" style="margin-bottom:4px">${pick ? 'المختار: <b>' + esc(clientName(pick)) + '</b>' : ''}</div><input id="rn-q" class="inp" placeholder="ابحث باسم العميل…" autocomplete="off"><div id="rn-l"></div>`)}
-    ${fld('نوع التجديد', `<select id="rn-k" class="inp">${RN_K.map(k => `<option ${cur && cur.k === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+    ${fld('نوع التجديد', `<select id="rn-k" class="inp">${RN_K.map(k => `<option ${cur && (cur.k === k || (k === 'أخرى' && !RN_K.includes(cur.k))) ? 'selected' : ''}>${k}</option>`).join('')}</select><input id="rn-k2" class="inp" style="margin-top:6px;${cur && !RN_K.includes(cur.k) ? '' : 'display:none'}" placeholder="اسم نوع التجديد (مثلًا: تصريح، اشتراك…)" value="${esc(cur && !RN_K.includes(cur.k) ? cur.k : '')}">`, { help: 'اختاري «أخرى» عشان تكتبي نوع جديد، وهيتعمل له قسم لوحده.' })}
     ${fld('تاريخ الانتهاء', `<input id="rn-dd" type="date" class="inp" value="${esc(cur ? cur.due : addMonths(today(), 12))}">`)}
     ${fld('بيتكرر كل', `<select id="rn-rep" class="inp"><option value="0">مش بيتكرر</option>${[3, 6, 12, 24, 36, 60].map(n => `<option value="${n}" ${cur && +cur.rep === n ? 'selected' : (!cur && n === 12 ? 'selected' : '')}>${n} شهر</option>`).join('')}</select>`, { help: 'لما تعلّم «اتجدد» التاريخ الجديد بيتحسب لوحده.' })}
     ${fld('المسؤولين', dpWPick(cur ? cur.ws || [] : []))}
     ${fld('ملاحظة', `<input id="rn-n" class="inp" value="${esc(cur ? cur.n || '' : '')}">`)}
     <div class="acts"><button class="btn pri" id="rn-sv">حفظ</button>${cur ? '<button class="btn danger" id="rn-del">حذف</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
   const q = m.querySelector('#rn-q'), L = m.querySelector('#rn-l');
+  m.querySelector('#rn-k').onchange = e => { m.querySelector('#rn-k2').style.display = e.target.value === 'أخرى' ? '' : 'none'; };
   q.oninput = () => { const v = q.value.trim(); L.innerHTML = v ? `<div class="card" style="max-height:200px;overflow:auto">${clientSearch(v, 12).map(c => `<div class="lrow" data-pk="${esc(c.id)}" style="cursor:pointer">${esc(c.name)}</div>`).join('')}</div>` : ''; };
   L.addEventListener('click', e => { const r = e.target.closest('[data-pk]'); if (!r) return; pick = r.dataset.pk; q.value = ''; L.innerHTML = ''; m.querySelector('#rn-p').innerHTML = 'المختار: <b>' + esc(clientName(pick)) + '</b>'; });
   m.querySelector('#rn-sv').onclick = () => {
     if (!pick) return toast('اختار العميل', 'err'); const due = m.querySelector('#rn-dd').value; if (!due) return toast('اكتب تاريخ الانتهاء', 'err');
     const rid = cur ? cur.id : uid('RN');
-    hrPut({ ['hr_rn_' + rid]: { ...(cur || {}), id: rid, c: resCid(pick), k: m.querySelector('#rn-k').value, due, rep: +m.querySelector('#rn-rep').value || 0, ws: dpWRead(m), n: m.querySelector('#rn-n').value.trim(), by: cur ? cur.by : ME.id, at: cur ? cur.at : nowIso(), up: nowIso() } });
+    hrPut({ ['hr_rn_' + rid]: { ...(cur || {}), id: rid, c: resCid(pick), k: (m.querySelector('#rn-k').value === 'أخرى' && m.querySelector('#rn-k2').value.trim()) || m.querySelector('#rn-k').value, due, rep: +m.querySelector('#rn-rep').value || 0, ws: dpWRead(m), n: m.querySelector('#rn-n').value.trim(), by: cur ? cur.by : ME.id, at: cur ? cur.at : nowIso(), up: nowIso() } });
     closeModal(); toast('اتحفظ'); render();
   };
   const dl = m.querySelector('#rn-del'); if (dl) dl.onclick = async () => { if (!(await ask('حذف التذكير؟'))) return; hrPut({ ['hr_rn_' + cur.id]: { id: cur.id, del: 1 } }); closeModal(); toast('اتحذف'); render(); };
@@ -7983,7 +7992,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261210-021500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261212-181500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10571,7 +10580,7 @@ Object.assign(ACT, {
   'pal-set': el => { LS.set('pal', el.dataset.v || ''); if (el.dataset.v === 'q2') { LS.set('theme', 'dark'); LS.set('palDarkAuto', 1); } else if (LS.get('palDarkAuto', 0)) { LS.set('theme', 'light'); LS.set('palDarkAuto', 0); } applyTheme(); closeModal(); palOpen(); },
   'pal-dark': () => { LS.set('theme', themeIsDark() ? 'light' : 'dark'); if (!themeIsDark() && palGet() === 'q2') LS.set('pal', ''); LS.set('palDarkAuto', 0); applyTheme(); closeModal(); palOpen(); },
   'rn-add': () => rnForm(''), 'rn-ed': el => rnForm(el.dataset.id), 'rn-ok': el => rnDone(el.dataset.id), 'rn-pr': () => rnPrint(),
-  'rn-f': el => { RNV.f = el.dataset.v; render(); }, 'rn-who': el => { RNV.who = el.dataset.v; render(); },
+  'rn-f': el => { RNV.f = el.dataset.v; render(); }, 'rn-g': el => { RNV.g = el.dataset.v; render(); }, 'rn-who': el => { RNV.who = el.dataset.v; render(); },
   'sj-ok': el => { if (isFull()) sjApply([el.dataset.id]); },
   'sj-no': el => { if (!isFull()) return; hrPut({ ['hr_sjx_' + el.dataset.id]: { t: el.dataset.id, by: ME.id, at: nowIso() } }); toast('اتسجّل بدون أتعاب'); render(); },
   'sj-all': async () => { if (!isFull()) return; const L = sjPend(); if (!L.length) return; if (!(await ask(`اعتماد أتعاب ${L.length} مستخرج بالأرقام المكتوبة؟`, 'اعتماد'))) return; sjApply(L.map(t => t.id)); },
