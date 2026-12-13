@@ -2101,7 +2101,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261212-181500';
+const BUILD = '20261213-143000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -7992,7 +7992,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261212-181500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261213-143000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9579,6 +9579,18 @@ const WKV = { sec: 'all', q: '', fin: false };
 const wkSec = k => WK_SECS.find(x => x.k === k) || WK_SECS[WK_SECS.length - 1];
 const wkList = () => ((D.lists && D.lists.work) || []).map(x => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(x => x && x.id);
 const wkSave = arr => { D.lists = D.lists || {}; D.lists.work = arr.map(x => JSON.stringify(x)); queue('saveLists', { lists: { work: D.lists.work } }); changed(); };
+/* لما شركة تأسيس يطلع لها «وثيقة» تنزل في التحصيل لوحدها (لو ليها رصيد مستحق) */
+function wkToColl(it) {
+  let c = null;
+  try { const p = it.pid && typeof CRM !== 'undefined' && CRM.p && CRM.p[it.pid]; const L = p ? crmAccOf(p) : []; if (L.length === 1) c = L[0]; } catch (e) { }
+  if (!c) { const k = nkey(it.n || ''); if (k) { const L = activeClients().filter(x => nkey(x.name) === k); c = L.length === 1 ? L[0] : null; if (!c) { const M = activeClients().filter(x => nkey(x.name).includes(k) || k.includes(nkey(x.name))); if (M.length === 1) c = M[0]; } } }
+  if (!c) return setTimeout(() => toast('✔ وثيقة «' + (it.n || '') + '» — ما لقيتش العميل في الحسابات، ضيفيه في التحصيل بإيدك', 'err'), 600);
+  if (collHas(c.id)) return setTimeout(() => toast('«' + c.name + '» موجود في التحصيل أصلًا'), 600);
+  const st = calc().cli[c.id], owe = st ? -st.bal : 0;
+  if (owe <= 0.004) return setTimeout(() => toast('وثيقة «' + c.name + '» — مفيش عليه رصيد مستحق، ما اتضافش للتحصيل'), 600);
+  collSave(collList().concat([{ c: c.id, m: 'bal', n: 'وثيقة الشركة طلعت', w: [], d: '', by: ME.id, at: today() }]));
+  setTimeout(() => toast('💰 «' + c.name + '» نزل في التحصيل — المستحق ' + money(owe)), 600);
+}
 const wkPut = it => { const a = wkList(), i = a.findIndex(x => x.id === it.id); it.at = nowIso(); i >= 0 ? a[i] = it : a.push(it); wkSave(a); };
 const wkLast = it => { const st = wkSec(it.s).steps, d = it.dn || []; return d.length ? st[Math.max(...d)] : (it.st || ''); };
 const wkNext = it => { if (it.nx) return it.nx; const st = wkSec(it.s).steps, d = it.dn || []; const i = st.findIndex((x, j) => !d.includes(j)); return i >= 0 && d.length ? st[i] : ''; };
@@ -9649,7 +9661,7 @@ function vWork(r, el) {
 Object.assign(ACT, {
   'wk-add': () => wkForm(null, WKV.sec), 'wk-edit': el => wkForm(el.dataset.id), 'wk-imp': () => wkImport(),
   'wk-sec': el => { WKV.sec = el.dataset.v; render(); }, 'wk-arch': () => { WKV.fin = !WKV.fin; render(); },
-  'wk-step': el => { const it = wkList().find(x => x.id === el.dataset.id); if (!it) return; const st = wkSec(it.s).steps, d = it.dn || [], i = st.findIndex((x, j) => !d.includes(j)); if (i < 0) return; it.dn = [...d, i].sort((a, b) => a - b); it.nx = ''; wkPut(it); toast('✔ ' + st[i]); render(); },
+  'wk-step': el => { const it = wkList().find(x => x.id === el.dataset.id); if (!it) return; const st = wkSec(it.s).steps, d = it.dn || [], i = st.findIndex((x, j) => !d.includes(j)); if (i < 0) return; it.dn = [...d, i].sort((a, b) => a - b); it.nx = ''; wkPut(it); toast('✔ ' + st[i]); if (wkSec(it.s).k === 'found' && st[i] === 'وثيقة') wkToColl(it); render(); },
   'wk-fin': el => { const it = wkList().find(x => x.id === el.dataset.id); if (!it) return; it.fin = it.fin ? 0 : 1; wkPut(it); toast(it.fin ? 'اتنقل لـ «خلصت»' : 'رجع للشغال'); render(); },
   'wk-del': async el => { const it = wkList().find(x => x.id === el.dataset.id); if (!it || !(await ask(`حذف ملف «${esc(it.n)}»؟`, 'حذف', true))) return; wkSave(wkList().filter(x => x.id !== it.id)); render(); }
 });
