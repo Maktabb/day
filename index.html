@@ -2101,7 +2101,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261213-143000';
+const BUILD = '20261225-101500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2426,7 +2426,7 @@ function modal(html, cls = '') {
 /* مربعات البحث جوه الصفحات (اليومية، العملاء، المتابعة…): أول ما تضغط عليها تطلع لأعلى الشاشة وتتوسّع مساحة النتايج فوق الكيبورد */
 (() => {
   const isS = el => el && el.matches && el.matches('.search input:not([readonly]), input[type=search], #log-q') && !el.closest('#modal-root');
-  document.addEventListener('focusin', e => { const el = e.target; if (!isS(el)) return; document.body.classList.add('kb-pad'); [200, 500].forEach(t => setTimeout(() => { if (document.activeElement === el) { const f = el.closest('.filters.card') || el, r = f.getBoundingClientRect(), th = f === el ? 78 : (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--toph')) || 64) + 4; if (Math.abs(r.top - th) > 6) window.scrollTo(0, window.scrollY + r.top - th); } }, t)); });
+  document.addEventListener('focusin', e => { const el = e.target; if (!isS(el)) return; document.body.classList.add('kb-pad'); if (window._rf) return; [200, 500].forEach(t => setTimeout(() => { if (document.activeElement === el && !window._rf) { const f = el.closest('.filters.card') || el, r = f.getBoundingClientRect(), th = f === el ? 78 : (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--toph')) || 64) + 4; if (Math.abs(r.top - th) > 6) window.scrollTo(0, window.scrollY + r.top - th); } }, t)); });
   document.addEventListener('focusout', e => { if (isS(e.target)) setTimeout(() => { if (!isS(document.activeElement)) document.body.classList.remove('kb-pad'); }, 250); });
 })();
 function closeModal() { $('#modal-root').innerHTML = ''; document.body.style.overflow = ''; if (_pendingRefresh) { _pendingRefresh = false; render(); } }
@@ -7905,7 +7905,7 @@ function bindEvents() {
     fn(el, e);
   });
   let deb = 0;
-  const refocus = sel => { const y = window.scrollY; render(); window.scrollTo(0, y); const i = $(sel); if (i) { i.focus(); const v = i.value; i.setSelectionRange && i.type !== 'date' && i.setSelectionRange(v.length, v.length); } };
+  const refocus = sel => { const y = window.scrollY; window._rf = 1; clearTimeout(window._rft); document.body.style.minHeight = Math.max(document.documentElement.scrollHeight, parseInt(document.body.style.minHeight) || 0) + 'px'; render(); window.scrollTo(0, y); const i = $(sel); if (i) { try { i.focus({ preventScroll: true }); } catch (x) { i.focus(); } const v = i.value; i.setSelectionRange && i.type !== 'date' && i.setSelectionRange(v.length, v.length); window.scrollTo(0, y); } window._rft = setTimeout(() => { window._rf = 0; }, 900); };
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'cp-q') return cpSearch(t.value);
@@ -7992,7 +7992,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261213-143000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261225-101500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10767,7 +10767,7 @@ const TIPS = {
     const box = e.target.closest('.filters') || e.target.closest('.search');
     try { const t = $('.top'); if (t) document.documentElement.style.setProperty('--toph', Math.round(t.getBoundingClientRect().height) + 'px'); } catch (x) { }
   });
-  document.addEventListener('focusout', e => { if (!isS(e)) return; clearTimeout(t); t = setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('.search input, input[type=search]')) document.body.classList.remove('srch'); }, 350); });
+  document.addEventListener('focusout', e => { if (!isS(e)) return; clearTimeout(t); t = setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('.search input, input[type=search]')) document.body.classList.remove('srch'); document.body.style.minHeight = ''; }, 350); });
 })();
 </script>
 </body>
