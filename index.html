@@ -1299,6 +1299,7 @@ body.srch .filters.card{position:sticky;top:var(--toph,64px);z-index:25;box-shad
 body.srch .filters .search{margin:0}
 body.srch .filters.card{padding-top:8px;padding-bottom:8px;gap:6px}body.srch .filters.card>*:not(:has(.search input:focus)){display:none}body.srch .filters .fbar>*:not(.search){display:none}
 body.srch #ai-fab{display:none}
+a.dd{color:inherit;text-decoration:underline dotted;text-decoration-color:#b8975a;text-underline-offset:4px;text-decoration-thickness:2px;cursor:pointer}.bar.dd{cursor:pointer}.bar.dd:active,tr[data-act="dd-grp"]:active{background:var(--fill)}@media print{a.dd{text-decoration:none}}
 .pg-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}.pg-row .pgt{flex:1;min-width:0}.pg-row .pgt small{display:block;white-space:nowrap}.ib-pr{background:var(--fill);color:var(--navy,#0f2747)}.pg-row{gap:8px}.ib-plus{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;flex:none}
 
 /* ===== v3: زجاج + أيقونات إيموجي (ستايل آيفون) ===== */
@@ -2101,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261225-101500';
+const BUILD = '20261225-113000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -6059,10 +6060,39 @@ function anAgg(txs) {
   return { S, M, mk: Object.keys(M).sort() };
 }
 const anPct = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '—';
-const anBars = (arr, cls = '', lim = 12) => { const mx = Math.max(1, ...arr.map(x => x[1])); return `<div class="bars">${arr.slice(0, lim).map(([k, v]) => `<div class="bar"><span class="ell" title="${esc(k)}">${esc(k)}</span><div class="tr"><div class="fl ${cls}" style="width:${(Math.max(v, 0) / mx * 100).toFixed(1)}%"></div></div><b>${fmt(v)}</b></div>`).join('') || '<div class="muted small">لا بيانات</div>'}</div>`; };
+const anBars = (arr, cls = '', lim = 12, ddf, sg) => { const mx = Math.max(1, ...arr.map(x => x[1])); return `<div class="bars">${arr.slice(0, lim).map(([k, v]) => `<div class="bar${ddf ? ' dd' : ''}"${ddf ? ddAttr(k, ddf(k), sg) : ''}><span class="ell" title="${esc(k)}">${esc(k)}</span><div class="tr"><div class="fl ${cls}" style="width:${(Math.max(v, 0) / mx * 100).toFixed(1)}%"></div></div><b>${fmt(v)}</b></div>`).join('') || '<div class="muted small">لا بيانات</div>'}</div>`; };
 const anBy = (txs, filt, key) => { const o = {}; txs.filter(filt).forEach(t => { const k = key(t); o[k] = (o[k] || 0) + (+t.amount || 0); }); return Object.entries(o).map(([k, v]) => [k, r2(v)]).sort((a, b) => b[1] - a[1]); };
 const anNeg = v => v < 0 ? 'neg' : '';
-const anRow = (label, v, o = {}) => `<tr class="${o.cls || ''}"><td>${o.ind ? '<span style="padding-inline-start:16px"></span>' : ''}${label}</td><td class="n ${o.neg ? anNeg(v) : ''}">${o.blank ? '' : fmt(v)}</td><td class="n muted small">${o.pct == null ? '' : o.pct}</td></tr>`;
+const anRow = (label, v, o = {}) => `<tr class="${o.cls || ''}"><td>${o.ind ? '<span style="padding-inline-start:16px"></span>' : ''}${label}</td><td class="n ${o.neg ? anNeg(v) : ''}">${o.blank ? '' : (o.dd ? ddA(fmt(v), o.dd[0], o.dd[1], o.dd[2]) : fmt(v))}</td><td class="n muted small">${o.pct == null ? '' : o.pct}</td></tr>`;
+
+/* ===== تفاصيل الأرقام: دوس على أي رقم يفتح حركاته (حسب البند / العميل / مين صرف / الشهر) ===== */
+const DD = { reg: [], st: null };
+const ddAttr = (title, txs, sg) => { const L = (txs || []).filter(Boolean); if (!L.length) return ''; DD.reg.push({ title: String(title).replace(/<[^>]+>/g, '').trim(), L, sg }); return ` data-act="dd-open" data-i="${DD.reg.length - 1}" role="button"`; };
+const ddA = (label, title, txs, sg) => { const a = ddAttr(title, txs, sg); return a ? `<a class="dd"${a}>${label}</a>` : label; };
+const ddWho = t => { const f = t.fromAcc && accById(t.fromAcc), o = t.toAcc && accById(t.toAcc); const a = f && f.type === 'custody' ? f : (o && o.type === 'custody' ? o : null); if (a) return bareName(accName(a.id).replace(/^عهدة\s+/, '')); if (t.type === 'PERSONAL') return 'أ. محمود'; const u = userById(t.userId); return u ? bareName(u.name) : 'المكتب'; };
+const ddCat = t => isExcl(t) ? 'مصروفات عملاء تحمّلها المكتب' : isSalary(t) ? 'الرواتب والمرتبات' : t.type === 'PERSONAL' ? 'مصروفات أ. محمود' : anCat(t);
+const DD_BY = [['list', 'الحركات'], ['cat', 'حسب البند'], ['cli', 'حسب العميل'], ['who', 'حسب مين'], ['mon', 'حسب الشهر']];
+const ddKey = (by, t) => by === 'cat' ? ddCat(t) : by === 'cli' ? (t.clientId ? clientName(resCid(t.clientId)) : 'بدون عميل') : by === 'who' ? ddWho(t) : by === 'mon' ? anMon(t.date.slice(0, 7)) : '';
+function ddPaint() {
+  const S = DD.st, box = $('#dd-box'); if (!S || !box) return;
+  const sg = S.sg || (() => 1), amt = t => sg(t) * (+t.amount || 0);
+  let L = S.L; if (S.f) L = L.filter(t => ddKey(S.f.by, t) === S.f.k);
+  const tot = r2(L.reduce((a, t) => a + amt(t), 0));
+  let body = '';
+  if (S.by === 'list') {
+    const rows = L.slice().sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
+    body = rows.slice(0, S.lim).map(t => { const m = amt(t); return `<div class="lrow" data-act="tx" data-id="${esc(t.id)}" style="gap:8px;align-items:flex-start"><span class="num small muted" style="min-width:70px">${esc(dShort(t.date))}</span><div class="grow" style="min-width:0"><div class="ell"><b>${esc(t.clientId ? clientName(resCid(t.clientId)) : (t.category || t.description || '—'))}</b></div><div class="small muted">${tBadge(t.type)} ${t.clientId && t.category ? esc(anCat(t)) + ' · ' : ''}${esc(ddWho(t))}${t.description ? ' · ' + esc(t.description) : ''}</div></div><b class="num ${m < 0 ? 'neg' : ''}">${fmt(m)}</b></div>`; }).join('') + (rows.length > S.lim ? `<div class="totbar"><button class="btn sm" data-act="dd-more">عرض المزيد (${rows.length - S.lim})</button></div>` : '');
+  } else {
+    const g = {}; L.forEach(t => { const k = ddKey(S.by, t), o = g[k] || (g[k] = { n: 0, v: 0, m: t.date.slice(0, 7) }); o.n++; o.v += amt(t); });
+    const arr = Object.entries(g).sort(S.by === 'mon' ? (a, b) => b[1].m.localeCompare(a[1].m) : (a, b) => Math.abs(b[1].v) - Math.abs(a[1].v)).map(([k, o]) => [k, o.n, r2(o.v)]);
+    S.keys = arr.map(x => x[0]);
+    body = `<table class="tbl sm"><thead><tr><th>${DD_BY.find(x => x[0] === S.by)[1].replace('حسب ', '')}</th><th class="n">عدد</th><th class="n">المبلغ</th><th class="n">%</th></tr></thead><tbody>${arr.map(([k, n, v], i) => `<tr data-act="dd-grp" data-n="${i}" style="cursor:pointer"><td><b>${esc(k)}</b> <span class="muted">›</span></td><td class="n">${n}</td><td class="n ${v < 0 ? 'neg' : ''}">${fmt(v)}</td><td class="n muted small">${tot ? Math.round(Math.abs(v) / Math.abs(tot) * 100) + '%' : ''}</td></tr>`).join('')}</tbody></table>`;
+  }
+  box.innerHTML = `<div class="row" style="align-items:center;gap:8px"><b class="grow">${esc(S.title)}${S.f ? ' · ' + esc(S.f.k) : ''}</b></div>
+    <div class="grid g3" style="margin:8px 0"><div class="card kpi"><div class="l">الإجمالي</div><div class="v">${am(tot)}</div></div><div class="card kpi"><div class="l">عدد الحركات</div><div class="v">${L.length}</div></div><div class="card kpi"><div class="l">المتوسط</div><div class="v">${am(L.length ? r2(tot / L.length) : 0)}</div></div></div>
+    <div class="chips scroll">${S.f ? `<button class="chip" data-act="dd-back">← الكل</button>` : ''}${DD_BY.map(([k, l]) => `<button class="chip ${S.by === k ? 'on' : ''}" data-act="dd-by" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="card tblwrap" style="margin-top:8px;max-height:56dvh;overflow:auto">${body || '<div class="empty">لا حركات</div>'}</div>`;
+}
 
 /* ===== حسابات المكتب: صفحة واحدة متسلسلة (للصلاحية الكاملة بس) — أساس الاستحقاق أو الأساس النقدي ===== */
 const OF = { p: 'm', f: '', t: '', b: 'acc', all: 0 };
@@ -6089,19 +6119,19 @@ function ofAgg(f, t) {
   const M = m => o.mon[m] || (o.mon[m] = { fee: 0, col: 0, ref: 0, pass: 0, exp: 0 });
   const nm = x => bareName(x.replace(/^عهدة\s+/, ''));
   const who = x => { const a = x.fromAcc && accById(x.fromAcc); if (a && a.type === 'custody') return nm(accName(a.id)); const u = userById(x.userId); return u ? bareName(u.name) : 'المكتب'; };
-  const T = k => o.team[k] || (o.team[k] = { exp: 0, cli: 0, col: 0, n: 0 });
+  const T = k => o.team[k] || (o.team[k] = { exp: 0, cli: 0, col: 0, n: 0, lE: [], lC: [], lK: [] });
   const cat = (k, a) => { o.cat[k] = (o.cat[k] || 0) + a; };
   L.forEach(x => {
     const a = +x.amount || 0, cid = x.clientId ? resCid(x.clientId) : '', m = M(x.date.slice(0, 7));
     switch (x.type) {
       case 'FEE': o.fee += a; m.fee += a; if (cid) C(cid).fee += a; break;
-      case 'IN_CLIENT': { o.col += a; m.col += a; if (cid) C(cid).col += a; const ac = x.toAcc && accById(x.toAcc); if (ac && ac.type === 'custody') { const k = T(nm(accName(ac.id))); k.col += a; k.n++; } break; }
+      case 'IN_CLIENT': { o.col += a; m.col += a; if (cid) C(cid).col += a; const ac = x.toAcc && accById(x.toAcc); if (ac && ac.type === 'custody') { const k = T(nm(accName(ac.id))); k.col += a; k.n++; k.lK.push(x); } break; }
       case 'CLIENT_REFUND': o.ref += a; m.ref += a; if (cid) C(cid).ref += a; break;
       case 'GOV_FEE': case 'OP_EXP': { const k = T(who(x)); k.n++;
-        if (isExcl(x)) { o.abs += a; m.exp += a; if (cid) C(cid).abs += a; cat('مصروفات عملاء تحمّلها المكتب', a); k.exp += a; }
-        else { o.pass += a; m.pass += a; if (cid) C(cid).pass += a; k.cli += a; } break; }
-      case 'OFFICE_EXP': { const s = isSalary(x); if (s) o.sal += a; else o.gen += a; m.exp += a; cat(s ? 'الرواتب والمرتبات' : anCat(x), a); const k = T(who(x)); k.exp += a; k.n++; break; }
-      case 'PERSONAL': { o.pers += a; m.exp += a; cat('مصروفات أ. محمود', a); const k = T('أ. محمود'); k.exp += a; k.n++; break; }
+        if (isExcl(x)) { o.abs += a; m.exp += a; if (cid) C(cid).abs += a; cat('مصروفات عملاء تحمّلها المكتب', a); k.exp += a; k.lE.push(x); }
+        else { o.pass += a; m.pass += a; if (cid) C(cid).pass += a; k.cli += a; k.lC.push(x); } break; }
+      case 'OFFICE_EXP': { const s = isSalary(x); if (s) o.sal += a; else o.gen += a; m.exp += a; cat(s ? 'الرواتب والمرتبات' : anCat(x), a); const k = T(who(x)); k.exp += a; k.n++; k.lE.push(x); break; }
+      case 'PERSONAL': { o.pers += a; m.exp += a; cat('مصروفات أ. محمود', a); const k = T('أ. محمود'); k.exp += a; k.n++; k.lE.push(x); break; }
       case 'OUT_OWNER': if (x.category !== 'تحويل عهدة') o.wd += a; break;
       case 'IN_OWNER': if (anKey(x) === 'fund') o.fund += a; break;
     }
@@ -6122,7 +6152,7 @@ function ofPos() {
   return { accs, trs, cus, cash: r2(trs + cus), recv: r2(recv), adv: r2(adv), pos: r2(trs + cus + recv - adv) };
 }
 const ofD = (v, pv, inv) => { if (OF.p === 'all' || !pv || Math.abs(pv) < 0.5) return ''; const up = v >= pv, good = inv ? !up : up, p = Math.round(Math.abs(v - pv) / Math.abs(pv) * 100); return `<div class="ofd ${good ? 'pos' : 'neg'}">${up ? '▲' : '▼'} ${p}% <small>عن الفترة اللي قبلها</small></div>`; };
-const ofK = (l, v, o = {}) => `<div class="card kpi ${o.hl ? 'hl' : ''}"><div class="l">${l}</div><div class="v ${o.cls || ''}">${o.raw != null ? o.raw : am(v)}${o.raw != null ? '' : ' <small>ج.م</small>'}</div>${o.d || ''}${o.s ? `<div class="small muted">${o.s}</div>` : ''}</div>`;
+const ofK = (l, v, o = {}) => { const val = (o.raw != null ? o.raw : am(v)); return `<div class="card kpi ${o.hl ? 'hl' : ''}"><div class="l">${l}</div><div class="v ${o.cls || ''}">${o.dd ? ddA(val, o.dd[0], o.dd[1], o.dd[2]) : val}${o.raw != null ? '' : ' <small>ج.م</small>'}</div>${o.d || ''}${o.s ? `<div class="small muted">${o.s}</div>` : ''}</div>`; };
 const ofPct = (a, b) => b > 0.5 ? Math.round(a / b * 100) + '%' : '—';
 function ofData() {
   const [f, t] = ofRange(), A_ = ofAgg(f, t), P = OF.p === 'all' ? null : ofAgg(...ofPrev(f, t)), S = ofPos(), acc = OF.b === 'acc';
@@ -6134,13 +6164,19 @@ function ofData() {
   const team = Object.entries(A_.team).map(([k, v]) => ({ k, ...v })).filter(x => x.exp || x.cli || x.col).sort((a, b) => (b.exp + b.cli) - (a.exp + a.cli));
   const mk = Object.keys(A_.mon).sort();
   const big = A_.L.filter(x => x.type !== 'TAXC').slice().sort((a, b) => (+b.amount || 0) - (+a.amount || 0)).slice(0, 10);
-  return { f, t, A: A_, P, S, acc, CL, owe, advs, cats, team, mk, big };
+  const Lx = A_.L, ty = (...a) => Lx.filter(x => a.includes(x.type)), ex = x => isExcl(x);
+  const lists = { fee: ty('FEE'), col: ty('IN_CLIENT'), ref: ty('CLIENT_REFUND'), pass: ty('GOV_FEE', 'OP_EXP').filter(x => !ex(x)), abs: ty('GOV_FEE', 'OP_EXP').filter(ex), exp: Lx.filter(x => x.type === 'OFFICE_EXP' || x.type === 'PERSONAL' || ((x.type === 'GOV_FEE' || x.type === 'OP_EXP') && ex(x))) };
+  const catL = {}; lists.exp.forEach(x => (catL[ddCat(x)] = catL[ddCat(x)] || []).push(x));
+  const cliOf = id => Lx.filter(x => x.clientId && resCid(x.clientId) === id);
+  return { f, t, A: A_, P, S, acc, CL, owe, advs, cats, team, mk, big, lists, catL, cliOf };
 }
 function vOffice(r, el) {
   if (!isFull()) return go('home');
-  const R = ofData(), { A: X, P, S, acc } = R, cn = id => `<a href="#client/${esc(id)}">${esc(clientName(id))}</a>`;
+  DD.reg = []; const R = ofData(), { A: X, P, S, acc } = R, cn = id => `<a href="#client/${esc(id)}">${esc(clientName(id))}</a>`;
   const revL = acc ? '💼 الإيراد (الأتعاب المستحقة)' : '💰 الإيراد النقدي (المحصّل بعد مصروفات العملاء)';
   const per = `${dA(R.f)} ← ${dA(R.t)}`, win = X.net >= 0;
+  const LS = R.lists, revSg = t => (acc || t.type === 'IN_CLIENT') ? 1 : -1, netSg = t => (t.type === 'FEE' || t.type === 'IN_CLIENT') ? 1 : -1, colSg = t => t.type === 'CLIENT_REFUND' ? -1 : 1;
+  const revDd = acc ? ['الأتعاب المستحقة', LS.fee] : ['الإيراد النقدي (المحصّل − المردود − اللي اتصرف للعملاء)', [...LS.col, ...LS.ref, ...LS.pass], revSg];
   const CLs = OF.all ? R.CL : R.CL.slice(0, 15);
   const mx = Math.max(1, ...R.mk.map(m => { const o = X.mon[m]; return Math.max(acc ? o.fee : o.col - o.ref - o.pass, o.exp); }));
   el.innerHTML = `<h1 class="pg">📊 حسابات المكتب <span class="sp"></span><button class="btn sm pri no-print" data-act="of-pdf">${icon('print', 16)} PDF</button></h1>
@@ -6149,15 +6185,16 @@ function vOffice(r, el) {
     <div class="row wrap" style="gap:8px;margin-top:10px;align-items:center"><span class="small muted">طريقة الحساب</span><div class="chips"><button type="button" class="chip ${acc ? 'on' : ''}" data-act="of-b" data-v="acc">أساس الاستحقاق</button><button type="button" class="chip ${acc ? '' : 'on'}" data-act="of-b" data-v="cash">الأساس النقدي</button></div></div>
     <div class="small muted" style="margin-top:6px">الفترة: <b class="num">${esc(per)}</b> · ${acc ? 'الإيراد = الأتعاب المستحقة على العملاء، سواء اتدفعت ولا لأ.' : 'الإيراد = اللي العملاء دفعوه فعلًا، ناقص الرسوم والمصروفات اللي اتصرفت لهم وناقص المردود.'}</div></div>
 
+  <div class="small muted no-print" style="margin:4px 2px">💡 أي رقم مسطّر بنقط، أو أي بند، دوسي عليه يفتح لك حركاته وتقسيمها حسب البند والعميل ومين صرف والشهر.</div>
   <h2 class="sec">١. الموقف في سطر</h2>
-  <div class="grid g4">${ofK(revL, X.rev, { cls: 'pos', d: P ? ofD(X.rev, P.rev) : '' })}${ofK('🏢 مصروفات المكتب', X.exp, { cls: 'neg', d: P ? ofD(X.exp, P.exp, 1) : '' })}${ofK(win ? '✅ صافي المكسب' : '🔻 صافي الخسارة', Math.abs(X.net), { hl: 1, cls: win ? 'pos' : 'neg', d: P ? ofD(X.net, P.net) : '', s: 'هامش ' + ofPct(X.net, X.rev) })}${ofK('🏦 السيولة دلوقتي', S.cash, { s: `خزينة ${fmt(S.trs)} · عهد ${fmt(S.cus)}` })}</div>
-  <div class="grid g4" style="margin-top:8px">${ofK('🤝 التحصيلات من العملاء', r2(X.col - X.ref), { d: P ? ofD(X.col - X.ref, P.col - P.ref) : '' })}${ofK('📥 لينا عند العملاء', S.recv, { cls: 'neg', s: R.owe.length + ' عميل' })}${ofK('📤 علينا للعملاء (مقدمات)', S.adv, { s: R.advs.length + ' عميل' })}${ofK('👥 عملاء اشتغلنا لهم', 0, { raw: `${X.nCli}`, s: X.nNew ? `منهم ${X.nNew} جداد` : '', d: P ? ofD(X.nCli, P.nCli) : '' })}</div>
+  <div class="grid g4">${ofK(revL, X.rev, { cls: 'pos', dd: revDd, d: P ? ofD(X.rev, P.rev) : '' })}${ofK('🏢 مصروفات المكتب', X.exp, { cls: 'neg', dd: ['مصروفات المكتب', LS.exp], d: P ? ofD(X.exp, P.exp, 1) : '' })}${ofK(win ? '✅ صافي المكسب' : '🔻 صافي الخسارة', Math.abs(X.net), { hl: 1, cls: win ? 'pos' : 'neg', dd: ['صافي المكسب = الإيراد − المصروفات', [...(acc ? LS.fee : [...LS.col, ...LS.ref, ...LS.pass]), ...LS.exp].map(t => t), (t) => (t.type === 'FEE' || t.type === 'IN_CLIENT') ? 1 : -1], d: P ? ofD(X.net, P.net) : '', s: 'هامش ' + ofPct(X.net, X.rev) })}${ofK('🏦 السيولة دلوقتي', S.cash, { s: `خزينة ${fmt(S.trs)} · عهد ${fmt(S.cus)}` })}</div>
+  <div class="grid g4" style="margin-top:8px">${ofK('🤝 التحصيلات من العملاء', r2(X.col - X.ref), { dd: ['التحصيلات من العملاء (بعد خصم المردود)', [...LS.col, ...LS.ref], colSg], d: P ? ofD(X.col - X.ref, P.col - P.ref) : '' })}${ofK('📥 لينا عند العملاء', S.recv, { cls: 'neg', s: R.owe.length + ' عميل' })}${ofK('📤 علينا للعملاء (مقدمات)', S.adv, { s: R.advs.length + ' عميل' })}${ofK('👥 عملاء اشتغلنا لهم', 0, { raw: `${X.nCli}`, s: X.nNew ? `منهم ${X.nNew} جداد` : '', d: P ? ofD(X.nCli, P.nCli) : '' })}</div>
 
   ${(() => { const C = cbRows().filter(x => x.d >= R.f && x.d <= R.t), pl = C.filter(x => x.k === 'pl'), cg = r2(pl.reduce((n, x) => n + x.gain, 0)), ca = cxAdj(R.f, R.t, acc), g = r2(cg + ca), un = C.filter(x => !x.k).length; if (!C.length && !ca) return '';
     return `<div class="card pad" style="margin-top:8px"><b>📍 تسويات حسابات العملاء في الفترة</b> <a class="small no-print" href="#cbpts">التفاصيل</a><div class="grid g3" style="margin-top:8px">${ofK('تسويات الأرباح والخسائر', Math.abs(cg), { cls: cg < 0 ? 'neg' : 'pos', s: (cg < 0 ? 'خسارة' : 'مكسب') + ' · ' + pl.length + ' عميل' })}${ca ? ofK('🗂️ إغلاقات اتشالت (مش ربح ولا خسارة)', Math.abs(ca), { s: ca > 0 ? 'زوّدت الصافي' : 'نقّصت الصافي' }) : ''}${ofK((X.net + g) >= 0 ? '✅ الصافي بعد التسويات' : '🔻 الصافي بعد التسويات', Math.abs(r2(X.net + g)), { hl: 1, cls: (X.net + g) >= 0 ? 'pos' : 'neg' })}${ofK('❔ تسويات لسه ما اتحددش نوعها', un, { raw: String(un), cls: un ? 'neg' : '', s: 'مش داخلة في الحساب' })}</div></div>`; })()}
   <h2 class="sec">٢. العملاء: اشتغلنا لهم بكام وكسبنا قد إيه</h2>
   <div class="card tblwrap"><table class="tbl sm"><thead><tr><th>العميل</th><th class="n">الأتعاب</th><th class="n">دفع</th><th class="n">اتصرف له</th><th class="n">تحمّلناه</th><th class="n">المكسب</th><th class="n">رصيده الآن</th></tr></thead><tbody>
-    ${CLs.map(c => `<tr><td>${cn(c.id)}</td><td class="n">${c.fee ? fmt(c.fee) : '—'}</td><td class="n">${c.col ? fmt(c.col - c.ref) : '—'}</td><td class="n">${c.pass ? fmt(c.pass) : '—'}</td><td class="n ${c.abs ? 'neg' : ''}">${c.abs ? fmt(c.abs) : '—'}</td><td class="n ${c.prof < 0 ? 'neg' : 'pos'}"><b>${fmt(c.prof)}</b></td><td class="n ${c.bal < -0.004 ? 'neg' : ''}">${Math.abs(c.bal) > 0.004 ? (c.bal < 0 ? 'عليه ' + fmt(-c.bal) : 'له ' + fmt(c.bal)) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">مفيش حركات على عملاء في الفترة دي</td></tr>'}
+    ${CLs.map(c => `<tr><td>${cn(c.id)}</td><td class="n">${c.fee ? ddA(fmt(c.fee), clientName(c.id) + ' — الأتعاب', R.cliOf(c.id).filter(x => x.type === 'FEE')) : '—'}</td><td class="n">${c.col ? ddA(fmt(c.col - c.ref), clientName(c.id) + ' — اللي دفعه', R.cliOf(c.id).filter(x => x.type === 'IN_CLIENT' || x.type === 'CLIENT_REFUND'), colSg) : '—'}</td><td class="n">${c.pass ? ddA(fmt(c.pass), clientName(c.id) + ' — اتصرف له', R.cliOf(c.id).filter(x => (x.type === 'GOV_FEE' || x.type === 'OP_EXP') && !isExcl(x))) : '—'}</td><td class="n ${c.abs ? 'neg' : ''}">${c.abs ? ddA(fmt(c.abs), clientName(c.id) + ' — تحمّلناه', R.cliOf(c.id).filter(x => (x.type === 'GOV_FEE' || x.type === 'OP_EXP') && isExcl(x))) : '—'}</td><td class="n ${c.prof < 0 ? 'neg' : 'pos'}"><b>${fmt(c.prof)}</b></td><td class="n ${c.bal < -0.004 ? 'neg' : ''}">${Math.abs(c.bal) > 0.004 ? (c.bal < 0 ? 'عليه ' + fmt(-c.bal) : 'له ' + fmt(c.bal)) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">مفيش حركات على عملاء في الفترة دي</td></tr>'}
   </tbody></table>${R.CL.length > 15 ? `<div class="totbar no-print"><button class="btn sm" data-act="of-all">${OF.all ? 'أول ١٥ بس' : `عرض الكل (${R.CL.length})`}</button></div>` : ''}</div>
   <div class="small muted" style="margin:6px 2px 0">«اتصرف له» = رسوم ومصروفات دفعناها عنه، ودي فلوسه مش إيراد ولا مصروف علينا. «تحمّلناه» = مصروفات عليه اتشالت من حسابه فبقت على المكتب. المكسب ${acc ? '= الأتعاب − اللي تحمّلناه' : '= اللي دفعه − اللي اتصرف له − اللي تحمّلناه'}.</div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));margin-top:10px">
@@ -6165,13 +6202,13 @@ function vOffice(r, el) {
     <div><h3 class="ofh">📤 ليهم أرصدة معانا (أكبر ١٠)</h3><div class="card">${R.advs.slice(0, 10).map(([id, v]) => `<a class="lrow" href="#client/${esc(id)}"><b class="grow">${esc(clientName(id))}</b><span class="num">${fmt(v)}</span></a>`).join('') || '<div class="empty">مفيش</div>'}</div></div></div>
 
   <h2 class="sec">٣. الأداء</h2>
-  <div class="grid g4">${ofK('متوسط الإيراد للعميل', X.nCli ? r2(X.rev / X.nCli) : 0)}${ofK('المصروفات من الإيراد', 0, { raw: ofPct(X.exp, X.rev), s: 'كل ما تقل أحسن' })}${ofK('نسبة التحصيل', 0, { raw: ofPct(X.col - X.ref, X.fee + X.pass), s: 'المحصّل ÷ (الأتعاب + اللي اتصرف للعملاء)' })}${ofK('عدد الحركات', 0, { raw: X.L.length })}</div>
+  <div class="grid g4">${ofK('متوسط الإيراد للعميل', X.nCli ? r2(X.rev / X.nCli) : 0)}${ofK('المصروفات من الإيراد', 0, { raw: ofPct(X.exp, X.rev), s: 'كل ما تقل أحسن' })}${ofK('نسبة التحصيل', 0, { raw: ofPct(X.col - X.ref, X.fee + X.pass), s: 'المحصّل ÷ (الأتعاب + اللي اتصرف للعملاء)' })}${ofK('عدد الحركات', 0, { raw: X.L.length, dd: ['كل حركات الفترة', X.L] })}</div>
   ${R.mk.length > 1 ? `<div class="card tblwrap" style="margin-top:8px"><table class="tbl sm"><thead><tr><th>الشهر</th><th class="n">الإيراد</th><th class="n">المصروفات</th><th class="n">الصافي</th><th style="width:34%"></th></tr></thead><tbody>${R.mk.map(m => { const o = X.mon[m], rv = r2(acc ? o.fee : o.col - o.ref - o.pass), n = r2(rv - o.exp); return `<tr><td>${esc(anMon(m))}</td><td class="n">${fmt(rv)}</td><td class="n">${fmt(o.exp)}</td><td class="n ${n < 0 ? 'neg' : 'pos'}"><b>${fmt(n)}</b></td><td><div class="ofbar"><i class="g" style="width:${(Math.max(rv, 0) / mx * 100).toFixed(1)}%"></i><i class="r" style="width:${(o.exp / mx * 100).toFixed(1)}%"></i></div></td></tr>`; }).join('')}</tbody></table><div class="small muted" style="padding:6px 12px">🟩 الإيراد · 🟥 المصروفات</div></div>` : ''}
 
   <h2 class="sec">٤. المصروفات: الفلوس بتروح فين</h2>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))">
-    <div><h3 class="ofh">🏢 مصروفات المكتب حسب البند</h3><div class="card pad">${anBars(R.cats, 'neg', 12)}</div></div>
-    <div><h3 class="ofh">🧑‍💼 الفريق</h3><div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الاسم</th><th class="n">مصروف مكتب</th><th class="n">صرف على عملاء</th><th class="n">حصّل</th></tr></thead><tbody>${R.team.map(x => `<tr><td><b>${esc(x.k)}</b></td><td class="n">${x.exp ? fmt(x.exp) : '—'}</td><td class="n">${x.cli ? fmt(x.cli) : '—'}</td><td class="n">${x.col ? fmt(x.col) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا بيانات</td></tr>'}</tbody></table></div></div></div>
+    <div><h3 class="ofh">🏢 مصروفات المكتب حسب البند</h3><div class="card pad">${anBars(R.cats, 'neg', 12, k => R.catL[k])}</div></div>
+    <div><h3 class="ofh">🧑‍💼 الفريق</h3><div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الاسم</th><th class="n">مصروف مكتب</th><th class="n">صرف على عملاء</th><th class="n">حصّل</th></tr></thead><tbody>${R.team.map(x => `<tr><td><b>${esc(x.k)}</b></td><td class="n">${x.exp ? ddA(fmt(x.exp), x.k + ' — صرف على المكتب', x.lE) : '—'}</td><td class="n">${x.cli ? ddA(fmt(x.cli), x.k + ' — صرف على العملاء', x.lC) : '—'}</td><td class="n">${x.col ? ddA(fmt(x.col), x.k + ' — حصّل من العملاء', x.lK) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا بيانات</td></tr>'}</tbody></table></div></div></div>
 
   <h2 class="sec">٥. القوائم المالية (${acc ? 'أساس الاستحقاق' : 'الأساس النقدي'})</h2>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))">
@@ -6179,17 +6216,17 @@ function vOffice(r, el) {
     <div><h3 class="ofh">المركز المالي (دلوقتي)</h3><div class="card tblwrap">${ofBS(R)}</div></div></div>
 
   <h2 class="sec">٦. أكبر الحركات في الفترة</h2>
-  <div class="card">${R.big.map(x => `<div class="lrow" style="cursor:default;gap:8px"><span class="num small muted" style="min-width:74px">${esc(dShort(x.date))}</span>${tBadge(x.type)}<span class="grow ell">${esc(x.clientId ? clientName(x.clientId) : (x.category || x.description || ''))}</span><b class="num">${fmt(x.amount)}</b></div>`).join('') || '<div class="empty">مفيش حركات</div>'}</div>
+  <div class="card">${R.big.map(x => `<div class="lrow" data-act="tx" data-id="${esc(x.id)}" style="gap:8px"><span class="num small muted" style="min-width:74px">${esc(dShort(x.date))}</span>${tBadge(x.type)}<span class="grow ell">${esc(x.clientId ? clientName(x.clientId) : (x.category || x.description || ''))}</span><b class="num">${fmt(x.amount)}</b></div>`).join('') || '<div class="empty">مفيش حركات</div>'}</div>
   <div class="note info" style="margin-top:12px">${icon('info', 18)}<div>الحساب بالحركات المعتمدة بس. تحويلات العهد بين الزملاء مش إيراد ولا مصروف. مصروفات أ. محمود محسوبة ضمن مصروفات المكتب. «مسحوبات الإدارة» و«تمويل الإدارة» حركات بين المكتب وصاحبه، فمش داخلة في المكسب والخسارة، وظاهرة تحت قائمة الدخل.</div></div>`;
 }
-const ofTr = (l, v, o = {}) => `<tr class="${o.cls || ''}"><td>${o.ind ? '<span style="padding-inline-start:14px"></span>' : ''}${l}</td><td class="n ${v < 0 ? 'neg' : ''}">${o.blank ? '' : fmt(v)}</td></tr>`;
+const ofTr = (l, v, o = {}) => `<tr class="${o.cls || ''}"><td>${o.ind ? '<span style="padding-inline-start:14px"></span>' : ''}${l}</td><td class="n ${v < 0 ? 'neg' : ''}">${o.blank ? '' : (o.dd ? ddA(fmt(v), o.dd[0], o.dd[1]) : fmt(v))}</td></tr>`;
 function ofIS(R) {
   const X = R.A, acc = R.acc, top = R.cats.slice(0, 6), rest = r2(R.cats.slice(6).reduce((s, x) => s + x[1], 0));
   return `<table class="tbl sm"><tbody>
-    ${acc ? ofTr('<b>الأتعاب المستحقة</b>', X.fee, { cls: 'tot' }) : `${ofTr('المحصّل من العملاء', X.col)}${ofTr('يخصم: رد مبالغ لعملاء', -X.ref, { ind: 1 })}${ofTr('يخصم: رسوم ومصروفات اتدفعت للعملاء', -X.pass, { ind: 1 })}${ofTr('<b>الإيراد النقدي</b>', X.cashRev, { cls: 'tot' })}`}
+    ${acc ? ofTr('<b>الأتعاب المستحقة</b>', X.fee, { cls: 'tot', dd: ['الأتعاب المستحقة', R.lists.fee] }) : `${ofTr('المحصّل من العملاء', X.col, { dd: ['المحصّل من العملاء', R.lists.col] })}${ofTr('يخصم: رد مبالغ لعملاء', -X.ref, { ind: 1, dd: ['المردود للعملاء', R.lists.ref] })}${ofTr('يخصم: رسوم ومصروفات اتدفعت للعملاء', -X.pass, { ind: 1, dd: ['رسوم ومصروفات اتدفعت للعملاء', R.lists.pass] })}${ofTr('<b>الإيراد النقدي</b>', X.cashRev, { cls: 'tot' })}`}
     ${ofTr('<b>مصروفات المكتب</b>', 0, { blank: 1 })}
-    ${top.map(([k, v]) => ofTr(esc(k), -v, { ind: 1 })).join('')}${rest ? ofTr('بنود أخرى', -rest, { ind: 1 }) : ''}
-    ${ofTr('<b>إجمالي المصروفات</b>', -X.exp, { cls: 'tot' })}
+    ${top.map(([k, v]) => ofTr(esc(k), -v, { ind: 1, dd: [k, R.catL[k]] })).join('')}${rest ? ofTr('بنود أخرى', -rest, { ind: 1, dd: ['بنود أخرى', R.cats.slice(6).flatMap(([k]) => R.catL[k] || [])] }) : ''}
+    ${ofTr('<b>إجمالي المصروفات</b>', -X.exp, { cls: 'tot', dd: ['إجمالي مصروفات المكتب', R.lists.exp] })}
     ${ofTr(`<b>${X.net >= 0 ? 'صافي المكسب' : 'صافي الخسارة'}</b>`, X.net, { cls: 'tot' })}
     ${X.wd || X.fund ? `${ofTr('<span class="muted">تمويل من أ. محمود</span>', X.fund, { ind: 1 })}${ofTr('<span class="muted">مسحوبات أ. محمود</span>', -X.wd, { ind: 1 })}` : ''}
   </tbody></table>`;
@@ -6420,7 +6457,7 @@ function dpCliAdd(cid) {
 }
 function vAnalytics(r, el) {
   if (!isFull()) return go('home');
-  anSet();
+  anSet(); DD.reg = [];
   const txs = anTxs(), { S, M, mk } = anAgg(txs);
   const body = { pnl: anPnl, is: anIncome, ie: anIE, ge: anGeneral, pl: anProfit, bs: anBalance, st: anStaff, pe: anPersonal }[AN.tab](txs, S, M, mk);
   el.innerHTML = `<h1 class="pg">التحليلات المالية <span class="sp"></span><button class="btn sm pri no-print" data-act="pd-analytics">${icon('print', 16)} طباعة PDF</button></h1>
@@ -6443,15 +6480,15 @@ function anPnl(txs, S, M, mk) {
   const ecat = t => isExcl(t) ? 'مصروفات عملاء تحمّلها المكتب' : isSalary(t) ? 'الرواتب والمرتبات' : anCat(t);
   const feeCli = anBy(fees, () => 1, cn), feeCat = anBy(fees, () => 1, t => String(t.category || 'أتعاب').trim() || 'أتعاب'), expCat = anBy(offE, () => 1, ecat), colCli = anBy(coll, () => 1, cn);
   const cnt = (L, key) => { const o = {}; L.forEach(t => { const k = key(t); o[k] = (o[k] || 0) + 1; }); return o; }, fn = cnt(fees, cn), cnC = cnt(coll, cn);
-  const tbl = (title, arr, tot, cls, n, lim = 40) => `<div class="card tblwrap" style="margin-top:12px"><table class="tbl sm"><thead><tr><th>${title}</th>${n ? '<th class="n">عدد</th>' : ''}<th class="n">المبلغ</th><th class="n">%</th></tr></thead><tbody>${arr.length ? arr.slice(0, lim).map(([k, v]) => `<tr><td>${esc(k)}</td>${n ? `<td class="n">${n[k] || ''}</td>` : ''}<td class="n ${cls}">${fmt(v)}</td><td class="n muted small">${anPct(v, tot)}</td></tr>`).join('') + (arr.length > lim ? `<tr><td>بنود أخرى (${arr.length - lim})</td>${n ? '<td></td>' : ''}<td class="n">${fmt(r2(arr.slice(lim).reduce((a, x) => a + x[1], 0)))}</td><td></td></tr>` : '') : `<tr><td colspan="${n ? 4 : 3}" class="empty">مفيش في الفترة دي</td></tr>`}</tbody>${arr.length ? `<tfoot><tr><td>الإجمالي</td>${n ? '<td></td>' : ''}<td class="n">${fmt(tot)}</td><td></td></tr></tfoot>` : ''}</table></div>`;
+  const tbl = (title, arr, tot, cls, n, lim = 40, src, sgn) => `<div class="card tblwrap" style="margin-top:12px"><table class="tbl sm"><thead><tr><th>${title}</th>${n ? '<th class="n">عدد</th>' : ''}<th class="n">المبلغ</th><th class="n">%</th></tr></thead><tbody>${arr.length ? arr.slice(0, lim).map(([k, v]) => `<tr><td>${esc(k)}</td>${n ? `<td class="n">${n[k] || ''}</td>` : ''}<td class="n ${cls}">${src ? ddA(fmt(v), k, src(k), sgn) : fmt(v)}</td><td class="n muted small">${anPct(v, tot)}</td></tr>`).join('') + (arr.length > lim ? `<tr><td>بنود أخرى (${arr.length - lim})</td>${n ? '<td></td>' : ''}<td class="n">${fmt(r2(arr.slice(lim).reduce((a, x) => a + x[1], 0)))}</td><td></td></tr>` : '') : `<tr><td colspan="${n ? 4 : 3}" class="empty">مفيش في الفترة دي</td></tr>`}</tbody>${arr.length ? `<tfoot><tr><td>الإجمالي</td>${n ? '<td></td>' : ''}<td class="n">${fmt(tot)}</td><td></td></tr></tfoot>` : ''}</table></div>`;
   const byM = {}; const add = (t, k) => { const m = t.date.slice(0, 7); (byM[m] || (byM[m] = { f: 0, e: 0, c: 0 }))[k] += (k === 'c' && t.type === 'CLIENT_REFUND' ? -1 : 1) * (+t.amount || 0); };
   fees.forEach(t => add(t, 'f')); offE.forEach(t => add(t, 'e')); coll.forEach(t => add(t, 'c')); refs.forEach(t => add(t, 'c'));
   const ms = Object.keys(byM).sort();
   return `<div class="grid g4">
-      <div class="card kpi"><div class="l">💼 الأتعاب</div><div class="v pos">${am(F)}</div></div>
-      <div class="card kpi"><div class="l">🏢 مصروفات المكتب</div><div class="v neg">${am(E)}</div></div>
+      <div class="card kpi"><div class="l">💼 الأتعاب</div><div class="v pos">${ddA(am(F), 'الأتعاب', fees)}</div></div>
+      <div class="card kpi"><div class="l">🏢 مصروفات المكتب</div><div class="v neg">${ddA(am(E), 'مصروفات المكتب', offE)}</div></div>
       <div class="card kpi hl"><div class="l">${win ? '✅ مكسب' : '🔻 خسارة'} الفترة</div><div class="v ${win ? 'pos' : 'neg'}">${am(Math.abs(N))}</div></div>
-      <div class="card kpi"><div class="l">💰 التحصيلات من العملاء</div><div class="v">${am(C)}</div></div></div>
+      <div class="card kpi"><div class="l">💰 التحصيلات من العملاء</div><div class="v">${ddA(am(C), 'التحصيلات من العملاء', [...coll, ...refs], t => t.type === 'CLIENT_REFUND' ? -1 : 1)}</div></div></div>
     <div class="card tblwrap" style="margin-top:12px"><table class="tbl sm"><tbody>
       ${anRow('<b>الأتعاب</b> (المستحقة للمكتب في الفترة)', F, { cls: 'tot' })}
       ${anRow('يخصم: <b>مصروفات المكتب</b>', -E, { neg: 1 })}
@@ -6460,13 +6497,13 @@ function anPnl(txs, S, M, mk) {
     ${ms.length > 1 ? `<h2 class="sec" style="margin-top:16px">حسب الشهر</h2><div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الشهر</th><th class="n">الأتعاب</th><th class="n">مصروفات المكتب</th><th class="n">مكسب / خسارة</th><th class="n">التحصيلات</th></tr></thead><tbody>${ms.map(m => { const o = byM[m], n = r2(o.f - o.e); return `<tr><td>${esc(anMon(m))}</td><td class="n">${fmt(o.f)}</td><td class="n">${fmt(o.e)}</td><td class="n ${n < 0 ? 'neg' : 'pos'}"><b>${fmt(n)}</b></td><td class="n">${fmt(o.c)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
     <h2 class="sec" style="margin-top:16px">💼 تحليل الأتعاب</h2>
     ${anBars(feeCat, 'pos', 10)}
-    ${tbl('الأتعاب حسب العميل', feeCli, F, 'pos', fn)}
-    ${tbl('الأتعاب حسب النوع', feeCat, F, 'pos')}
+    ${tbl('الأتعاب حسب العميل', feeCli, F, 'pos', fn, 40, k => fees.filter(t => cn(t) === k))}
+    ${tbl('الأتعاب حسب النوع', feeCat, F, 'pos', null, 40, k => fees.filter(t => (String(t.category || 'أتعاب').trim() || 'أتعاب') === k))}
     <h2 class="sec" style="margin-top:16px">🏢 تحليل مصروفات المكتب</h2>
     ${anBars(expCat, 'neg', 10)}
-    ${tbl('البند', expCat, E, 'neg')}
+    ${tbl('البند', expCat, E, 'neg', null, 40, k => offE.filter(t => ecat(t) === k))}
     <h2 class="sec" style="margin-top:16px">💰 التحصيلات حسب العميل</h2>
-    ${tbl('العميل', colCli, C, '', cnC)}
+    ${tbl('العميل', colCli, C, '', cnC, 40, k => [...coll, ...refs].filter(t => cn(t) === k), t => t.type === 'CLIENT_REFUND' ? -1 : 1)}
     <div class="note info" style="margin-top:10px">${icon('info', 18)}<div>المكسب = الأتعاب − مصروفات المكتب. وارد العميل بيدخل حسابه هو علشان رسومه ومصروفاته، فهو مش إيراد للمكتب، والرسوم الحكومية والمصروفات المدفوعة على العميل مش مصروف على المكتب. التحصيلات معروضة للمتابعة بس. «مصروفات عملاء تحمّلها المكتب» هي المصروفات اللي اتشالت من حساب العميل.</div></div>`;
 }
 
@@ -6474,7 +6511,8 @@ function anPnl(txs, S, M, mk) {
 function anIncome(txs, S, M, mk) {
   const nr = S.netRev;
   const gov = anBy(txs, t => anKey(t) === 'gov' && !isExcl(t), anCat), gen = anBy(txs, t => anKey(t) === 'gen', anCat);
-  const lines = (arr, lim) => arr.slice(0, lim).map(([k, v]) => anRow(esc(k), v, { ind: 1, pct: anPct(v, nr) })).join('') + (arr.length > lim ? anRow(`بنود أخرى (${arr.length - lim})`, r2(arr.slice(lim).reduce((s, x) => s + x[1], 0)), { ind: 1, pct: anPct(arr.slice(lim).reduce((s, x) => s + x[1], 0), nr) }) : '');
+  const lines = (arr, lim, src) => arr.slice(0, lim).map(([k, v]) => anRow(esc(k), v, { ind: 1, pct: anPct(v, nr), dd: [k, src(k)] })).join('') + (arr.length > lim ? anRow(`بنود أخرى (${arr.length - lim})`, r2(arr.slice(lim).reduce((s, x) => s + x[1], 0)), { ind: 1, pct: anPct(arr.slice(lim).reduce((s, x) => s + x[1], 0), nr), dd: ['بنود أخرى', arr.slice(lim).flatMap(([k]) => src(k))] }) : '');
+  const kind = f => txs.filter(f), govL = kind(t => anKey(t) === 'gov' && !isExcl(t)), genL = kind(t => anKey(t) === 'gen'), exL = kind(t => isExcl(t));
   return `<div class="card pad"><label class="row small" style="cursor:pointer"><input type="checkbox" data-act="an-owner" ${AN.ownerRev ? 'checked' : ''}> اعتبار «وارد أ. محمود» (الذي ليس عليه اسم عميل) إيرادًا من العملاء</label>
       <div class="small muted" style="margin-top:4px">في الإكسيل أغلب مدفوعات العملاء كانت مسجلة «وارد أ. محمود» بدون اسم العميل. بدون هذا الخيار يظهر الإيراد أقل من الحقيقي في الفترة القديمة.</div></div>
     <div class="grid g4" style="margin-top:12px">
@@ -6484,25 +6522,25 @@ function anIncome(txs, S, M, mk) {
       <div class="card kpi hl"><div class="l">صافي الربح · ${anPct(S.net, nr)}</div><div class="v ${anNeg(S.net)}">${am(S.net)}</div></div></div>
     <div class="card tblwrap" style="margin-top:12px"><table class="tbl sm"><thead><tr><th>البند</th><th class="n">المبلغ</th><th class="n">% من الإيراد</th></tr></thead><tbody>
       ${anRow('<b>الإيرادات</b>', 0, { blank: 1, cls: 'sech' })}
-      ${anRow('مقبوضات من العملاء', S.rev, { ind: 1, pct: anPct(S.rev, nr) })}
-      ${AN.ownerRev ? anRow('وارد أ. محمود (معتبر إيرادًا)', S.fund, { ind: 1, pct: anPct(S.fund, nr) }) : ''}
-      ${anRow('يخصم: رد مبالغ للعملاء', -S.ref, { ind: 1, neg: 1 })}
+      ${anRow('مقبوضات من العملاء', S.rev, { ind: 1, pct: anPct(S.rev, nr), dd: ['مقبوضات من العملاء', kind(t => anKey(t) === 'rev')] })}
+      ${AN.ownerRev ? anRow('وارد أ. محمود (معتبر إيرادًا)', S.fund, { ind: 1, pct: anPct(S.fund, nr), dd: ['وارد أ. محمود', kind(t => anKey(t) === 'fund')] }) : ''}
+      ${anRow('يخصم: رد مبالغ للعملاء', -S.ref, { ind: 1, neg: 1, dd: ['رد مبالغ للعملاء', kind(t => anKey(t) === 'ref')] })}
       ${anRow('<b>صافي الإيراد</b>', nr, { cls: 'tot', pct: nr > 0 ? '100%' : '' })}
       ${anRow('<b>التكاليف المباشرة</b>', 0, { blank: 1, cls: 'sech' })}
-      ${anRow(`الرسوم الحكومية (${gov.length} بند)`, r2(S.gov - S.excG), { ind: 1, pct: anPct(S.gov - S.excG, nr) })}
-      ${lines(gov, 6)}
-      ${anRow('مصروفات مباشرة على العملاء', r2(S.op - S.excO), { ind: 1, pct: anPct(S.op - S.excO, nr) })}
+      ${anRow(`الرسوم الحكومية (${gov.length} بند)`, r2(S.gov - S.excG), { ind: 1, pct: anPct(S.gov - S.excG, nr), dd: ['الرسوم الحكومية', govL] })}
+      ${lines(gov, 6, k => govL.filter(t => anCat(t) === k))}
+      ${anRow('مصروفات مباشرة على العملاء', r2(S.op - S.excO), { ind: 1, pct: anPct(S.op - S.excO, nr), dd: ['مصروفات مباشرة على العملاء', kind(t => anKey(t) === 'op' && !isExcl(t))] })}
       ${anRow('<b>مجمل الربح</b>', S.gross, { cls: 'tot', neg: 1, pct: anPct(S.gross, nr) })}
       ${anRow('<b>المصروفات العمومية</b>', 0, { blank: 1, cls: 'sech' })}
-      ${lines(gen, 10)}
-      ${anRow('الرواتب والمرتبات', S.sal, { ind: 1, pct: anPct(S.sal, nr) })}
-      ${S.exc > 0.004 ? anRow('🟥 مصروفات عملاء تحمّلها المكتب (مستبعدة من حساب العميل)', S.exc, { ind: 1, pct: anPct(S.exc, nr) }) : ''}
+      ${lines(gen, 10, k => genL.filter(t => anCat(t) === k))}
+      ${anRow('الرواتب والمرتبات', S.sal, { ind: 1, pct: anPct(S.sal, nr), dd: ['الرواتب والمرتبات', kind(t => anKey(t) === 'sal')] })}
+      ${S.exc > 0.004 ? anRow('🟥 مصروفات عملاء تحمّلها المكتب (مستبعدة من حساب العميل)', S.exc, { ind: 1, pct: anPct(S.exc, nr), dd: ['مصروفات عملاء تحمّلها المكتب', exL] }) : ''}
       ${anRow('<b>إجمالي المصروفات العمومية والرواتب</b>', S.opex, { cls: 'tot', pct: anPct(S.opex, nr) })}
       ${anRow('<b>صافي الربح التشغيلي</b>', S.net, { cls: 'tot', neg: 1, pct: anPct(S.net, nr) })}
       ${anRow('<b>خارج قائمة الدخل (حقوق الملكية)</b>', 0, { blank: 1, cls: 'sech' })}
       ${AN.ownerRev ? '' : anRow('تمويل من الإدارة', S.fund, { ind: 1 })}
-      ${anRow('مسحوبات الإدارة', S.wd, { ind: 1 })}
-      ${anRow('مصروفات شخصية', S.pers, { ind: 1 })}
+      ${anRow('مسحوبات الإدارة', S.wd, { ind: 1, dd: ['مسحوبات الإدارة', kind(t => anKey(t) === 'wd')] })}
+      ${anRow('مصروفات شخصية', S.pers, { ind: 1, dd: ['مصروفات شخصية', kind(t => anKey(t) === 'pers')] })}
     </tbody></table></div>
     <div class="note info" style="margin-top:10px">${icon('info', 18)}<div>الرسوم الحكومية تُحصَّل من العملاء ضمن المقبوضات ثم تُسدَّد، لذلك تظهر كتكلفة مباشرة. الرواتب لم تُسجَّل في البرنامج بعد (الموجود منها من الإكسيل يظهر في سطرها).</div></div>`;
 }
@@ -6524,8 +6562,8 @@ function anIE(txs, S, M, mk) {
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));margin-top:4px">
       <div><h2 class="sec">الإيراد حسب الشهر</h2><div class="card pad">${anBars(mk.map(m => [anMon(m), r2(M[m].netRev)]), 'g', 24)}</div></div>
       <div><h2 class="sec">المصروف حسب الشهر</h2><div class="card pad">${anBars(mk.map(m => [anMon(m), r2(M[m].direct + M[m].opex)]), 'r', 24)}</div></div>
-      <div><h2 class="sec">أعلى العملاء دفعًا</h2><div class="card pad">${anBars(cli, 'g', 10)}</div></div>
-      <div><h2 class="sec">أعلى بنود الرسوم الحكومية</h2><div class="card pad">${anBars(gov, '', 10)}</div></div></div>`;
+      <div><h2 class="sec">أعلى العملاء دفعًا</h2><div class="card pad">${anBars(cli, 'g', 10, k => txs.filter(t => t.type === 'IN_CLIENT' && t.clientId && clientName(t.clientId) === k))}</div></div>
+      <div><h2 class="sec">أعلى بنود الرسوم الحكومية</h2><div class="card pad">${anBars(gov, '', 10, k => txs.filter(t => anKey(t) === 'gov' && anCat(t) === k))}</div></div></div>`;
 }
 
 /* ---- المصروفات العمومية ---- */
@@ -6538,21 +6576,21 @@ function anGeneral(txs) {
   const mk = Object.keys(months).sort();
   const who = anBy(g, () => true, t => accName(t.fromAcc).replace(/^عهدة\s+/, ''));
   const unsure = cats.filter(([k]) => AN_UNSURE.has(k));
-  const sal = txs.filter(t => anKey(t) === 'sal');
+  const sal = txs.filter(t => anKey(t) === 'sal'), byC = k => g.filter(t => anCat(t) === k), wk = t => accName(t.fromAcc).replace(/^عهدة\s+/, '');
   return `<div class="grid g4">
-      <div class="card kpi"><div class="l">إجمالي المصروفات العمومية</div><div class="v neg">${am(tot)}</div></div>
-      <div class="card kpi"><div class="l">عدد الحركات</div><div class="v">${g.length}</div></div>
+      <div class="card kpi"><div class="l">إجمالي المصروفات العمومية</div><div class="v neg">${ddA(am(tot), 'إجمالي المصروفات العمومية', g)}</div></div>
+      <div class="card kpi"><div class="l">عدد الحركات</div><div class="v">${ddA(g.length, 'حركات المصروفات العمومية', g)}</div></div>
       <div class="card kpi"><div class="l">متوسط شهري</div><div class="v">${am(mk.length ? r2(tot / mk.length) : 0)}</div></div>
       <div class="card kpi"><div class="l">أكبر بند</div><div class="v" style="font-size:16px">${cats[0] ? esc(cats[0][0]) + ' · ' + anPct(cats[0][1], tot) : '—'}</div></div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));margin-top:4px">
-      <div><h2 class="sec">حسب البند</h2><div class="card pad">${anBars(cats, 'r', 14)}</div></div>
-      <div><h2 class="sec">حسب من صرفها</h2><div class="card pad">${anBars(who, '', 10)}</div></div></div>
+      <div><h2 class="sec">حسب البند</h2><div class="card pad">${anBars(cats, 'r', 14, byC)}</div></div>
+      <div><h2 class="sec">حسب من صرفها</h2><div class="card pad">${anBars(who, '', 10, k => g.filter(t => wk(t) === k))}</div></div></div>
     <h2 class="sec">أعلى البنود شهريًا</h2>
     <div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الشهر</th>${top.map(c => `<th class="n">${esc(c)}</th>`).join('')}<th class="n">الإجمالي</th></tr></thead>
-      <tbody>${mk.map(m => `<tr><td>${anMon(m)}</td>${top.map(c => `<td class="n">${fmt(months[m][c] || 0)}</td>`).join('')}<td class="n"><b>${fmt(months[m].all)}</b></td></tr>`).join('') || '<tr><td colspan="9" class="empty">لا بيانات</td></tr>'}</tbody></table></div>
+      <tbody>${mk.map(m => `<tr><td>${anMon(m)}</td>${top.map(c => `<td class="n">${ddA(fmt(months[m][c] || 0), anMon(m) + ' — ' + c, g.filter(t => t.date.slice(0, 7) === m && anCat(t) === c))}</td>`).join('')}<td class="n"><b>${ddA(fmt(months[m].all), anMon(m) + ' — كل المصروفات العمومية', g.filter(t => t.date.slice(0, 7) === m))}</b></td></tr>`).join('') || '<tr><td colspan="9" class="empty">لا بيانات</td></tr>'}</tbody></table></div>
     <h2 class="sec">كل البنود</h2>
     <div class="card tblwrap"><table class="tbl sm"><thead><tr><th>البند</th><th class="n">العدد</th><th class="n">المبلغ</th><th class="n">%</th></tr></thead><tbody>
-      ${cats.map(([k, v]) => `<tr><td>${esc(k)}${AN_UNSURE.has(k) ? ' <span class="pendb">يحتاج توضيح</span>' : ''}</td><td class="n">${g.filter(t => anCat(t) === k).length}</td><td class="n">${fmt(v)}</td><td class="n">${anPct(v, tot)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا بيانات</td></tr>'}</tbody></table></div>
+      ${cats.map(([k, v]) => `<tr><td>${esc(k)}${AN_UNSURE.has(k) ? ' <span class="pendb">يحتاج توضيح</span>' : ''}</td><td class="n">${byC(k).length}</td><td class="n">${ddA(fmt(v), k, byC(k))}</td><td class="n">${anPct(v, tot)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا بيانات</td></tr>'}</tbody></table></div>
     ${unsure.length ? `<div class="note warn" style="margin-top:10px">${icon('info', 18)}<div><b>بنود تحتاج توضيحًا (${unsure.length}):</b> ${unsure.map(([k, v]) => esc(k) + ' (' + fmt(v) + ')').join('، ')}. اشرحها لي لأصنفها صح (مصروف على عميل، تحويل، أو بند مكتب).</div></div>` : ''}
     <div class="note info" style="margin-top:10px">${icon('info', 18)}<div>الرواتب: ${sal.length ? `سُجّل منها ${fmt(sal.reduce((s, t) => s + (+t.amount || 0), 0))} من الإكسيل وتظهر في بند الرواتب بقائمة الدخل.` : 'لم تُضف بعد، وسيكون لها بند مستقل عند إضافتها.'}</div></div>`;
 }
@@ -6619,11 +6657,11 @@ function anBalance() {
 /* ---- مستوى الموظف ---- */
 function anStaff(txs) {
   const rows = D.accounts.filter(a => a.type === 'custody').map(a => {
-    const o = { a, col: 0, own: 0, gov: 0, op: 0, gen: 0, wd: 0, tin: 0, tout: 0, n: 0 };
+    const o = { a, col: 0, own: 0, gov: 0, op: 0, gen: 0, wd: 0, tin: 0, tout: 0, n: 0, L: { col: [], own: [], gov: [], op: [], gen: [] } };
     txs.forEach(t => {
       const k = anKey(t), a2 = +t.amount || 0;
-      if (t.toAcc === a.id) { if (k === 'rev') { o.col += a2; o.n++; } else if (k === 'fund') { o.own += a2; o.n++; } else if (k === 'xin') o.tin += a2; }
-      if (t.fromAcc === a.id) { if (k === 'gov') o.gov += a2; else if (k === 'op') o.op += a2; else if (k === 'gen' || k === 'sal') o.gen += a2; else if (k === 'wd' || k === 'pers') o.wd += a2; else if (k === 'xout') o.tout += a2; if (['gov', 'op', 'gen', 'sal', 'wd', 'pers', 'xout'].includes(k)) o.n++; }
+      if (t.toAcc === a.id) { if (k === 'rev') { o.col += a2; o.n++; o.L.col.push(t); } else if (k === 'fund') { o.own += a2; o.n++; o.L.own.push(t); } else if (k === 'xin') o.tin += a2; }
+      if (t.fromAcc === a.id) { if (k === 'gov') { o.gov += a2; o.L.gov.push(t); } else if (k === 'op') { o.op += a2; o.L.op.push(t); } else if (k === 'gen' || k === 'sal') { o.gen += a2; o.L.gen.push(t); } else if (k === 'wd' || k === 'pers') o.wd += a2; else if (k === 'xout') o.tout += a2; if (['gov', 'op', 'gen', 'sal', 'wd', 'pers', 'xout'].includes(k)) o.n++; }
     });
     o.spent = r2(o.gov + o.op + o.gen); o.bal = accBal(a.id); o.pend = accPend(a.id);
     return o;
@@ -6639,7 +6677,7 @@ function anStaff(txs) {
     <h2 class="sec">تفصيل كل أستاذ/ة</h2>
     ${rows.map(o => `<div class="card pad stcard" data-act="go" data-h="account/${o.a.id}"><div class="row"><b>${nm(o)}</b><span class="sp"></span><span class="${anNeg(o.bal)}"><small class="muted">الرصيد الآن</small> <b>${fmt(o.bal)}</b></span></div>
       ${o.pend ? `<div class="small" style="margin-top:2px"><span class="pendb">${fmt(o.pend)} بانتظار الاعتماد</span></div>` : ''}
-      <div class="stg"><div><small>حصّل من عملاء</small><b>${fmt(o.col)}</b></div><div><small>من أ. محمود</small><b>${fmt(o.own)}</b></div><div><small>رسوم حكومية</small><b>${fmt(o.gov)}</b></div><div><small>مصروف مباشر</small><b>${fmt(o.op)}</b></div><div><small>مصروف عمومي</small><b>${fmt(o.gen)}</b></div><div><small>عدد الحركات</small><b>${o.n}</b></div><div><small>تحويلات داخلة</small><b>${fmt(o.tin)}</b></div><div><small>تحويلات خارجة</small><b>${fmt(o.tout)}</b></div></div></div>`).join('') || '<div class="empty">لا بيانات</div>'}
+      <div class="stg"><div><small>حصّل من عملاء</small><b>${ddA(fmt(o.col), nm(o) + ' — حصّل من عملاء', o.L.col)}</b></div><div><small>من أ. محمود</small><b>${ddA(fmt(o.own), nm(o) + ' — من أ. محمود', o.L.own)}</b></div><div><small>رسوم حكومية</small><b>${ddA(fmt(o.gov), nm(o) + ' — رسوم حكومية', o.L.gov)}</b></div><div><small>مصروف مباشر</small><b>${ddA(fmt(o.op), nm(o) + ' — مصروف مباشر', o.L.op)}</b></div><div><small>مصروف عمومي</small><b>${ddA(fmt(o.gen), nm(o) + ' — مصروف عمومي', o.L.gen)}</b></div><div><small>عدد الحركات</small><b>${o.n}</b></div><div><small>تحويلات داخلة</small><b>${fmt(o.tin)}</b></div><div><small>تحويلات خارجة</small><b>${fmt(o.tout)}</b></div></div></div>`).join('') || '<div class="empty">لا بيانات</div>'}
     <div class="note info" style="margin-top:10px">${icon('info', 18)}<div>«مسحوبات الإدارة» التي تُصرف من عهدة الأستاذ/ة لا تظهر في الأعمدة لأنها ليست مصروف مكتب. اضغط على الموظف لفتح حسابه.</div></div>`;
 }
 
@@ -6649,7 +6687,7 @@ function anPersonal(txs, S, M, mk) {
   const top = anBy(p, () => true, t => String(t.description || t.category || 'غير محدد').split(' — ').pop().slice(0, 40));
   return `<div class="row" style="margin-bottom:10px"><button class="btn pri" data-act="new-type" data-t="PERSONAL">${icon('plus', 17)} تسجيل مصروف شخصي</button></div>
     <div class="grid g4">
-      <div class="card kpi hl"><div class="l">المصروفات الشخصية</div><div class="v">${am(S.pers)}</div></div>
+      <div class="card kpi hl"><div class="l">المصروفات الشخصية</div><div class="v">${ddA(am(S.pers), 'المصروفات الشخصية', p)}</div></div>
       <div class="card kpi"><div class="l">عدد الحركات</div><div class="v">${p.length}</div></div>
       <div class="card kpi"><div class="l">مسحوبات الإدارة الأخرى</div><div class="v">${am(S.wd)}</div></div>
       <div class="card kpi"><div class="l">تمويل الإدارة</div><div class="v">${am(S.fund)}</div></div></div>
@@ -6657,7 +6695,7 @@ function anPersonal(txs, S, M, mk) {
     <div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الشهر</th><th class="n">شخصي</th><th class="n">مسحوبات أخرى</th><th class="n">تمويل</th></tr></thead>
       <tbody>${mk.filter(m => M[m].pers || M[m].wd || M[m].fund).map(m => `<tr><td>${anMon(m)}</td><td class="n">${fmt(M[m].pers)}</td><td class="n">${fmt(M[m].wd)}</td><td class="n">${fmt(M[m].fund)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا بيانات</td></tr>'}</tbody></table></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));margin-top:4px">
-      <div><h2 class="sec">أكبر البنود</h2><div class="card pad">${anBars(top, '', 10)}</div></div>
+      <div><h2 class="sec">أكبر البنود</h2><div class="card pad">${anBars(top, '', 10, k => p.filter(t => String(t.description || t.category || 'غير محدد').split(' — ').pop().slice(0, 40) === k))}</div></div>
       <div><h2 class="sec">آخر الحركات</h2><div class="card">${p.slice(0, 15).map(t => `<div class="lrow" data-act="tx" data-id="${t.id}"><div class="grow"><b>${esc(t.description || t.category || 'مصروف شخصي')}</b><div class="small muted">${dLong(t.date)} · ${esc(accName(t.fromAcc))}</div></div>${am(t.amount, 'neg')}</div>`).join('') || '<div class="empty">لا توجد حركات في الفترة</div>'}</div></div></div>
     <div class="note info" style="margin-top:10px">${icon('info', 18)}<div>المصروفات الشخصية لا تدخل في مصروفات المكتب ولا في الربح، وتُحسب من حقوق الملكية. المسحوبات القديمة المسماة «مسحوبات أ. محمود» اتنقلت هنا عند ترحيل الإكسيل.</div></div>`;
 }
@@ -7992,7 +8030,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261225-101500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261225-113000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10769,6 +10807,13 @@ const TIPS = {
   });
   document.addEventListener('focusout', e => { if (!isS(e)) return; clearTimeout(t); t = setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('.search input, input[type=search]')) document.body.classList.remove('srch'); document.body.style.minHeight = ''; }, 350); });
 })();
+Object.assign(ACT, {
+  'dd-open': el => { const r = DD.reg[+el.dataset.i]; if (!r) return; DD.st = { title: r.title, L: r.L, sg: r.sg, by: 'list', f: null, lim: 60, keys: [] }; modal('<div id="dd-box"></div>'); ddPaint(); },
+  'dd-by': el => { DD.st.by = el.dataset.v; DD.st.lim = 60; ddPaint(); },
+  'dd-grp': el => { const k = DD.st.keys[+el.dataset.n]; if (k == null) return; DD.st.f = { by: DD.st.by, k }; DD.st.by = 'list'; DD.st.lim = 60; ddPaint(); },
+  'dd-back': () => { DD.st.f = null; DD.st.by = 'list'; ddPaint(); },
+  'dd-more': () => { DD.st.lim += 100; ddPaint(); }
+});
 </script>
 </body>
 </html>
