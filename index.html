@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261225-113000';
+const BUILD = '20261230-174500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4035,9 +4035,9 @@ let _clRep = null;
 function exportClRep() {
   const R = _clRep; if (!R) return;
   const sm = k => r2(R.rows.reduce((s, r) => s + r.p[k], 0));
-  csvDownload(`${R.name}_${R.from}_إلى_${R.to}.csv`, [['م', 'العميل', 'الموبايل', 'عدد الحركات', 'وارد', 'مصروفات', 'أتعاب', 'الرصيد'],
-    ...R.rows.map((r, i) => [i + 1, r.x.name, r.x.phone ? '="' + r.x.phone + '"' : '', r.p.n, r2(r.p.inc), r2(r.p.exp), r2(r.p.fee), r2(r.bal)]),
-    ['', `الإجمالي (${R.rows.length} عميل)`, '', sm('n'), sm('inc'), sm('exp'), sm('fee'), r2(R.rows.reduce((s, r) => s + r.bal, 0))]]);
+  csvDownload(`${R.name}_${R.from}_إلى_${R.to}.csv`, [['م', 'العميل', 'الموبايل', 'عدد الحركات', 'رصيد سابق', 'وارد', 'مصروفات', 'أتعاب', 'الرصيد'],
+    ...R.rows.map((r, i) => [i + 1, r.x.name, r.x.phone ? '="' + r.x.phone + '"' : '', r.p.n, r2(r.prev), r2(r.p.inc), r2(r.p.exp), r2(r.p.fee), r2(r.bal)]),
+    ['', `الإجمالي (${R.rows.length} عميل)`, '', sm('n'), r2(R.rows.reduce((s, r) => s + r.prev, 0)), sm('inc'), sm('exp'), sm('fee'), r2(R.rows.reduce((s, r) => s + r.bal, 0))]]);
   toast('تم تنزيل ملف Excel');
 }
 let _pdClients = null;
@@ -4075,16 +4075,25 @@ function vClients(r, el) {
   const per = !!PR[CJ.f], [from, to] = per ? PR[CJ.f] : [mStart, td];
   let rep = '';
   if (per && isPriv()) {
-    const ps = {};
-    activeTx().filter(t => t.clientId && t.date >= from && t.date <= to).forEach(t => { const k = resCid(t.clientId), o = ps[k] || (ps[k] = { n: 0, inc: 0, exp: 0, fee: 0 }); const a = +t.amount || 0; o.n++; if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'GOV_FEE' || t.type === 'OP_EXP') o.exp += a; else if (t.type === 'FEE') o.fee += a; });
-    const rows = arr.map(x => ({ x, p: ps[x.id] || { n: 0, inc: 0, exp: 0, fee: 0 }, bal: (c[x.id] || {}).bal || 0 }));
-    const sm = k => r2(rows.reduce((s, r) => s + r.p[k], 0)), cr = r2(rows.filter(r => r.bal > 0).reduce((s, r) => s + r.bal, 0)), db = r2(rows.filter(r => r.bal < 0).reduce((s, r) => s - r.bal, 0));
+    /* رصيد سابق = رصيد آخر الفترة − (وارد − مصروفات − أتعاب) خلال الفترة. بنحسبه رجوعًا من رصيد العميل الحالي عشان يفضل مطابق ليه (الأرصدة الافتتاحية بتدخل في السابق) */
+    const ps = {}, after = {}, CB = cbAll();
+    activeTx().filter(t => t.clientId && t.date >= from).forEach(t => {
+      const k = resCid(t.clientId), a = +t.amount || 0;
+      const counts = !(isXL(t) && !xlInBal(t)) && !isExcl(t) && !(CB[k] && t.date < CB[k].d);
+      const d = !counts ? 0 : (t.type === 'IN_CLIENT' || t.type === 'OPENING') ? a : ['GOV_FEE', 'OP_EXP', 'FEE', 'CLIENT_REFUND'].includes(t.type) ? -a : 0;
+      if (t.date > to) { after[k] = (after[k] || 0) + d; return; }
+      const o = ps[k] || (ps[k] = { n: 0, inc: 0, exp: 0, fee: 0 }); o.n++;
+      if (!d) return;
+      if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'FEE') o.fee += a; else if (t.type !== 'OPENING') o.exp += a;
+    });
+    const rows = arr.map(x => { const q = ps[x.id] || { n: 0, inc: 0, exp: 0, fee: 0 }, bal = r2(((c[x.id] || {}).bal || 0) - (after[x.id] || 0)); return { x, p: q, bal, prev: r2(bal - (q.inc - q.exp - q.fee)) }; });
+    const sm = k => r2(rows.reduce((s, r) => s + r.p[k], 0)), smPrev = r2(rows.reduce((s, r) => s + r.prev, 0)), cr = r2(rows.filter(r => r.bal > 0).reduce((s, r) => s + r.bal, 0)), db = r2(rows.filter(r => r.bal < 0).reduce((s, r) => s - r.bal, 0));
     _clRep = { name: 'عملاء_' + PL[CJ.f].replace(/ /g, '_'), from, to, rows };
     rep = `<div class="card pad" style="margin-top:12px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>عملاء ${PL[CJ.f]}</b> <span class="small muted">من ${dF(from)} إلى ${dF(to)}</span><span class="sp"></span><button class="btn pri sm no-print" data-act="print">${icon('print', 16)} طباعة التقرير</button><button class="btn sm no-print" data-act="clrep-export">📊 تصدير Excel</button></div>
       <div class="kpis" style="margin-top:10px"><div><small>عدد العملاء</small><b>${rows.length}</b></div><div><small>إجمالي الرصيد لهم</small><b class="pos">${money(cr)}</b></div><div><small>إجمالي المستحق عليهم</small><b class="neg">${money(db)}</b></div><div><small>صافي الأرصدة</small><b class="${cr - db < 0 ? 'neg' : ''}">${money(r2(cr - db))}</b></div></div></div>
-      <div class="print-only cl-rep"><table class="tbl stmt"><thead><tr><th class="c">م</th><th>العميل</th><th>الموبايل</th><th class="c">حركات</th><th class="n">وارد</th><th class="n">مصروفات</th><th class="n">أتعاب</th><th class="n">الرصيد</th></tr></thead><tbody>
-      ${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.x.name)}</td><td>${esc(r.x.phone || '')}</td><td class="c">${r.p.n}</td><td class="n">${fmt(r.p.inc)}</td><td class="n">${fmt(r.p.exp)}</td><td class="n">${fmt(r.p.fee)}</td><td class="n"><b class="${r.bal < 0 ? 'neg' : ''}">${fmt(r.bal)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td colspan="4">الإجمالي (${rows.length} عميل)</td><td class="n">${fmt(sm('inc'))}</td><td class="n">${fmt(sm('exp'))}</td><td class="n">${fmt(sm('fee'))}</td><td class="n">${fmt(r2(cr - db))}</td></tr></tfoot></table></div>`;
+      <div class="print-only cl-rep"><table class="tbl stmt"><thead><tr><th class="c">م</th><th>العميل</th><th>الموبايل</th><th class="c">حركات</th><th class="n">رصيد سابق</th><th class="n">وارد</th><th class="n">مصروفات</th><th class="n">أتعاب</th><th class="n">الرصيد</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.x.name)}</td><td>${esc(r.x.phone || '')}</td><td class="c">${r.p.n}</td><td class="n"><span class="${r.prev < 0 ? 'neg' : ''}">${fmt(r.prev)}</span></td><td class="n">${fmt(r.p.inc)}</td><td class="n">${fmt(r.p.exp)}</td><td class="n">${fmt(r.p.fee)}</td><td class="n"><b class="${r.bal < 0 ? 'neg' : ''}">${fmt(r.bal)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="4">الإجمالي (${rows.length} عميل)</td><td class="n">${fmt(smPrev)}</td><td class="n">${fmt(sm('inc'))}</td><td class="n">${fmt(sm('exp'))}</td><td class="n">${fmt(sm('fee'))}</td><td class="n">${fmt(r2(cr - db))}</td></tr></tfoot></table></div>`;
   }
   const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', cw: 'تعاملنا معهم الأسبوع الحالي', pw: 'تعاملنا معهم الأسبوع السابق', month: 'تعاملنا معهم الشهر الحالي', pm: 'تعاملنا معهم الشهر السابق', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
   _pdClients = () => printClients(arr, _lbl + (isPriv() && _bz !== 'all' ? ' · ' + CJ_BZ[_bz][1] : '') + (isPriv() && _ab !== 'all' ? ' · الاتفاق: ' + CJ_BZ[_ab][1] : '') + (CJ.q ? ' · بحث: ' + CJ.q : ''));
@@ -8030,7 +8039,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261225-113000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261230-174500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
