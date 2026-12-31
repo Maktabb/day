@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261230-174500';
+const BUILD = '20261231-154500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2629,7 +2629,7 @@ function renderLogin() {
         <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-p="${n}">${n}</button>`).join('')}
           <button data-p="back" style="font-size:14px">رجوع</button><button data-p="0">0</button><button data-p="ok" style="background:var(--navy);color:#fff;font-size:15px">دخول</button></div>
         ${bioHas(u.id) ? `<button class="btn pri block" data-p="bio" style="margin-top:10px">🔐 الدخول بالبصمة / الوجه</button>` : ''}
-        <button class="btn ghost block" data-p="other" style="margin-top:10px">مستخدم آخر</button>`;
+        <button class="btn ghost block" data-p="other" style="margin-top:10px">🔄 تغيير المستخدم</button>`;
     }
   };
   const tryLogin = () => {
@@ -2662,8 +2662,10 @@ function renderLogin() {
     else if (e.key === 'Backspace') { _pin = _pin.slice(0, -1); paint(); }
     else if (e.key === 'Enter') tryLogin();
   };
+  /* الجهاز بيفتكر آخر مستخدم دخل عليه: يطلب رمزه على طول، و«تغيير المستخدم» يرجّع قايمة الأسماء */
+  const lu = LS.get('lastUser', ''); if (users.some(u => u.id === lu)) _loginUser = lu;
   paint();
-  const lu = LS.get('lastUser', ''); if (userById(lu) && bioHas(lu) && !_bioBusy) { _loginUser = lu; paint(); _bioBusy = 1; bioLogin(lu).then(ok => { _bioBusy = 0; if (ok && !ME && _loginUser === lu) _bioFinish(userById(lu)); }); }
+  if (_loginUser && bioHas(lu) && !_bioBusy) { _bioBusy = 1; bioLogin(lu).then(ok => { _bioBusy = 0; if (ok && !ME && _loginUser === lu) _bioFinish(userById(lu)); }); }
 }
 let _bioBusy = 0;
 
@@ -8039,7 +8041,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261230-174500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261231-154500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
