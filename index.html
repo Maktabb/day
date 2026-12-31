@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261231-161000';
+const BUILD = '20261231-193500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3279,8 +3279,8 @@ function formHTML() {
   const m = TYPES[F.type];
   const t = F.type;
   const parts = [];
-  // التاريخ
-  parts.push(fld('التاريخ', `<div class="row wrap"><input type="date" class="inp" style="flex:1 1 140px;min-width:0;max-width:190px" data-f="date" value="${F.date}" max="${addDays(today(), 1)}">
+  // التاريخ: لصاحب الصلاحية الكاملة فقط. الزملاء بيتسجل عندهم بتاريخ اليوم تلقائي
+  if (isFull()) parts.push(fld('التاريخ', `<div class="row wrap"><input type="date" class="inp" style="flex:1 1 140px;min-width:0;max-width:190px" data-f="date" value="${F.date}" max="${addDays(today(), 1)}">
     <button class="chip ${F.date === today() ? 'on' : ''}" data-act="f-set" data-k="date" data-v="${today()}">اليوم</button>
     <button class="chip ${F.date === addDays(today(), -1) ? 'on' : ''}" data-act="f-set" data-k="date" data-v="${addDays(today(), -1)}">أمس</button></div>`, { req: 1 }));
   // الحسابات
@@ -3531,6 +3531,7 @@ async function saveEntry(again) {
   const t = F.type, m = TYPES[t];
   $$('.inp.bad').forEach(x => x.classList.remove('bad'));
   const bad = (sel, msg) => { const e = $(sel); if (e) { e.classList.add('bad'); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } toast(msg, 'err'); return false; };
+  if (!isFull() && !F.editId) F.date = today();   // الزملاء: تاريخ اليوم دايمًا (والتعديل بيحتفظ بتاريخ الحركة الأصلي)
   if (!F.date) return bad('[data-f="date"]', 'حدد التاريخ');
   const needClient = m.client || (t === 'OPENING' && F.openTarget === 'client');
   if (needClient && !F.clientId) { const q = $('#cp-q'); q && q.focus(); return bad('#cp-q', 'اختر العميل أو أضفه'); }
@@ -8070,7 +8071,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261231-161000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261231-193500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10345,12 +10346,12 @@ function docForm(cid) {
 }
 function docFee(cid) {
   const m = modal(`<h3>＋ أتعاب جديدة</h3><div class="small muted" style="margin-bottom:8px">${esc(clientName(cid))}</div>
-    ${fld('المبلغ', `<input id="fe-a" type="number" step="0.01" class="inp num" inputmode="decimal">`, { req: 1 })}${fld('البيان', `<input id="fe-d" class="inp" placeholder="مثال: أتعاب تعديل عقد" value="أتعاب">`)}${fld('التاريخ', `<input id="fe-t" type="date" class="inp" value="${today()}">`)}
+    ${fld('المبلغ', `<input id="fe-a" type="number" step="0.01" class="inp num" inputmode="decimal">`, { req: 1 })}${fld('البيان', `<input id="fe-d" class="inp" placeholder="مثال: أتعاب تعديل عقد" value="أتعاب">`)}${isFull() ? fld('التاريخ', `<input id="fe-t" type="date" class="inp" value="${today()}">`) : ''}
     <div class="acts"><button class="btn pri" id="fe-ok">إضافة وتحديدها</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
   m.querySelector('#fe-ok').onclick = () => {
     const a = r2(+m.querySelector('#fe-a').value || 0); if (a <= 0) return toast('اكتب المبلغ', 'err');
     const now = nowIso(), d = m.querySelector('#fe-d').value.trim() || 'أتعاب';
-    const x = { id: uid('T'), date: m.querySelector('#fe-t').value || today(), type: 'FEE', amount: a, fromAcc: '', toAcc: '', clientId: cid, category: d, description: '', payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: '', userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now };
+    const x = { id: uid('T'), date: (isFull() && m.querySelector('#fe-t') && m.querySelector('#fe-t').value) || today(), type: 'FEE', amount: a, fromAcc: '', toAcc: '', clientId: cid, category: d, description: '', payMethod: '', place: '', stage: '', service: '', projectRef: '', receiptNo: '', batchId: '', userId: ME.id, createdAt: now, updatedAt: now, updatedBy: ME.id, deleted: 0, approved: 1, approvedBy: ME.id, approvedAt: now };
     D.txs[x.id] = x; queue('saveTx', { txs: [x] }); CST.sel.add(x.id); changed(); closeModal(); toast('اتضافت الأتعاب واتحددت'); stRe();
   };
 }
