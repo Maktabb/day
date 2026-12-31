@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261231-154500';
+const BUILD = '20261231-161000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4042,7 +4042,24 @@ function exportClRep() {
     ['', `الإجمالي (${R.rows.length} عميل)`, '', sm('n'), r2(R.rows.reduce((s, r) => s + r.prev, 0)), sm('inc'), sm('exp'), sm('fee'), r2(R.rows.reduce((s, r) => s + r.bal, 0))]]);
   toast('تم تنزيل ملف Excel');
 }
-let _pdClients = null;
+let _pdClients = null, _xlClients = null, _xlSt = null;
+/* إجمالي حسابات العملاء (القايمة المعروضة) إلى Excel. «رصيد افتتاحي» = الرصيد − (وارد − مصروفات − أتعاب) */
+function exportClAll(arr, label) {
+  const c = calc().cli, CB = cbAll(), ps = {};
+  activeTx().filter(t => t.clientId).forEach(t => {
+    const k = resCid(t.clientId), a = +t.amount || 0, o = ps[k] || (ps[k] = { n: 0, inc: 0, exp: 0, fee: 0 }); o.n++;
+    if ((isXL(t) && !xlInBal(t)) || isExcl(t) || (CB[k] && t.date < CB[k].d)) return;
+    if (t.type === 'IN_CLIENT') o.inc += a; else if (t.type === 'FEE') o.fee += a; else if (['GOV_FEE', 'OP_EXP', 'CLIENT_REFUND'].includes(t.type)) o.exp += a;
+  });
+  const rows = arr.map(x => { const q = ps[x.id] || { n: 0, inc: 0, exp: 0, fee: 0 }, bal = r2((c[x.id] || {}).bal || 0); return { x, q, bal, prev: r2(bal - (q.inc - q.exp - q.fee)) }; });
+  const S = f => r2(rows.reduce((n, r) => n + f(r), 0));
+  const cr = S(r => r.bal > 0 ? r.bal : 0), db = S(r => r.bal < 0 ? -r.bal : 0);
+  csvDownload(`حسابات_العملاء_${today()}.csv`, [['م', 'العميل', 'الموبايل', 'عدد الحركات', 'رصيد افتتاحي', 'وارد', 'مصروفات', 'أتعاب', 'الرصيد', 'الحالة'],
+    ...rows.map((r, i) => [i + 1, r.x.name, r.x.phone ? '="' + r.x.phone + '"' : '', r.q.n, r.prev, r2(r.q.inc), r2(r.q.exp), r2(r.q.fee), r.bal, r.bal < -0.004 ? 'عليه' : r.bal > 0.004 ? 'له' : 'خالص']),
+    ['', `الإجمالي (${rows.length} عميل)`, '', S(r => r.q.n), S(r => r.prev), S(r => r.q.inc), S(r => r.q.exp), S(r => r.q.fee), S(r => r.bal), ''],
+    [], ['', 'إجمالي لهم', cr], ['', 'إجمالي عليهم', db], ['', 'الصافي', r2(cr - db)], ['', 'الفلتر', label]]);
+  toast('تم تنزيل ملف Excel');
+}
 function vClients(r, el) {
   if (r.q.get('f')) { CJ.f = r.q.get('f'); }
   const sup = isSup(); if (sup && !['cw', 'pw', 'month', 'pm', 'quarter', 'owing', 'owing1', 'fu'].includes(CJ.f)) CJ.f = 'month';
@@ -4098,14 +4115,16 @@ function vClients(r, el) {
       <tfoot><tr><td colspan="4">الإجمالي (${rows.length} عميل)</td><td class="n">${fmt(smPrev)}</td><td class="n">${fmt(sm('inc'))}</td><td class="n">${fmt(sm('exp'))}</td><td class="n">${fmt(sm('fee'))}</td><td class="n">${fmt(r2(cr - db))}</td></tr></tfoot></table></div>`;
   }
   const _lbl = ({ all: 'كل العملاء', fu: 'عملاء عندهم متابعة مفتوحة', cw: 'تعاملنا معهم الأسبوع الحالي', pw: 'تعاملنا معهم الأسبوع السابق', month: 'تعاملنا معهم الشهر الحالي', pm: 'تعاملنا معهم الشهر السابق', quarter: 'تعاملنا معهم هذا الربع', owing1: 'عليهم رصيد (آخر شهر)', owing: 'عليهم رصيد (آخر 3 شهور)', nophone: 'بدون رقم موبايل', debt: 'عليهم رصيد (مدينون)', credit: 'لهم رصيد', new: 'عملاء جدد', ccok: 'حساباتهم مظبوطة', ccrev: 'محتاجين مراجعة حساب' })[CJ.f] || 'كل العملاء';
-  _pdClients = () => printClients(arr, _lbl + (isPriv() && _bz !== 'all' ? ' · ' + CJ_BZ[_bz][1] : '') + (isPriv() && _ab !== 'all' ? ' · الاتفاق: ' + CJ_BZ[_ab][1] : '') + (CJ.q ? ' · بحث: ' + CJ.q : ''));
+  const _flt = _lbl + (isPriv() && _bz !== 'all' ? ' · ' + CJ_BZ[_bz][1] : '') + (isPriv() && _ab !== 'all' ? ' · الاتفاق: ' + CJ_BZ[_ab][1] : '') + (CJ.q ? ' · بحث: ' + CJ.q : '');
+  _pdClients = () => printClients(arr, _flt);
+  _xlClients = () => per ? exportClRep() : exportClAll(arr, _flt);
   el.innerHTML = `<div class="print-head"><div class="mono">م س</div><div><b>مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات</b><div class="small muted">${per ? 'تقرير عملاء ' + PL[CJ.f] + ' — من ' + dF(from) + ' إلى ' + dF(to) : 'العملاء'}</div></div></div>
     <h1 class="pg pg-row no-print"><span class="pgt">${sup ? 'عملاء هذه الفترة' : 'العملاء'}<small>${sup ? arr.length : activeClients().length} عميل</small></span>${isFull() ? `<button class="btn ib-plus ib-pr" data-act="go" data-h="recon" title="مطابقة اليومية مع حسابات العملاء" aria-label="مطابقة اليومية مع حسابات العملاء"><i style="font-style:normal">🧮</i></button>` : ''}${isPriv() ? `<button class="btn ib-plus ib-pr" data-act="pd-clients" title="طباعة PDF — بيان أرصدة العملاء (${arr.length})" aria-label="طباعة PDF — بيان أرصدة العملاء (${arr.length})">${icon('print', 21)}</button>` : ''}<button class="btn pri ib-plus" data-act="client-new" title="عميل جديد" aria-label="عميل جديد">${icon('plus', 22)}</button></h1>
     <div class="filters card pad">
       <div class="search">${icon('search', 18)}<input class="inp" data-cj="q" value="${esc(CJ.q)}" placeholder="ابحث بالاسم أو رقم الموبايل" readonly data-act="cl-spop" style="cursor:pointer"></div>
       <div class="row" style="align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="small muted">عرض</span><select class="inp" style="flex:1 1 220px;max-width:340px" data-act-change="cj-f">${[['all', 'كل العملاء'], ['fu', '📊 المتابعة'], ['cw', '📅 تعاملنا معهم الأسبوع الحالي'], ['pw', '📅 تعاملنا معهم الأسبوع السابق'], ['month', '📅 تعاملنا معهم الشهر الحالي'], ['pm', '📅 تعاملنا معهم الشهر السابق'], ['quarter', '📅 تعاملنا معهم هذا الربع'], ['owing1', 'عليهم رصيد (آخر شهر)'], ['owing', 'عليهم رصيد (آخر 3 شهور)'], ['nophone', 'بدون رقم موبايل'], ['debt', 'عملاء عليهم فلوس'], ['credit', 'لهم رصيد'], ['ccok', '✅ حساباتهم مظبوطة'], ['ccrev', '⚠️ محتاجين مراجعة'], ['new', 'أضيفوا من التطبيق']].filter(x => sup ? ['cw', 'pw', 'month', 'pm', 'quarter', 'owing1', 'owing', 'fu'].includes(x[0]) : !['owing', 'owing1'].includes(x[0])).map(([k, l]) => `<option value="${k}" ${CJ.f === k ? 'selected' : ''}>${l} (${counts[k]})</option>`).join('')}</select></div>
       ${isPriv() ? `<div class="row no-print" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><span class="small muted">الرصيد</span><button class="btn sm ${_bz !== 'all' ? 'pri' : ''}" data-act="cj-bz" style="white-space:nowrap" title="فلتر الرصيد: اضغط للتبديل" aria-label="فلتر الرصيد">${CJ_BZ[_bz][0]} ${CJ_BZ[_bz][1]}</button><button class="btn sm ${_ab !== 'all' ? 'pri' : ''}" data-act="cj-ab" style="white-space:nowrap" title="فلتر رصيد الاتفاق: اضغط للتبديل" aria-label="فلتر رصيد الاتفاق">🤝 الاتفاق: ${_ab === 'all' ? 'الكل' : CJ_BZ[_ab][1]}</button></div>` : ''}
-      ${isPriv() ? `<div class="row no-print" style="gap:8px;margin-top:8px;align-items:center"><span class="small muted">ترتيب</span><select class="inp" style="width:auto;padding:6px 8px" data-act-change="cj-sk" aria-label="الترتيب حسب">${CJ_SK.map(([k, l]) => `<option value="${k}" ${CJ.sk === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="cs-ord"><button class="${CJ.sort === 'asc' ? 'on' : ''}" data-act="cj-sort" data-k="asc" title="تصاعدي: ${cjDesc()[0]}" aria-label="تصاعدي">↑</button><button class="${CJ.sort === 'desc' ? 'on' : ''}" data-act="cj-sort" data-k="desc" title="تنازلي: ${cjDesc()[1]}" aria-label="تنازلي">↓</button></div>${CJ.sort ? `<button class="btn sm ghost" data-act="cj-sort" data-k="">ترتيب النشاط</button>` : ''}<span class="grow"></span><button class="btn sm" data-act="pd-clients">👁 استعراض PDF</button></div>` : ''}
+      ${isPriv() ? `<div class="row no-print" style="gap:8px;margin-top:8px;align-items:center"><span class="small muted">ترتيب</span><select class="inp" style="width:auto;padding:6px 8px" data-act-change="cj-sk" aria-label="الترتيب حسب">${CJ_SK.map(([k, l]) => `<option value="${k}" ${CJ.sk === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="cs-ord"><button class="${CJ.sort === 'asc' ? 'on' : ''}" data-act="cj-sort" data-k="asc" title="تصاعدي: ${cjDesc()[0]}" aria-label="تصاعدي">↑</button><button class="${CJ.sort === 'desc' ? 'on' : ''}" data-act="cj-sort" data-k="desc" title="تنازلي: ${cjDesc()[1]}" aria-label="تنازلي">↓</button></div>${CJ.sort ? `<button class="btn sm ghost" data-act="cj-sort" data-k="">ترتيب النشاط</button>` : ''}<span class="grow"></span><button class="btn sm" data-act="cl-xl">📊 تصدير Excel</button><button class="btn sm" data-act="pd-clients">👁 استعراض PDF</button></div>` : ''}
     </div>
     ${rep}
     ${hidN ? `<div class="note info no-print" style="margin-top:10px">${icon('search', 18)}<div>فيه <b>${hidN}</b> عميل تاني بنفس البحث خارج الفلتر الحالي. <button class="btn sm" data-act="cj-f" data-v="all">البحث في كل العملاء</button></div></div>` : ''}
@@ -5008,7 +5027,7 @@ function stBar(c, st, filtered) {
       <span class="grow"></span>
       ${filtered ? `<button class="btn sm ghost" data-act="cs-clear">مسح الفلتر</button>` : ''}
       <div class="cs-ord" title="ترتيب العرض والطباعة"><button class="${CST.ord === 'asc' ? 'on' : ''}" data-act="cs-ord2" data-k="asc" aria-label="الأقدم أولًا" title="الأقدم أولًا">↑</button><button class="${CST.ord === 'desc' ? 'on' : ''}" data-act="cs-ord2" data-k="desc" aria-label="الأحدث أولًا" title="الأحدث أولًا">↓</button></div>
-      <button class="btn cs-p cs-v" data-act="st-pv" aria-label="استعراض PDF" title="استعراض كشف الحساب PDF قبل الطباعة">👁</button><button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة كشف الحساب PDF">P</button>${isPriv() ? `<button class="btn cs-p cs-i ${CST.inv ? 'on' : ''}" data-act="inv-start" aria-label="إصدار فاتورة" title="إصدار فاتورة من حركات تعلّم عليها">I</button>` : ''}</div>
+      <button class="btn cs-p cs-v" data-act="st-pv" aria-label="استعراض PDF" title="استعراض كشف الحساب PDF قبل الطباعة">👁</button><button class="btn pri cs-p" data-act="print" aria-label="طباعة PDF" title="طباعة كشف الحساب PDF">P</button>${isPriv() ? `<button class="btn cs-p" data-act="st-xl" aria-label="تصدير Excel" title="تصدير كشف الحساب Excel">📊</button>` : ''}${isPriv() ? `<button class="btn cs-p cs-i ${CST.inv ? 'on' : ''}" data-act="inv-start" aria-label="إصدار فاتورة" title="إصدار فاتورة من حركات تعلّم عليها">I</button>` : ''}</div>
     <div class="row cs-tg"><span class="small muted">إظهار:</span><button class="chip ${CST.src ? 'on' : ''}" data-act="cs-tg" data-k="src" title="مين صرف / من أي خزينة — على الشاشة والطباعة">${CST.src ? '☑' : '☐'} المصدر</button><button class="chip ${CST.typ ? 'on' : ''}" data-act="cs-tg" data-k="typ" title="رسوم بإيصال / مصروف مباشر / وارد... — على الشاشة والطباعة">${CST.typ ? '☑' : '☐'} نوع الحركة</button><button class="chip ${CST.sjs ? 'on' : ''}" data-act="cs-tg" data-k="sjs" title="رسوم مستخرج السجل وأتعابه في سطرين منفصلين بدل سطر واحد — على الشاشة والطباعة والإرسال">${CST.sjs ? '☑' : '☐'} فصل رسوم وأتعاب المستخرج</button>${isPriv() ? `<span class="grow"></span><button class="chip ${CST.selOn ? 'on' : ''}" data-act="sel-toggle" title="حدّد حركات معينة وأصدر منها فاتورة أو مطالبة أو كشف جزئي أو إيصال">${CST.selOn ? '☑' : '☐'} تحديد حركات</button>` : ''}</div>
     ${CST.selOn ? `<div class="row cs-sel small" style="gap:8px;margin-top:6px;align-items:center"><span class="muted">${CST.inv ? 'علّم الحركات اللي عايز تعمل لها فاتورة، وبعدين دوس «إصدار فاتورة».' : 'دوس على الحركات اللي عايزها في المستند.'}</span><span class="grow"></span><button class="btn sm ghost" data-act="sel-all">تحديد الكل</button><button class="btn sm ghost" data-act="sel-clear">مسح</button></div>` : ''}
   </div>`;
@@ -5088,6 +5107,14 @@ function vClient(r, el) {
   const endBal = showBal ? (rows.length ? rows[rows.length - 1].bal : openBal) : r2(P.cr - P.dr);
   const filtered = !!(CST.from || CST.to || kindOn || qk);
   const fDesc = [CST.from || CST.to ? `الفترة ${CST.from || 'البداية'} إلى ${CST.to || today()}` : '', kindOn ? 'النوع: ' + ST_KINDS.find(x => x[0] === CST.kind)[1] : '', qk ? 'بحث: ' + CST.q : ''].filter(Boolean).join(' · ');
+  _xlSt = () => {
+    const m = [['كشف حساب', c.name], ['الموبايل', c.phone ? '="' + c.phone + '"' : ''], ['الفلتر', fDesc || 'كل الحركات'], [], ['م', 'التاريخ', 'النوع', 'البيان', 'عليه', 'له', ...(showBal ? ['الرصيد'] : [])]];
+    if (openRow) m.push(['', CST.from, '', 'رصيد ما قبل الفترة', openBal < 0 ? r2(-openBal) : '', openBal > 0 ? r2(openBal) : '', openBal]);
+    rows.forEach(({ t, cr, dr, bal }, i) => m.push([i + 1, t.date, (TYPES[t.type] || {}).s || '', [t.category, stDesc(t, c)].filter(Boolean).join(' — ') + (t.type === 'TAXC' ? ` (مطالبة ${t.amount} — لا تؤثر على الرصيد)` : ''), dr || '', cr || '', ...(showBal ? [bal] : [])]));
+    m.push(['', '', '', 'إجمالي الحركات', r2(P.dr), r2(P.cr)], ['', '', '', showBal ? (endBal < 0 ? 'الرصيد — مستحق على العميل' : 'الرصيد') : 'الصافي', '', '', endBal]);
+    csvDownload(`كشف_حساب_${c.name}_${today()}.csv`, m);
+    toast('تم تنزيل ملف Excel');
+  };
   const balTxt = s.bal < -0.004 ? 'مستحق على العميل' : s.bal > 0.004 ? 'رصيد دائن للعميل (تحت الحساب)' : 'الحساب مسدَّد';
   const openR = openRow ? `<tr class="st-open"><td class="c">—</td><td class="num">${esc(CST.from)}</td><td><b>رصيد ما قبل الفترة</b></td><td class="src"></td><td class="n">${openBal < 0 ? fmt(-openBal) : '<span class="z">—</span>'}</td><td class="n">${openBal > 0 ? fmt(openBal) : '<span class="z">—</span>'}</td><td class="n"><b class="${openBal < 0 ? 'neg' : ''}">${fmt(openBal)}</b></td>${isPriv() ? '<td class="no-print"></td>' : ''}</tr>` : '';
   const rowsM = stMerge(rows), rowsXM = stMerge(rowsX);
@@ -7547,6 +7574,8 @@ const ACT = {
       ...activeClients().map(c => [c.id, c.name, c.phone, c.phone2, c.kind, c.contact, c.service, (cs[c.id] || {}).bal || 0, (ast[c.id] || {}).n || 0, (ast[c.id] || {}).last || '', (c.aliases || '').split('|').join('، ')])]);
   },
   'clrep-export': () => exportClRep(),
+  'cl-xl': () => _xlClients && _xlClients(),
+  'st-xl': () => _xlSt && _xlSt(),
   'aj-more': () => { AJ.limit += 300; render(); },
   'oj-more': () => { OJ.limit += 400; render(); },
   'cs-ord': el => { CST[el.dataset.w] = el.dataset.k; render(); },
@@ -8041,7 +8070,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261231-154500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261231-161000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
