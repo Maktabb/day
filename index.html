@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-084500';
+const BUILD = '20270101-093000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2554,7 +2554,7 @@ function render() {
   paintNav();
   const r = route();
   if (r.name === 'reports' || r.name === 'analytics') return go('office');
-  if (r.name === 'taxes' || r.name === 'work') return go('home');
+  if (r.name === 'work') return go('home');
   const V = { home: vHome, entry: vEntry, journal: vJournal, clients: vClients, client: vClient, accounts: vAccounts,
     account: vAccount, review: vReview, reports: vReports, analytics: vAnalytics, dups: vDups, recon: vRecon, cbpts: vCbPts, office: vOffice, tkrep: vTkRep, depts: vDepts, extq: vExtq, renew: vRenew, crev: vCrev, settings: vSettings, more: vMore, incent: vIncent, tasks: vTasks, collect: vCollect, calendar: vCalendar, deliver: vDeliver, crm: vCrm, taxes: vTaxes, formation: vFormation, work: vWork, balq: vBalq };
   const fn = V[r.name] || vHome;
@@ -2970,23 +2970,24 @@ function vExtq(r, el) {
   const i = $('#ex-q'); i.addEventListener('input', () => extPaint(i.value)); extPaint('');
 }
 /* ===== تذكيرات التجديدات: مستخرج السجل من اليومية (3 شهور) + تذكيرات بتتسجّل يدوي (بطاقة ضريبية، قيمة مضافة، ختم، توقيع…) ===== */
-const RN_K = ['بطاقة ضريبية', 'شهادة قيمة مضافة', 'سجل تجاري (تجديد القيد)', 'مستخرج سجل تجاري', 'فاتورة إلكترونية / توقيع إلكتروني', 'ختم إلكتروني', 'رخصة', 'عضوية غرفة / اتحاد', 'توكيل', 'أخرى'];
+const RN_K = ['اشتراك موقع الضرائب', 'بطاقة ضريبية', 'شهادة قيمة مضافة', 'سجل تجاري (تجديد القيد)', 'مستخرج سجل تجاري', 'فاتورة إلكترونية / توقيع إلكتروني', 'ختم إلكتروني', 'رخصة', 'عضوية غرفة / اتحاد', 'توكيل', 'أخرى'];
 const RNV = { f: '', who: '', g: 'k' };
 const rnMan = () => hrAll('rn_').filter(r => r.id && !r.del);
 function rnItems() {
   const td = today(), out = [], E = extAll(), X = new Set(hrAll('rnx_').filter(r => r.c && !r.del).map(r => r.c + '|' + r.d));
   Object.entries(E).forEach(([cid, e]) => { if (!D.clients[cid]) return; const due = addMonths(e.d, 3); if (due < addDays(td, -30) || X.has(cid + '|' + e.d)) return; out.push({ id: 'EX|' + cid + '|' + e.d, auto: 1, c: cid, k: 'مستخرج سجل تجاري', due, n: 'آخر مستخرج ' + dF(e.d) + (e.who ? ' — ' + bareName(e.who) : ''), w: [] }); });
   rnMan().forEach(r => out.push({ id: r.id, c: r.c, k: r.k, due: r.due, n: r.n || '', w: r.ws || [], rep: +r.rep || 0, r }));
+  try { out.push(...txRenewals()); } catch (e) { console.error(e); }
   return out.sort((a, b) => a.due.localeCompare(b.due));
 }
 const rnCnt = () => { const lim = addDays(today(), 30); return rnItems().filter(x => x.due <= lim && (isPriv() || !x.w.length || x.w.includes(ME.id))).length; };
 function rnRow(x) {
   const td = today(), d = Math.round((new Date(x.due) - new Date(td)) / 864e5), wn = x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).filter(Boolean).join('، ');
-  return `<div class="lrow" style="align-items:flex-start;gap:8px;cursor:default"><div class="grow"><a href="#client/${esc(x.c)}"><b>${esc(clientName(x.c))}</b></a>
-      <div class="small">🔔 ${esc(x.k)}${x.auto ? ' <span class="badge">من اليومية</span>' : ''}</div>
+  return `<div class="lrow" style="align-items:flex-start;gap:8px;cursor:default"><div class="grow">${x.c ? `<a href="#client/${esc(x.c)}"><b>${esc(x.nm || clientName(x.c))}</b></a>` : `<b>${esc(x.nm)}</b>`}
+      <div class="small">🔔 ${esc(x.k)}${x.tx ? ' <span class="badge">من الضرائب</span>' : x.auto ? ' <span class="badge">من اليومية</span>' : ''}</div>
       <div class="small ${d < 0 ? 'neg' : d <= 15 ? '' : 'muted'}">${d < 0 ? 'انتهى من ' + (-d) + ' يوم' : d === 0 ? 'بينتهي النهارده' : 'بينتهي بعد ' + d + ' يوم'} — <span class="num">${esc(dF(x.due))}</span>${wn ? ' · 👤 ' + esc(wn) : ''}${x.rep ? ' · 🔁 كل ' + x.rep + ' شهر' : ''}</div>
       ${x.n ? `<div class="small muted">${esc(x.n)}</div>` : ''}</div>
-    <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${x.auto ? `<button class="btn sm" data-act="rn-ok" data-id="${esc(x.id)}" title="شيله من التذكيرات (لو العميل مش محتاج مستخرج جديد)">✕ إخفاء</button>` : `<button class="btn sm pri" data-act="rn-ok" data-id="${esc(x.id)}">✓ اتجدد</button>`}${x.auto ? '' : `<button class="btn sm" data-act="rn-ed" data-id="${esc(x.id)}">✏️</button>`}</div></div>`;
+    <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${x.auto && !x.tx ? `<button class="btn sm" data-act="rn-ok" data-id="${esc(x.id)}" title="شيله من التذكيرات (لو العميل مش محتاج مستخرج جديد)">✕ إخفاء</button>` : `<button class="btn sm pri" data-act="rn-ok" data-id="${esc(x.id)}">✓ اتجدد</button>`}${x.auto ? '' : `<button class="btn sm" data-act="rn-ed" data-id="${esc(x.id)}">✏️</button>`}</div></div>`;
 }
 function rnList() {
   const lim = addDays(today(), 30), td = today();
@@ -2997,7 +2998,7 @@ function vRenew(r, el) {
   const ks = [...new Set(rnItems().map(x => x.k))];
   const sec = (t, a, cls) => a.length ? `<div class="tk-g ${cls || ''}">${t} <small>(${a.length})</small></div><div class="card">${a.map(rnRow).join('')}</div>` : '';
   /* تقسيم حسب نوع التجديد: سجل تجاري، بطاقة ضريبية، فواتير… وجوه كل نوع الأقرب انتهاءً الأول */
-  const KI = { 'سجل تجاري (تجديد القيد)': '📘', 'مستخرج سجل تجاري': '📄', 'بطاقة ضريبية': '🪪', 'شهادة قيمة مضافة': '🧾', 'فاتورة إلكترونية / توقيع إلكتروني': '🧮', 'ختم إلكتروني': '🔏', 'رخصة': '📜', 'عضوية غرفة / اتحاد': '🏛️', 'توكيل': '✍️', 'أخرى': '📌' };
+  const KI = { 'اشتراك موقع الضرائب': '🌐', 'سجل تجاري (تجديد القيد)': '📘', 'مستخرج سجل تجاري': '📄', 'بطاقة ضريبية': '🪪', 'شهادة قيمة مضافة': '🧾', 'فاتورة إلكترونية / توقيع إلكتروني': '🧮', 'ختم إلكتروني': '🔏', 'رخصة': '📜', 'عضوية غرفة / اتحاد': '🏛️', 'توكيل': '✍️', 'أخرى': '📌' };
   const kOrd = k => { const i = RN_K.indexOf(k); return i < 0 ? 99 : i; };
   const byK = () => [...new Set(L.map(x => x.k))].sort((a, b) => kOrd(a) - kOrd(b) || a.localeCompare(b, 'ar')).map(k => {
     const a = L.filter(x => x.k === k), lt = a.filter(x => x.due < td).length, sn = a.filter(x => x.due >= td && x.due <= addDays(td, 30)).length;
@@ -3035,6 +3036,7 @@ function rnForm(id) {
   const dl = m.querySelector('#rn-del'); if (dl) dl.onclick = async () => { if (!(await ask('حذف التذكير؟'))) return; hrPut({ ['hr_rn_' + cur.id]: { id: cur.id, del: 1 } }); closeModal(); toast('اتحذف'); render(); };
 }
 function rnDone(id) {
+  if (id.startsWith('TX|')) return txRenew(id);
   if (id.startsWith('EX|')) { const [, c, d] = id.split('|'); hrPut({ ['hr_rnx_' + c + '_' + d.replace(/-/g, '')]: { c, d, by: ME.id, at: nowIso() } }); toast('اتشال — لما المستخرج الجديد يتسجّل في اليومية بيظهر تذكيره'); render(); return; }
   const r = rnMan().find(x => x.id === id); if (!r) return;
   const nd = +r.rep ? addMonths(r.due > today() ? r.due : today(), +r.rep) : '';
@@ -3047,7 +3049,7 @@ function rnPrint() {
   const td = today(), L = rnList();
   printDoc({ title: 'تذكيرات التجديدات', file: 'تذكيرات_التجديدات_' + td, info: [['النوع', RNV.f || 'كل الأنواع'], ['العدد', String(L.length)]],
     cols: [{ h: 'م', w: '28px' }, { h: 'العميل' }, { h: 'التجديد' }, { h: 'تاريخ الانتهاء' }, { h: 'الحالة' }, { h: 'المسؤول' }, { h: 'ملاحظة' }],
-    rows: L.map((x, i) => { const d = Math.round((new Date(x.due) - new Date(td)) / 864e5); return [i + 1, clientName(x.c), x.k, dF(x.due), d < 0 ? 'انتهى' : d <= 30 ? 'خلال ' + d + ' يوم' : 'بعد ' + d + ' يوم', x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).join('، '), x.n || '']; }) });
+    rows: L.map((x, i) => { const d = Math.round((new Date(x.due) - new Date(td)) / 864e5); return [i + 1, x.nm || clientName(x.c), x.k, dF(x.due), d < 0 ? 'انتهى' : d <= 30 ? 'خلال ' + d + ' يوم' : 'بعد ' + d + ' يوم', x.w.map(id => { const u = userById(id); return u ? bareName(u.name) : ''; }).join('، '), x.n || '']; }) });
 }
 function palOpen() {
   FONTS.forEach(F => { if (F[3] && !document.getElementById('ff-' + F[0])) { const l = document.createElement('link'); l.id = 'ff-' + F[0]; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + F[3] + '&display=swap'; document.head.appendChild(l); } });
@@ -4209,8 +4211,8 @@ function csPeriod(p) {
 }
 const stDesc = (t, c) => { let d = String(t.description || '').trim(); [c.name, ...(c.aliases || '').split('|')].filter(Boolean).forEach(n => { if (d.startsWith(n + ' — ')) d = d.slice(n.length + 3).trim(); else if (d === n) d = ''; }); return d === t.category ? '' : d; };
 /* من يرى تابَي التحصيل والتسليم: الصلاحية الكاملة دائمًا، وغيرها حسب التحديد لكل شخص (الافتراضي: المشرف نعم والمحاسب لا) */
-const TABS = [['tasks', 'المهام'], ['collect', 'التحصيل'], ['deliver', 'التسليم والاستلام'], ['crm', 'قاعدة البيانات'], ['formation', 'مشاريع التأسيس']];
-const canTab = (k, u) => { u = u || ME; if (!u) return false; if (k === 'taxes' || k === 'work') return false; if (u.role === 'full') return true; const L = (D.lists || {}).tabAcc || []; if (L.includes('u:' + u.id + ':v1')) return L.includes('u:' + u.id + ':' + k); return k === 'tasks' || (u.role === 'sup' && !['tax', 'addtask', 'sec', 'bal', 'out', 'attin', 'attout', 'incadd', 'crm', 'taxes', 'formation', 'work'].includes(k)); };
+const TABS = [['tasks', 'المهام'], ['collect', 'التحصيل'], ['deliver', 'التسليم والاستلام'], ['crm', 'قاعدة البيانات'], ['taxes', 'الضرائب'], ['formation', 'مشاريع التأسيس']];
+const canTab = (k, u) => { u = u || ME; if (!u) return false; if (k === 'work') return false; if (u.role === 'full') return true; const L = (D.lists || {}).tabAcc || []; if (L.includes('u:' + u.id + ':v1')) return L.includes('u:' + u.id + ':' + k); return k === 'tasks' || (u.role === 'sup' && !['tax', 'addtask', 'sec', 'bal', 'out', 'attin', 'attout', 'incadd', 'crm', 'taxes', 'formation', 'work'].includes(k)); };
 const TAX_OFF = 'خارج الكشف';   // مطالبة ضرائب لا تظهر في كشف حساب العميل (تُخزَّن في خانة المرحلة)
 const taxSeen = t => t.type !== 'TAXC' || canTab('tax') || (ME && t.userId === ME.id);
 /* ====== سجل التعديلات (يُقرأ من الشيت) ====== */
@@ -4617,7 +4619,7 @@ function vCalendar(r, el) {
   const dayL = by[CAL.sel] || [], dAp = dayL.filter(x => x.k === 'ap').map(x => x.a).sort(apCmp), dTk = dayL.filter(x => x.k === 'tk' && !x.ok), dSy = dayL.filter(x => x.k === 'sys' && !x.ok), dDn = dayL.filter(x => x.k !== 'ap' && x.ok);
   const sec = (h, body) => `<h3 class="ofh" style="margin-top:12px">${h}</h3><div class="card">${body}</div>`;
   el.innerHTML = `<div class="co-h"><div class="co-t"><h1 class="pg" style="margin:0">📅 التقويم</h1><div class="small muted">المواعيد والمهام — اللي خلص واللي لسه</div></div>
-      <div class="co-top-acts">${isPriv() ? `<button class="btn ${CAL.mine ? 'pri' : ''}" data-act="cal-mine">${CAL.mine ? 'مواعيدي' : 'الكل'}</button>` : ''}${rb('ap-add', icon('plus', 22, 2.4), 'موعد جديد', { cls: 'pri big', at: `data-d="${CAL.sel}"` })}</div></div>
+      <div class="co-top-acts"><button class="btn" data-act="cal-ics" title="تنزيل مهامي ومواعيدي على تقويم الجهاز">📲 على تقويمي</button>${isPriv() ? `<button class="btn ${CAL.mine ? 'pri' : ''}" data-act="cal-mine">${CAL.mine ? 'مواعيدي' : 'الكل'}</button>` : ''}${rb('ap-add', icon('plus', 22, 2.4), 'موعد جديد', { cls: 'pri big', at: `data-d="${CAL.sel}"` })}</div></div>
     <div class="card sumrow co-sum co3"><div class="${B.late.length + tLate ? 'bal neg' : ''}"><small>فائتة</small><b class="${B.late.length + tLate ? 'neg' : ''}">${B.late.length + tLate}</b></div><div><small>النهارده</small><b>${(by[td] || []).filter(x => !x.ok).length}</b></div><div><small>اتعمل النهارده</small><b class="pos">${(by[td] || []).filter(x => x.ok).length}</b></div></div>
     <div class="card pad cal-box"><div class="cal-nav"><button class="btn sm" data-act="cal-m" data-d="-1" aria-label="السابق">›</button><b class="grow" style="text-align:center">${AR_MONTHS[M - 1]}-${Y}</b><button class="btn sm" data-act="cal-today">اليوم</button><button class="btn sm" data-act="cal-m" data-d="1" aria-label="التالي">‹</button></div>
       <div class="cal-g">${hd.map((h, i) => `<small class="cal-h${i === 0 || i === 6 ? ' we' : ''}">${h}</small>`).join('')}${cells}</div>
@@ -7126,8 +7128,12 @@ function hrEmp() {
         <label class="small">الموبايل<input class="inp ltr" data-p="ph" value="${esc(r.ph || '')}"></label>
         <label class="small">موعد الحضور الرسمي<input class="inp" type="time" data-p="tin" value="${esc(r.tin || '')}"></label>
         <label class="small">موعد الانصراف الرسمي<input class="inp" type="time" data-p="tout" value="${esc(r.tout || '')}"></label>
+        <label class="small">📅 إيميل جوجل (للتقويم)<input class="inp ltr" type="email" data-p="em" value="${esc(r.em || '')}" placeholder="name@gmail.com"></label>
+        <label class="small">ساعة التذكير بالمهام<input class="inp" type="time" data-p="rt" value="${esc(r.rt || '09:00')}"></label>
+        <label class="small">تذكير مسبق قبلها بـ (يوم)<input class="inp ltr" type="number" min="0" max="14" data-p="rd" value="${esc(r.rd === undefined || r.rd === '' ? 2 : r.rd)}"></label>
+        <label class="small">تنزيل المهام على التقويم<select class="inp" data-p="cal"><option value="1">نعم</option><option value="0" ${r.cal === '0' ? 'selected' : ''}>لا</option></select></label>
         <label class="small">ملاحظات<input class="inp" data-p="n" value="${esc(r.n || '')}"></label></div></div>`; }).join('')}
-    <div class="row" style="margin-top:10px"><button class="btn pri" data-act="hr-emp-save">${icon('check', 17)} حفظ بيانات الموظفين</button></div>`;
+    <p class="small muted" style="margin:10px 2px">مهام كل أستاذ بتنزل على تقويم جوجل بتاعه بالإيميل المكتوب، في ساعة التذكير اللي تحددها. والموعد اللي ليه وقت بينزل في وقته.</p><div class="row wrap" style="margin-top:10px;gap:8px"><button class="btn" data-act="cal-now">📅 تحديث التقويم دلوقتي</button><button class="btn pri" data-act="hr-emp-save">${icon('check', 17)} حفظ بيانات الموظفين</button></div>`;
 }
 const drawWho = t => String(t.place || '').trim() || (t.type === 'PERSONAL' ? 'أ. محمود (شخصي)' : 'غير محدَّد');
 function hrDraw() {
@@ -8075,7 +8081,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-084500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-093000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -8888,7 +8894,7 @@ const CRM_KINDS = ['شخص واحد', 'مسؤولية محدودة', 'مساهم
 const CRM_INC = ['أشخاص اعتبارية (شركات)', 'أشخاص طبيعيين — نشاط تجاري وصناعي', 'أشخاص طبيعيين — مهن حرة', 'مشروعات صغيرة (نظام مبسط)'];
 const GOVS = ['القاهرة', 'الجيزة', 'القليوبية', 'الإسكندرية', 'البحيرة', 'مطروح', 'دمياط', 'الدقهلية', 'كفر الشيخ', 'الغربية', 'المنوفية', 'الشرقية', 'بورسعيد', 'الإسماعيلية', 'السويس', 'شمال سيناء', 'جنوب سيناء', 'بني سويف', 'الفيوم', 'المنيا', 'أسيوط', 'الوادي الجديد', 'البحر الأحمر', 'سوهاج', 'قنا', 'الأقصر', 'أسوان'];
 const MON_AR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const TXK = { inc: '🧾 إقرار الدخل', vat: '🧮 قيمة مضافة شهري', vatq: '🧮 قيمة مضافة ربع سنوي', wq: '👥 أجور ومرتبات ربع سنوي', wy: '👥 أجور ومرتبات سنوي', wm: '💳 نموذج سداد أجور شهري' };
+const TXK = { wht: '📋 خصم وإضافة ربع سنوي (نموذج 41)', inc: '🧾 إقرار الدخل', vat: '🧮 قيمة مضافة شهري', vatq: '🧮 قيمة مضافة ربع سنوي', wq: '👥 أجور ومرتبات ربع سنوي', wy: '👥 أجور ومرتبات سنوي', wm: '💳 نموذج سداد أجور شهري' };
 let CRM = LS.get('crm1', null) || { p: {}, c: {}, f: {}, rev: '', q: [] };
 const CRM_ST = { last: 0, busy: false, state: '', msg: '', sec: {}, unlock: 0 };
 const CV = { q: '', f: '', tab: 'due', kind: '', who: '', per: 'm' };
@@ -9013,6 +9019,7 @@ function crmOblig(c, from, td) {
     if (yes(c.vat) && !simpl) add('vat', per, endOfM(y, m + 1));
     if (yes(c.wages) && simpl) add('wm', per, `${m === 12 ? y + 1 : y}-${pad2(m === 12 ? 1 : m + 1)}-15`);
     if (m % 3 === 0) { if (yes(c.vat) && simpl) add('vatq', `${y}-Q${q}`, endOfM(y, m + 1)); if (yes(c.wages) && !simpl) add('wq', `${y}-Q${q}`, endOfM(y, m + 1)); }
+    if (m % 3 === 0 && !simpl && txX(c.id).wht) add('wht', `${y}-Q${q}`, endOfM(y, m + 1));
     if (m === 12 && yes(c.wages) && simpl) add('wy', String(y), `${y + 1}-01-31`);
   }
   return o;
@@ -9021,7 +9028,7 @@ let _crmF = null, _crmFk = '';
 function crmFilings() {
   const k = VER + '|' + CRM.rev + '|' + today() + '|' + CRM.q.length; if (_crmF && _crmFk === k) return _crmF;
   const cfg = crmCfg() || {}, from = cfg.start || '2026-11-01', td = today(), out = [];
-  crmCos().filter(c => String(c.tax || '').trim()).forEach(c => crmOblig(c, from, td).forEach(x => {
+  crmCos().filter(c => String(c.tax || '').trim()).forEach(c => crmOblig(c, from, td).filter(x => !txSkip(c, x.kind)).forEach(x => {
     const id = `${c.tax || c.id}|${x.kind}|${x.period}`, f = CRM.f[id] || {}, ow = f.who ? userById(f.who) : crmOwner(c);
     out.push({ ...x, id, c, st: f.st === 'done' ? 'done' : 'open', who: ow ? ow.id : '', whoN: ow ? bareName(ow.name) : '', doneAt: f.doneAt || '', doneBy: f.doneBy || '', note: f.note || '' });
   }));
@@ -9062,6 +9069,7 @@ function crmTasks() {
     out.push({ id: 'TF-' + f.id, crm: 'f', cid: acc(f.c), clientName: f.c.name, text: `${TXK[f.kind]} — ${perLabel(f.period)}`, cat: 'ضرائب', note: f.note, who: f.whoN, due: f.due, d: f.due, status: f.st, why: '', doneAt: f.doneAt, doneBy: f.doneBy });
   });
   crmRenewals().list.forEach(r => { const ow = crmOwner(r.c); out.push({ id: r.id, crm: 'r', cid: acc(r.c), clientName: r.c.name, text: r.t, cat: 'تجديدات', note: '', who: ow ? bareName(ow.name) : '', due: r.due, d: r.due, status: 'open', why: '' }); });
+  txRenewals().filter(x => !x.id.startsWith('TX|seal|') && x.due <= addDays(td, 15) && x.due >= addDays(td, -30)).forEach(x => out.push({ id: 'RN-' + x.id, crm: 'r', cid: x.c, clientName: x.nm, text: '🔔 تجديد ' + x.k, cat: 'تجديدات', note: '', who: x.w[0] && userById(x.w[0]) ? bareName(userById(x.w[0]).name) : '', due: x.due, d: x.due, status: 'open', why: '' }));
   _crmT = out; _crmTk = k; return out;
 }
 function crmTaskSet(id, patch) {
@@ -9074,6 +9082,7 @@ function crmTaskSet(id, patch) {
   crmPut('f', fid, set);
 }
 function crmRenewForm(id) {
+  if (id.startsWith('RN-TX|')) return txRenew(id.slice(3));
   const [, k, cid] = id.match(/^RN-(cr|seal)-(.+)$/) || []; const c = CRM.c[cid]; if (!c) return;
   const m = modal(`<h3>${k === 'cr' ? '📄 مستخرج سجل جديد' : '🔏 تجديد الختم'} — ${esc(c.name)}</h3>
     ${fld(k === 'cr' ? 'تاريخ المستخرج الجديد' : 'تاريخ الانتهاء الجديد', `<input id="rn-d" type="date" class="inp" value="${today()}">`, { help: k === 'cr' ? 'الانتهاء بيتحسب لوحده بعد 3 شهور. ولو المستخرج اتصرف من اليومية ببند فيه «مستخرج سجل» بيتحدّث لوحده.' : '' })}
@@ -9252,28 +9261,29 @@ function vTaxes(r, el) {
   const scope = all.filter(f => (!me || f.who === ME.id) && (!CV.kind || f.kind === CV.kind) && (!CV.who || f.who === CV.who));
   const open = scope.filter(f => f.st === 'open'), late = open.filter(f => f.due < td), soon = open.filter(f => f.due >= td && f.due <= addDays(td, 15));
   const doneM = scope.filter(f => f.st === 'done' && String(f.doneAt).slice(0, 10) >= ms);
-  const tabs = [['due', `المستحقة (${late.length + soon.length})`], ['all', 'كل الإقرارات'], ['dist', 'توزيعة الشركات'], ['ren', 'التجديدات']];
+  const tabs = [['due', `المستحقة (${late.length + soon.length})`], ['all', 'كل الإقرارات'], ['cos', 'الشركات'], ['sub', 'اشتراكات الموقع'], ['ren', 'التجديدات'], ['dist', 'التوزيعة']];
   const row = f => `<div class="lrow" style="align-items:flex-start;gap:8px"><div class="grow"><b>${esc(f.c.name)}</b> <span class="small muted num">${esc(f.c.tax || '')}</span>
       <div class="small">${TXK[f.kind]} — ${perLabel(f.period)}</div>
       <div class="small muted">الموعد: <span class="${f.st === 'open' && f.due < td ? 'neg' : ''}">${dayAr(f.due)}</span>${f.whoN ? ' · 👤 ' + esc(f.whoN) : ''}${f.st === 'done' ? ` · ✅ ${esc(f.doneBy)} ${esc(String(f.doneAt).slice(0, 10))}` : ''}${f.note ? ' · 📝 ' + esc(f.note) : ''}</div></div>
       ${f.st === 'open' ? `<button class="btn sm pri" data-act="tf-done" data-id="${esc(f.id)}">تم ✓</button>` : isPriv() ? `<button class="btn sm" data-act="tf-undo" data-id="${esc(f.id)}">تراجع</button>` : ''}${isPriv() ? `<button class="btn sm ghost" data-act="tf-more" data-id="${esc(f.id)}">⋯</button>` : ''}</div>`;
   let body = '';
   if (CV.tab === 'due') body = (late.length ? `<div class="tk-g late">متأخرة <small>(${late.length})</small></div><div class="card">${late.map(row).join('')}</div>` : '') + (soon.length ? `<div class="tk-g">خلال 15 يوم <small>(${soon.length})</small></div><div class="card">${soon.map(row).join('')}</div>` : '') + (!late.length && !soon.length ? '<div class="card pad empty">مفيش إقرارات مستحقة دلوقتي ✅</div>' : '');
-  else if (CV.tab === 'all') { const g = {}; scope.forEach(f => (g[f.due.slice(0, 7)] = g[f.due.slice(0, 7)] || []).push(f)); body = Object.keys(g).sort().map(k => `<div class="tk-g">موعدها في ${perLabel(k)} <small>(${g[k].filter(f => f.st === 'done').length}/${g[k].length} خلصت)</small></div><div class="card">${g[k].map(row).join('')}</div>`).join('') || '<div class="card pad empty">مفيش إقرارات.</div>'; }
+  else if (CV.tab === 'all') { const g = {}; scope.forEach(f => (g[f.due.slice(0, 7)] = g[f.due.slice(0, 7)] || []).push(f)); body = Object.keys(g).sort().map(k => `<details ${k === td.slice(0, 7) ? 'open' : ''}><summary class="tk-g" style="cursor:pointer">موعدها في ${perLabel(k)} <small>(${g[k].filter(f => f.st === 'done').length}/${g[k].length} خلصت)</small></summary><div class="card">${g[k].map(row).join('')}</div></details>`).join('') || '<div class="card pad empty">مفيش إقرارات.</div>'; }
+  else if (CV.tab === 'sub' || CV.tab === 'cos') body = txSearch() + `<div id="tx-body">${CV.tab === 'sub' ? txSubs() : txCos()}</div>`;
   else if (CV.tab === 'dist') {
     const g = {}; scope.forEach(f => (g[f.c.id] = g[f.c.id] || { c: f.c, a: [] }).a.push(f));
     body = `<div class="card tblwrap"><table class="tbl sm"><thead><tr><th>الشركة</th><th>الالتزامات</th><th class="n">مفتوحة</th><th class="n">متأخرة</th><th class="n">خلصت</th><th>المسؤول</th></tr></thead><tbody>${Object.values(g).sort((a, b) => b.a.filter(f => f.st === 'open').length - a.a.filter(f => f.st === 'open').length).map(x => { const o = x.a.filter(f => f.st === 'open'); const ow = crmOwner(x.c); return `<tr data-act="go" data-h="crm/p/${x.c.pid}" style="cursor:pointer"><td><b>${esc(x.c.name)}</b></td><td class="small">${[...new Set(x.a.map(f => TXK[f.kind].replace(/^\S+\s/, '')))].join('، ')}</td><td class="n">${o.length}</td><td class="n ${o.some(f => f.due < td) ? 'neg' : ''}">${o.filter(f => f.due < td).length}</td><td class="n">${x.a.length - o.length}</td><td class="small">${ow ? esc(bareName(ow.name)) : '—'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">مفيش بيانات</td></tr>'}</tbody></table></div>`;
   } else {
-    const R = crmRenewals();
-    body = `${R.list.length ? `<div class="card">${R.list.map(x => `<div class="lrow"><div class="grow"><b>${esc(x.c.name)}</b><div class="small">${x.t}</div><div class="small ${x.due < td ? 'neg' : 'muted'}">${x.due < td ? 'انتهى' : 'ينتهي'} ${dayAr(x.due)}</div></div><button class="btn sm pri" data-act="rn-do" data-id="${x.id}">تحديث</button></div>`).join('')}</div>` : '<div class="card pad empty">مفيش مستخرجات أو أختام هتنتهي خلال 30 يوم ✅</div>'}
+    const R = crmRenewals(), TR = txRenewals().filter(x => !x.id.startsWith('TX|seal|') && (isPriv() || x.w.includes(ME.id))).sort((a, b) => a.due.localeCompare(b.due));
+    body = `${TR.length ? `<div class="card" style="margin-bottom:10px">${TR.map(rnRow).join('')}</div>` : ''}${R.list.length ? `<div class="card">${R.list.map(x => `<div class="lrow"><div class="grow"><b>${esc(x.c.name)}</b><div class="small">${x.t}</div><div class="small ${x.due < td ? 'neg' : 'muted'}">${x.due < td ? 'انتهى' : 'ينتهي'} ${dayAr(x.due)}</div></div><button class="btn sm pri" data-act="rn-do" data-id="${x.id}">تحديث</button></div>`).join('')}</div>` : '<div class="card pad empty">مفيش مستخرجات أو أختام هتنتهي خلال 30 يوم ✅</div>'}
       ${R.pend.length ? `<div class="tk-g">📄 مستخرج سجل في اليومية لعميل عنده أكتر من شركة — حدّد الشركة</div><div class="card">${R.pend.slice(0, 30).map(x => `<div class="lrow" style="flex-wrap:wrap;gap:6px"><div class="grow small"><b>${esc(x.p.name)}</b> — ${esc(dA(x.t.date))} ${esc(x.t.description || x.t.category || '')}</div>${x.cos.map(c => `<button class="btn sm" data-act="rn-pick" data-c="${c.id}" data-d="${esc(x.t.date)}">${esc(c.name)}</button>`).join('')}</div>`).join('')}</div>` : ''}`;
   }
   const users = [...new Set(all.map(f => f.who).filter(Boolean))].map(userById).filter(Boolean);
-  el.innerHTML = `<h1 class="pg">🏛️ الضرائب ${me ? '<small>(المسندة ليك)</small>' : ''}</h1>
+  el.innerHTML = `<h1 class="pg">🏛️ الضرائب ${me ? '<small>(المسندة ليك)</small>' : ''}<span class="sp"></span>${isFull() ? '<button class="btn sm" data-act="tx-imp">📥 سحب من منصة الضرائب</button>' : ''}</h1>
     ${CRM_ST.state === 'err' ? `<div class="note warn" style="margin-bottom:10px">${icon('alert', 18)}<div>تعذّر الاتصال بقاعدة البيانات (${esc(CRM_ST.msg)}).</div></div>` : ''}
     <div class="card sumrow"><div><small>⚠️ متأخرة</small><b class="${late.length ? 'neg' : ''}">${late.length}</b></div><div><small>📌 خلال 15 يوم</small><b>${soon.length}</b></div><div><small>✅ خلصت الشهر ده</small><b>${doneM.length}</b></div></div>
     <div class="chips scroll" style="margin:10px 0">${tabs.map(([k, l]) => `<button class="chip ${CV.tab === k ? 'on' : ''}" data-act="cv-tab" data-v="${k}">${l}</button>`).join('')}</div>
-    ${CV.tab !== 'ren' ? `<div class="chips scroll" style="margin-bottom:10px"><button class="chip ${!CV.kind ? 'on' : ''}" data-act="cv-kind" data-v="">كل الأنواع</button>${Object.entries(TXK).map(([k, l]) => `<button class="chip ${CV.kind === k ? 'on' : ''}" data-act="cv-kind" data-v="${k}">${l}</button>`).join('')}</div>
+    ${!['ren', 'sub', 'cos'].includes(CV.tab) ? `<div class="chips scroll" style="margin-bottom:10px"><button class="chip ${!CV.kind ? 'on' : ''}" data-act="cv-kind" data-v="">كل الأنواع</button>${Object.entries(TXK).map(([k, l]) => `<button class="chip ${CV.kind === k ? 'on' : ''}" data-act="cv-kind" data-v="${k}">${l}</button>`).join('')}</div>
     ${isPriv() && users.length ? `<div class="chips scroll" style="margin-bottom:10px"><button class="chip ${!CV.who ? 'on' : ''}" data-act="cv-who" data-v="">كل الفريق</button>${users.map(u => `<button class="chip ${CV.who === u.id ? 'on' : ''}" data-act="cv-who" data-v="${u.id}">${esc(bareName(u.name))}</button>`).join('')}</div>` : ''}` : ''}
     ${body}
     <p class="small muted" style="margin-top:14px">الإقرارات بتنزل لوحدها من التزامات كل شركة في قاعدة البيانات ليها رقم تسجيل ضريبي. الدخل: آخر مارس للأفراد والتضامن والتوصية، وآخر أبريل للشركات. القيمة المضافة الشهري: آخر الشهر اللي بعده. التسهيلات: قيمة مضافة ربع سنوي، وأجور سنوي (آخر يناير) ونموذج سداد شهري (15 الشهر اللي بعده). الأجور العادي: ربع سنوي.</p>`;
@@ -10858,6 +10868,220 @@ Object.assign(ACT, {
   'dd-grp': el => { const k = DD.st.keys[+el.dataset.n]; if (k == null) return; DD.st.f = { by: DD.st.by, k }; DD.st.by = 'list'; DD.st.lim = 60; ddPaint(); },
   'dd-back': () => { DD.st.f = null; DD.st.by = 'list'; ddPaint(); },
   'dd-more': () => { DD.st.lim += 100; ddPaint(); }
+});
+/* ================= الضرائب: اشتراكات موقع الضرائب + ملف الضرائب لكل شركة + سحب بيانات المنصة + تقويم الفريق ================= */
+const TX_API = 'https://script.google.com/macros/s/AKfycbwFZvfejvVterJhmxseag9KK_iQoTFxIqEWcSvXRcR3YoLTaSiKPT1HnM5-0ZrPa165XA/exec';
+const SUB_K = 'اشتراك موقع الضرائب', SUB_CAT = 'اشتراك موقع';
+const SUB_RX = /(اشتراك|اشترك|تجديد).{0,14}(موقع|منظوم|بوابة|الضرائب)/, SUB_NO = /فاتور|فواتير|ختم|توكن|استضاف|دومين|غرفة/;
+const TXV = { q: '', sf: '' };
+const txRecKey = k => 'hr_tx_' + k;
+const txX = k => hrGet(txRecKey(k)) || {};
+const txPut = (k, set) => hrPut({ [txRecKey(k)]: { ...txX(k), ...set, k, up: nowIso(), by: ME.id } });
+let _txA = null, _txK = '';
+/* كل الشركات (من قاعدة البيانات) + عملاء اليومية اللي اتدفع لهم اشتراك ولسه مالهمش شركة */
+function txAll() {
+  const key = [VER, CRM.rev, CRM.q.length, today(), (A && A.rows || []).length].join('|'); if (_txA && _txK === key) return _txA;
+  const byPh = {}, pay = {}, rows = [], pend = [], picked = {};
+  hrAll('txp_').forEach(r => { picked[r.t] = r.c; });
+  activeClients().forEach(c => { const n = normPhone(c.phone); if (n && !byPh[n]) byPh[n] = c.id; });
+  const cliOf = p => { if (!p) return ''; if (String(p.id).startsWith('A-')) { const o = D.clients[resCid(p.id.slice(2))]; if (o && !o.deleted) return o.id; } return byPh[normPhone(p.phone)] || ''; };
+  const add = (cid, o) => { cid = resCid(cid); if (D.clients[cid]) (pay[cid] = pay[cid] || []).push(o); };
+  activeTx().forEach(t => { if (!t.clientId || !['GOV_FEE', 'OP_EXP'].includes(t.type)) return; const s = (t.category || '') + ' ' + (t.description || ''); if (SUB_RX.test(s) && !SUB_NO.test(s)) add(t.clientId, { id: t.id, d: t.date, a: +t.amount || 0, s }); });
+  const C = {}; ARCH_COLS.forEach((k, i) => { C[k] = i; });
+  (A && A.rows || []).forEach(r => { const s = (r[C.desc] || '') + ' ' + (r[C.cat] || ''); if (r[C.clientId] && SUB_RX.test(s) && !SUB_NO.test(s)) add(r[C.clientId], { id: '', d: r[C.date], a: +r[C.fee] || +r[C.misc] || 0, s }); });
+  const mk = (k, nm, co, cid, L, solo) => {
+    const x = { ...txX(k) }, P = L.slice().sort((a, b) => a.d.localeCompare(b.d)), last = P[P.length - 1]; let plan = x.plan || '', est = 0;
+    if (!plan && cid && co && solo) { const k0 = txX('K' + cid); if (k0.plan) { plan = k0.plan; if (!x.subD) x.subD = k0.subD; } }
+    if (!plan && P.length) { est = 1; plan = last.a && last.a < 150 ? 'm' : 'y'; }   // من مبالغ اليومية: الشهري حوالي 35 والسنوي حوالي 325
+    const auto = last && plan && plan !== 'n' ? addMonths(last.d, plan === 'm' ? 1 : 12) : '', due = plan === 'n' ? '' : (auto > (x.subD || '') ? auto : x.subD || '');
+    rows.push({ k, nm, co, c: cid, x, plan, est, pays: P, last, due });
+  };
+  const seen = new Set(), grp = {};
+  crmCos().forEach(c => { const cid = cliOf(CRM.p[c.pid]); (grp[cid || '?' + c.id] = grp[cid || '?' + c.id] || []).push(c); });
+  Object.entries(grp).forEach(([cid, cos]) => {
+    const has = cid[0] !== '?', L = has ? pay[cid] || [] : [], to = {}; if (has) seen.add(cid);
+    L.forEach(p => { const d = nkey(p.s), h = cos.length === 1 ? cos[0] : cos.find(c => c.id === picked[p.id]) || cos.find(c => nkey(c.name).length > 3 && d.includes(nkey(c.name))); if (h) (to[h.id] = to[h.id] || []).push(p); else if (p.id) pend.push({ p, cid, cos }); });
+    cos.forEach(c => mk(c.id, c.name, c, has ? cid : '', to[c.id] || [], cos.length === 1));
+  });
+  Object.entries(pay).forEach(([cid, L]) => { if (!seen.has(cid) && (txX('K' + cid).k || L.some(p => p.d >= addDays(today(), -430)))) mk('K' + cid, clientName(cid), null, cid, L); });
+  hrAll('tx_K').forEach(r => { const cid = String(r.k || '').slice(1); if (D.clients[cid] && !pay[cid] && !seen.has(cid)) mk(r.k, clientName(cid), null, cid, []); });
+  _txK = key; return (_txA = { rows, pend, by: Object.fromEntries(rows.map(r => [r.k, r])) });
+}
+const TX_REN = [['sub', SUB_K, '🌐'], ['cardD', 'بطاقة ضريبية', '🪪'], ['vatD', 'شهادة قيمة مضافة', '🧾'], ['crD', 'سجل تجاري (تجديد القيد)', '📘'], ['seal', 'ختم إلكتروني', '🔏']];
+const txDue = (r, f) => f === 'sub' ? r.due : f === 'seal' ? (r.co && r.co.sealExp) || '' : r.x[f] || '';
+/* التجديدات المحسوبة: من 90 يوم فاتت لحد 60 يوم جاية */
+let _txR = null, _txRk = null;
+function txRenewals() {
+  const all = txAll(); if (_txR && _txRk === all) return _txR;
+  const lo = addDays(today(), -90), hi = addDays(today(), 60), man = new Set(rnMan().map(r => r.c + '|' + r.k)), o = [];
+  all.rows.forEach(r => TX_REN.forEach(([f, k]) => { const due = txDue(r, f); if (f === 'sub' && r.est && r.plan === 'm') return; if (!due || due < lo || due > hi || (r.c && man.has(r.c + '|' + k))) return;
+    o.push({ id: `TX|${f}|${r.k}`, auto: 1, tx: 1, c: r.c, nm: r.nm, k, due, w: r.co && r.co.owner ? [r.co.owner] : [], n: f === 'sub' ? [r.plan === 'm' ? 'شهري' : 'سنوي', r.est ? 'النوع من مبلغ السداد' : '', r.last ? 'آخر سداد ' + dF(r.last.d) : ''].filter(Boolean).join(' — ') : '' }); }));
+  _txRk = all; return (_txR = o);
+}
+const txRow1 = k => txAll().by[k];
+function txRenew(id) {
+  const [, f, k] = id.split('|'), r = txRow1(k); if (!r) return; if (f === 'sub') return txSubForm(k);
+  const nm = (TX_REN.find(x => x[0] === f) || [])[1];
+  const m = modal(`<h3>✓ ${esc(nm)} — ${esc(r.nm)}</h3>${fld('تاريخ الانتهاء الجديد', `<input id="tr-d" type="date" class="inp" value="${esc(addMonths(today(), 12))}">`, { req: 1 })}
+    <div class="acts"><button class="btn pri" id="tr-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.querySelector('#tr-ok').onclick = () => { const d = m.querySelector('#tr-d').value; if (!d) return toast('اكتب التاريخ', 'err'); closeModal(); if (f === 'seal') { crmPut('c', k, { sealExp: d }); } else txPut(k, { [f]: d }); toast('اتجدد'); render(); };
+}
+const planTxt = r => r.plan === 'y' ? 'سنوي' : r.plan === 'm' ? 'شهري' : r.plan === 'n' ? 'غير مشترك' : 'غير محدَّد';
+function txSubForm(k) {
+  const r = txRow1(k); if (!r) return; let plan = r.plan;
+  const m = modal(`<h3>🌐 اشتراك موقع الضرائب — ${esc(r.nm)}</h3>
+    ${fld('نوع الاشتراك', `<div class="chips" id="ts-p">${[['y', 'سنوي'], ['m', 'شهري'], ['n', 'غير مشترك']].map(([v, l]) => `<button type="button" class="chip ${plan === v ? 'on' : ''}" data-p1="${v}">${l}</button>`).join('')}</div>`, { req: 1 })}
+    ${fld('الاشتراك ساري حتى', `<input id="ts-d" type="date" class="inp" value="${esc(r.due || '')}">`, { help: 'لو السداد متسجّل في اليومية ببند «اشتراك موقع» الميعاد بيتحسب لوحده: سنة أو شهر من تاريخ السداد.' })}
+    ${r.pays.length ? `<div class="small muted">آخر سداد في اليومية: <b class="num">${esc(dF(r.last.d))}</b>${r.last.a ? ' — ' + fmt(r.last.a) + ' ج.م' : ''} · عدد مرات السداد ${r.pays.length}</div>` : ''}
+    <div class="acts"><button class="btn pri" id="ts-ok">حفظ</button>${r.c ? '<button class="btn" id="ts-pay">💳 تسجيل السداد في اليومية</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.addEventListener('click', e => { const b = e.target.closest('[data-p1]'); if (!b) return; plan = b.dataset.p1; m.querySelectorAll('[data-p1]').forEach(x => x.classList.toggle('on', x === b)); const d = m.querySelector('#ts-d'); if (r.last && plan !== 'n') d.value = addMonths(r.last.d, plan === 'm' ? 1 : 12); });
+  const save = () => { if (!plan) { toast('اختار سنوي أو شهري', 'err'); return false; } const d = m.querySelector('#ts-d').value; txPut(k, { plan, subD: plan === 'n' ? '' : d }); return true; };
+  m.querySelector('#ts-ok').onclick = () => { if (!save()) return; closeModal(); toast('اتحفظ'); render(); };
+  const p = m.querySelector('#ts-pay'); if (p) p.onclick = () => { if (!plan || plan === 'n') return toast('اختار سنوي أو شهري', 'err'); txPut(k, { plan }); closeModal(); txPay(k); };
+}
+function txPay(k) {
+  const r = txRow1(k); if (!r || !r.c) return toast('الشركة مش مربوطة بعميل في اليومية — اكتب رقم تليفونه في قاعدة البيانات', 'err');
+  F = newForm('GOV_FEE', { clientId: r.c }); F.lines[0].cat = SUB_CAT; F.description = `اشتراك موقع الضرائب ${r.plan === 'm' ? 'شهري' : 'سنوي'} — ${r.nm}`; if (r.last && r.last.a) F.lines[0].amount = String(r.last.a);
+  go('entry/GOV_FEE');
+}
+/* ملف الضرائب للشركة */
+const TX_SV = ['إقرار الدخل', 'القيمة المضافة', 'الأجور والمرتبات', 'خصم وإضافة'], TX_SVK = { inc: 0, vat: 1, vatq: 1, wq: 2, wy: 2, wm: 2, wht: 3 };
+const txSkip = (c, kind) => { const s = txX(c.id).srv; return Array.isArray(s) && s.length && !s.includes(TX_SV[TX_SVK[kind]]); };
+function txForm(k) {
+  const r = txRow1(k); if (!r || !r.co) return; const x = r.x, i = (id, l, v, t, h) => fld(l, `<input id="tf-${id}" class="inp" ${t ? `type="${t}"` : ''} value="${esc(v || '')}">`, h ? { help: h } : {});
+  const sv = Array.isArray(x.srv) ? x.srv : [];
+  const m = modal(`<h3>🏛️ ملف الضرائب — ${esc(r.nm)}</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+    ${i('of', 'المأمورية', x.of)}${i('fn', 'رقم الملف الضريبي', x.fn)}${i('ac', 'كود المحاسب (المنظومة القديمة)', x.ac)}
+    ${i('cardD', 'انتهاء البطاقة الضريبية', x.cardD, 'date')}${i('vatD', 'انتهاء شهادة القيمة المضافة', x.vatD, 'date')}${i('crD', 'تجديد القيد بالسجل التجاري', x.crD, 'date')}
+    ${i('bal', 'الرصيد المستحق للضرائب', x.bal, 'number')}${i('balD', 'الرصيد في تاريخ', x.balD, 'date')}${i('wa', 'لينك جروب الواتساب', x.wa)}</div>
+    <div class="row wrap" style="gap:14px;margin:8px 0"><label class="ipc"><input type="checkbox" id="tf-wht" ${x.wht ? 'checked' : ''}> خصم وإضافة (نموذج 41)</label><label class="ipc"><input type="checkbox" id="tf-aud" ${x.aud ? 'checked' : ''}> له فحص ضريبي</label></div>
+    ${fld('الإقرارات اللي المكتب بيقدمها', `<div class="row wrap" style="gap:12px">${TX_SV.map(s => `<label class="ipc"><input type="checkbox" data-sv="${s}" ${!sv.length || sv.includes(s) ? 'checked' : ''}> ${s}</label>`).join('')}</div>`, { help: 'شيل العلامة من أي إقرار بيتقدم خارج المكتب، فما يظهرش في المستحق.' })}
+    ${i('audN', 'بيانات الفحص (السنوات / اللجنة / الموقف)', x.audN)}${fld('ملاحظات (فواتير / أرقام أعمال)', `<textarea id="tf-nt2" class="inp" rows="3">${esc(x.nt || '')}</textarea>`)}
+    <div class="acts"><button class="btn pri" id="tf-ok2">حفظ</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  m.querySelector('#tf-ok2').onclick = () => {
+    const v = id => m.querySelector('#tf-' + id).value.trim(), S = [...m.querySelectorAll('[data-sv]:checked')].map(e => e.dataset.sv); if (!S.length) return toast('علّم على إقرار واحد على الأقل', 'err');
+    const o = {}; ['of', 'fn', 'ac', 'cardD', 'vatD', 'crD', 'bal', 'balD', 'wa', 'audN'].forEach(f => { o[f] = v(f); });
+    txPut(k, { ...o, nt: v('nt2'), wht: m.querySelector('#tf-wht').checked ? 1 : 0, aud: m.querySelector('#tf-aud').checked ? 1 : 0, srv: S.length === TX_SV.length ? [] : S }); closeModal(); toast('اتحفظ'); render();
+  };
+}
+const dueCls = d => !d ? 'muted' : d < today() ? 'neg' : d <= addDays(today(), 30) ? 'warn' : 'pos';
+function txSubRow(r) {
+  return `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow" style="min-width:170px"><b>${r.co ? esc(r.nm) : `<a href="#client/${esc(r.c)}">${esc(r.nm)}</a>`}</b> <span class="badge">${planTxt(r)}${r.est ? ' ؟' : ''}</span>${r.co ? '' : ' <span class="badge warn">بدون شركة في القاعدة</span>'}
+    <div class="small ${dueCls(r.due)}">${r.due ? (r.due < today() ? 'انتهى ' : 'ساري حتى ') + `<span class="num">${esc(dF(r.due))}</span>` : r.plan === 'n' ? '' : 'ميعاد التجديد مش متسجّل'}${r.last ? ` <span class="muted">· آخر سداد ${esc(dF(r.last.d))}${r.last.a ? ' (' + fmt(r.last.a) + ')' : ''}</span>` : ''}</div></div>
+    ${r.c && r.plan !== 'n' ? `<button class="btn sm pri" data-act="tx-pay" data-k="${esc(r.k)}">💳 سداد</button>` : ''}<button class="btn sm" data-act="tx-sub" data-k="${esc(r.k)}">تعديل</button></div>`;
+}
+function txSubs() {
+  const X = txAll(), td = today(), lim = addDays(td, 30), q = nkey(TXV.q), mine = r => isPriv() || (r.co && r.co.owner === ME.id);
+  const all = X.rows.filter(mine), G = { late: r => r.plan !== 'n' && r.due && r.due < td, soon: r => r.plan !== 'n' && r.due >= td && r.due <= lim, ok: r => r.plan !== 'n' && r.due > lim, none: r => r.plan !== 'n' && !r.due, y: r => r.plan === 'y', m: r => r.plan === 'm', est: r => r.est, n: r => r.plan === 'n' };
+  const cnt = k => all.filter(G[k]).length, L = all.filter(r => (!q || nkey(r.nm).includes(q) || (r.co && String(r.co.tax).includes(TXV.q))) && (TXV.sf ? G[TXV.sf](r) : true)).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const pend = isPriv() ? X.pend.filter(x => x.p.d >= addDays(td, -400)) : [];
+  return `<div class="card sumrow"><div><small>انتهت</small><b class="${cnt('late') ? 'neg' : ''}">${cnt('late')}</b></div><div><small>خلال 30 يوم</small><b>${cnt('soon')}</b></div><div><small>سارية</small><b class="pos">${cnt('ok')}</b></div><div><small>بدون ميعاد</small><b>${cnt('none')}</b></div></div>
+    <div class="chips scroll" style="margin:10px 0">${[['', 'الكل'], ['late', 'انتهت'], ['soon', 'خلال 30 يوم'], ['y', 'سنوي'], ['m', 'شهري'], ['est', 'محتاجة تأكيد ؟'], ['none', 'بدون ميعاد'], ['n', 'غير مشترك']].map(([k, l]) => `<button class="chip ${TXV.sf === k ? 'on' : ''}" data-act="tx-sf" data-v="${k}">${l}${k ? ` (${cnt(k)})` : ''}</button>`).join('')}</div>
+    ${pend.length ? `<div class="tk-g">سداد اشتراك لعميل عنده أكتر من شركة — حدّد الشركة</div><div class="card">${pend.slice(0, 20).map(x => `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow small"><b>${esc(clientName(x.cid))}</b> — ${esc(dF(x.p.d))} ${esc(x.p.s)}</div>${x.cos.map(c => `<button class="btn sm" data-act="tx-pick" data-t="${esc(x.p.id)}" data-c="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>`).join('')}</div>` : ''}
+    <div class="card">${L.slice(0, 200).map(txSubRow).join('') || '<div class="empty">لا نتائج.</div>'}</div>${L.length > 200 ? `<p class="small muted">معروض أول 200 من ${L.length} — استخدم البحث.</p>` : ''}
+    <p class="small muted" style="margin:10px 2px">علامة «؟» معناها إن النوع متحدّد من مبلغ آخر سداد (أقل من 150 شهري، وأكتر سنوي). دوس «تعديل» وأكّده. الشهري اللي لسه ما اتأكدش مش بيطلع في التذكيرات، لأن فيه عملاء بيشتركوا شهر واحد وقت الإقرار بس.</p>`;
+}
+function txCos() {
+  const q = nkey(TXV.q), L = txAll().rows.filter(r => r.co && (isPriv() || r.co.owner === ME.id) && (!q || nkey(r.nm).includes(q) || String(r.co.tax).includes(TXV.q))), F0 = {}; crmFilings().forEach(f => { if (f.st === 'open') (F0[f.c.id] = F0[f.c.id] || []).push(f); });
+  const cfg = crmCfg() || {};
+  return `<div class="small muted" style="margin:0 2px 8px">${L.length} شركة</div><div class="card">${L.slice(0, 150).map(r => { const c = r.co, x = r.x, o = F0[c.id] || [], ow = crmOwner(c), late = o.filter(f => f.due < today()).length;
+    const ob = [yes(c.simpl) && 'تسهيلات', yes(c.vat) && 'قيمة مضافة', yes(c.wages) && 'أجور', x.wht && 'خصم وإضافة', yes(c.einv) && 'فواتير إلكترونية', x.aud && '🔎 فحص'].filter(Boolean), url = c.portal === 'old' ? cfg.old || 'https://eservice.incometax.gov.eg' : cfg.neu || 'https://workspace.eta.gov.eg/';
+    return `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow" style="min-width:190px"><a href="#crm/p/${esc(c.pid)}"><b>${esc(c.name)}</b></a> <span class="small muted num">${esc(c.tax || 'بدون رقم ضريبي')}</span>
+      <div class="small">${ob.map(esc).join(' · ') || '<span class="muted">الالتزامات مش متحددة</span>'}</div><div class="small muted">${[x.of && 'مأمورية ' + esc(x.of), ow && '👤 ' + esc(bareName(ow.name)), o.length ? `إقرارات مفتوحة ${o.length}${late ? ` <span class="neg">(${late} متأخرة)</span>` : ''}` : '', r.due ? `الاشتراك <span class="${dueCls(r.due)}">${esc(dF(r.due))}</span>` : '', +x.bal ? `رصيد الضرائب ${fmt(+x.bal)}` : ''].filter(Boolean).join(' · ')}</div>${x.nt ? `<div class="small">📝 ${esc(x.nt)}</div>` : ''}</div>
+      <a class="btn sm" href="${esc(/^https:\/\//.test(url) ? url : '#taxes')}" target="_blank" rel="noopener">🌐 المنظومة</a>${/^https:\/\//.test(x.wa || '') ? `<a class="btn sm" href="${esc(x.wa)}" target="_blank" rel="noopener">💬 الجروب</a>` : ''}<button class="btn sm" data-act="tx-ed" data-k="${esc(r.k)}">ملف الضرائب</button></div>`; }).join('') || '<div class="empty">لا نتائج.</div>'}</div>${L.length > 150 ? '<p class="small muted">معروض أول 150 — استخدم البحث.</p>' : ''}`;
+}
+const txSearch = () => `<div class="search" style="margin:10px 0">${icon('search', 18)}<input class="inp" id="tx-q" style="width:100%" value="${esc(TXV.q)}" placeholder="بحث باسم الشركة أو الرقم الضريبي"></div>`;
+document.addEventListener('input', e => { if (e.target.id !== 'tx-q') return; TXV.q = e.target.value; clearTimeout(window._txqT); window._txqT = setTimeout(() => { const b = $('#tx-body'); if (b) b.innerHTML = CV.tab === 'sub' ? txSubs() : txCos(); }, 180); });
+
+/* ---------- سحب بيانات منصة الضرائب (قراءة فقط من المنصة) ---------- */
+const TX_TYPES = { 'إقرار ضريبة الدخل السنوي': 'inc', 'نموذج 4 أجور ومرتبات': 'wq', 'نموذج 41 خصم وإضافة': 'wht', 'سداد ضريبة المرتبات الشهرية': 'wm' };
+const txKindOf = f => f.type === 'إقرار القيمة المضافة' ? (/-Q\d$/.test(f.period) ? 'vatq' : 'vat') : TX_TYPES[f.type] || '';
+const txIso = s => { const m = String(s || '').match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : ''; }, dig = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+async function txApi(body) {
+  const r = await fetchT(TX_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }, 90000), j = await r.json();
+  if (!j.ok) throw new Error({ BAD_LOGIN: 'اسم المستخدم أو كلمة السر غلط', LOCKED: 'محاولات كتير — استنى ربع ساعة', AUTH: 'الدخول انتهى — جرّب تاني' }[String(j.error).split(':')[0]] || j.error || 'خطأ'); return j;
+}
+function txPlan(B) {
+  const yn = v => v === 'نعم', byTax = {}, byNm = {}, pNm = {}, aNm = {}, aPh = {};
+  crmCos().forEach(c => { if (dig(c.tax)) byTax[dig(c.tax)] = c; const n = nkey(c.name); if (n) byNm[n] = byNm[n] ? 'X' : c; });
+  activeClients().forEach(c => { const n = nkey(c.name), h = normPhone(c.phone); if (n) aNm[n] = aNm[n] ? 'X' : c; if (h && !aPh[h]) aPh[h] = c; });
+  crmP().forEach(p => { const n = nkey(p.name); if (n) pNm[n] = pNm[n] ? 'X' : p; });
+  const one = v => v && v !== 'X' ? v : null, KIND = { 'شركة ذات مسؤولية محدودة': 'مسؤولية محدودة', 'شركة الشخص الواحد': 'شخص واحد', 'شركة مساهمة': 'مساهمة', 'شركة توصية بسيطة': 'توصية', 'شركة تضامن': 'تضامن', 'منشأة فردية': 'فردي', 'مهنة حرة': 'فردي' };
+  const cos = (B.companies || []).filter(t => t.name).map(t => {
+    const tax = dig(t.taxNo), nm = one(byNm[nkey(t.name)]), ex = byTax[tax] || (nm && !dig(nm.tax) ? nm : null);
+    let pid = ex ? ex.pid : '', acc = null, newP = null;
+    if (!ex) { const p = crmPByPhone(t.phone) || one(pNm[nkey(t.name)]); acc = p ? null : aPh[normPhone(t.phone)] || one(aNm[nkey(t.name)]); pid = p ? p.id : acc ? 'A-' + acc.id : 'TXP-' + t.id; if (!p && !CRM.p[pid]) newP = { name: acc ? acc.name : (t.ownerName || t.name), phone: (acc && acc.phone) || t.phone || '', wa: '', note: '', deleted: '' }; }
+    const u = t.assignedTo ? tkUserOf(t.assignedTo) : null, id = ex ? ex.id : 'TXC-' + t.id;
+    const want = { name: t.name, kind: KIND[t.legalForm] || '', tax, cr: t.crNo || '', sealExp: txIso(t.esealExpiry), portal: t.taxSystem === 'قديمة' ? 'old' : t.taxSystem === 'جديدة' ? 'new' : '', inc: t.legalForm === 'مهنة حرة' ? 'أشخاص طبيعيين — مهن حرة' : '', einv: yn(t.hasEinvoice) ? '1' : '', vat: yn(t.hasVat) ? '1' : '', wages: yn(t.hasPayroll) ? '1' : '', simpl: t.regime === 'تسهيلات' ? '1' : '', status: t.activityStatus || '', owner: u ? u.id : '', note: t.notes || '' };
+    const cur = ex || {}, set = {}; Object.entries(want).forEach(([k, v]) => { if (v && !String(cur[k] || '').trim()) set[k] = v; });
+    const X = txX(id), xs = {}, xw = { of: t.taxOffice, fn: t.fileNo, ac: t.accountantCode, cardNo: t.taxCardNo, cardD: txIso(t.taxCardExpiry), vatD: txIso(t.vatExpiry), crD: txIso(t.crExpiry), subD: txIso(t.etaSubExpiry), bal: +t.taxBalance ? t.taxBalance : '', balD: txIso(t.balanceDate), wa: t.waLink, wht: yn(t.hasWht) ? 1 : 0, aud: yn(t.hasAudit) ? 1 : 0, audN: t.auditNotes, nt: [t.invoiceNotes && 'الفواتير: ' + t.invoiceNotes, t.revenueNotes && 'أرقام الأعمال: ' + t.revenueNotes].filter(Boolean).join('\n') };
+    const sv = String(t.services || '').split(/[,،]/).map(s => s.trim()).filter(s => TX_SV.includes(s)); if (sv.length) xw.srv = sv;
+    Object.entries(xw).forEach(([k, v]) => { if (v && !(Array.isArray(X[k]) ? X[k].length : X[k])) xs[k] = v; });
+    return { t, id, ex, pid, newP, acc, set, xs, tax: dig(cur.tax) ? cur.tax : tax };
+  });
+  const byId = Object.fromEntries(cos.map(x => [x.t.id, x])), fil = [], evs = [];
+  (B.filings || []).forEach(f => { const c = byId[f.companyId], kind = txKindOf(f); if (!c || !kind || !f.period) return; const done = ['تم التقديم', 'لا يلزم'].includes(f.status), id = `${c.tax || c.id}|${kind}|${f.period}`, cur = CRM.f[id] || {};
+    const note = [f.status === 'لا يلزم' ? 'لا يلزم' : !done && f.status !== 'لم يبدأ' ? f.status : '', +f.revenue ? 'أعمال ' + f.revenue : '', +f.taxDue ? 'ضريبة ' + f.taxDue : '', +f.taxPaid ? 'مسدد ' + f.taxPaid : '', f.refNo ? 'رقم ' + f.refNo : '', f.notes || ''].filter(Boolean).join(' · ');
+    if (cur.st === 'done' || (!done && (!note || cur.note))) return;
+    fil.push({ id, set: { cid: c.id, tax: c.tax, kind, period: f.period, due: txIso(f.dueDate), note: cur.note || note, ...(done ? { st: 'done', doneAt: (txIso(f.submittedDate) || txIso(f.updatedAt) || today()) + 'T12:00:00', doneBy: f.updatedBy || 'منصة الضرائب' } : {}) } }); });
+  (B.events || []).forEach(e => { const c = byId[e.companyId], d = txIso(e.date); if (!c || e.done === 'نعم' || d < today() || hrGet('ap_tx' + e.id)) return; const p = c.newP || CRM.p[c.pid], cl = c.acc || (p && crmAccOf({ id: c.pid, ...p })[0]); if (cl) evs.push({ id: 'tx' + e.id, d, tm: '', t: e.title, c: cl.id, k: 'tax', who: '', n: e.notes || '', rm: [7, 2, 1], rp: 0, ok: 0, by: ME.id, at: nowIso() }); });
+  return { cos, fil, evs, claims: (B.claims || []).filter(x => !['مسددة', 'ملغاة'].includes(x.status) && x.taxType !== 'أتعاب').length };
+}
+function txApply(P) {
+  P.cos.forEach(x => { if (x.newP && !CRM.p[x.pid]) crmPut('p', x.pid, x.newP); if (Object.keys(x.set).length || !x.ex) crmPut('c', x.id, x.ex ? x.set : { pid: x.pid, deleted: '', ...x.set }); });
+  P.fil.forEach(f => crmPut('f', f.id, f.set));
+  const map = {}; P.cos.forEach(x => { if (Object.keys(x.xs).length) map[txRecKey(x.id)] = { ...txX(x.id), ...x.xs, k: x.id, up: nowIso(), by: ME.id }; }); P.evs.forEach(e => { map['ap_' + e.id] = e; });
+  const E = Object.entries(map); for (let i = 0; i < E.length; i += 50) hrPut(Object.fromEntries(E.slice(i, i + 50)));
+  LS.set('txImpAt', nowIso());
+}
+function txImport() {
+  if (!isFull()) return; if (!crmCfg()) return toast('اربط قاعدة البيانات الأول', 'err'); if (CRM_ST.state !== 'ok') { crmSync(true); return toast('بجيب آخر نسخة من قاعدة البيانات — جرّب تاني بعد ثواني', 'err'); }
+  const m = modal(`<h3>📥 سحب بيانات منصة الضرائب</h3><div id="ti-b"><p class="small muted">ادخل باسم المستخدم وكلمة السر بتوع المنصة. بيتبعتوا لسيرفر المنصة بس ومش بيتحفظوا هنا. والسحب قراءة بس، مفيش حاجة بتتغير في المنصة.</p>
+    ${fld('اسم المستخدم', '<input id="ti-u" class="inp ltr" autocomplete="off" autocapitalize="off">', { req: 1 })}${fld('كلمة السر', '<input id="ti-p" class="inp ltr" type="password" autocomplete="off">', { req: 1 })}
+    <div class="acts"><button class="btn pri" id="ti-ok">قراءة البيانات</button><button class="btn" data-act="mclose">إلغاء</button></div></div>`);
+  m.querySelector('#ti-ok').onclick = async ev => {
+    const b = ev.target, u = m.querySelector('#ti-u').value.trim(), p = m.querySelector('#ti-p').value; if (!u || !p) return toast('اكتب الاسم وكلمة السر', 'err'); b.disabled = true; b.textContent = 'بقرأ…';
+    let P; try { const l = await txApi({ action: 'login', username: u, password: p }); const B = await txApi({ action: 'bootstrap', token: l.token }); txApi({ action: 'logout', token: l.token }).catch(() => { }); P = txPlan(B); } catch (e) { b.disabled = false; b.textContent = 'قراءة البيانات'; return toast(e.message, 'err'); }
+    const ex = P.cos.filter(x => x.ex).length, li = P.cos.filter(x => !x.ex && !(x.newP && !x.acc)).length, nw = P.cos.length - ex - li, done = P.fil.filter(f => f.set.st === 'done').length;
+    const box = m.querySelector('#ti-b'); if (!box) return;
+    box.innerHTML = `<div class="card">${[['شركات في المنصة', P.cos.length], ['موجودة في قاعدة العملاء — هيتكمّل الناقص فيها', ex], ['جديدة وهتتربط بعميل موجود', li], ['جديدة ومالهاش عميل مطابق', nw], ['إقرارات اتقدمت هتتعلّم «تم»', done], ['إقرارات عليها ملاحظات أو أرقام', P.fil.length - done], ['مواعيد قادمة', P.evs.length]].map(([l, n]) => `<div class="lrow" style="cursor:default"><span class="grow">${l}</span><b class="num">${n}</b></div>`).join('')}</div>
+      ${nw ? `<details style="margin-top:8px"><summary class="small">الشركات اللي مالهاش عميل مطابق (${nw})</summary><div class="small">${P.cos.filter(x => !x.ex && x.newP && !x.acc).map(x => esc(x.t.name)).join('<br>')}</div></details>` : ''}
+      <p class="small muted">المطابقة بالرقم الضريبي، وبعده التليفون، وبعده الاسم. أي بيان مكتوب عندك في اليومية مش هيتغير. الباسوردات والأتعاب مش بتتنقل${P.claims ? `، ومعاهم ${P.claims} مطالبة ضرائب مفتوحة تتسجّل من «مطالبة ضرائب»` : ''}.</p>
+      <div class="acts"><button class="btn pri" id="ti-go" ${P.cos.length ? '' : 'disabled'}>نقل البيانات</button><button class="btn" data-act="mclose">إلغاء</button></div>`;
+    box.querySelector('#ti-go').onclick = () => { closeModal(); txApply(P); toast(`اتنقل ${P.cos.length} شركة — بيترفعوا للشيت على دفعات، سيب البرنامج مفتوح دقيقة`); render(); };
+  };
+}
+
+/* ---------- تقويم الفريق ---------- */
+const calEmp = uid => { const p = hrGet('hr_p_' + uid) || {}; return { em: String(p.em || '').trim(), rt: /^\d\d:\d\d$/.test(p.rt || '') ? p.rt : '09:00', rd: p.rd === undefined || p.rd === '' ? 2 : Math.max(0, Math.min(14, +p.rd || 0)), on: p.cal !== '0' }; };
+function calAgenda(uid) {
+  const u = userById(uid); if (!u) return []; const hi = addDays(today(), 45), lo = addDays(today(), -60), me = nkey(bareName(u.name)), o = [];
+  tkAll().forEach(t => { if (!tkOpen(t) || t.auto || String(t.id).startsWith('AP-') || nkey(bareName(t.who)) !== me) return; const d = String(t.due || '').slice(0, 10) || today(); if (d > hi || d < lo) return; o.push({ d, tm: '', t: [t.text, t.clientName].filter(Boolean).join(' — ').slice(0, 110) }); });
+  apRaw().forEach(a => { if (a.ok || a.d > hi || a.d < lo || (a.who && !wHas(a.who, uid))) return; o.push({ d: a.d, tm: a.tm || '', t: [a.t, a.c && D.clients[resCid(a.c)] ? clientName(resCid(a.c)) : ''].filter(Boolean).join(' — ').slice(0, 110) }); });
+  return o.sort((a, b) => (a.d + a.tm + a.t).localeCompare(b.d + b.tm + b.t)).slice(0, 220);
+}
+/* بيكتب مهام كل زميل في شيت قاعدة البيانات، وسكربت Calendar.gs بيحوّلها لمواعيد على تقويم جوجل */
+function calPush(force) {
+  if (!ME || !isFull() || !crmCfg() || CRM_ST.state !== 'ok' || CRM.q.length || (opsCfg() && OPS_ST.state !== 'ok')) return 0;
+  if (!force && Date.now() - (+LS.get('calAt', 0) || 0) < 10 * 60000) return 0; LS.set('calAt', Date.now()); let n = 0;
+  liveUsers().forEach(u => { const c = calEmp(u.id), id = 'CAL|' + u.id, on = +u.active !== 0 && c.on && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.em), cur = (CRM.f[id] || {}).note || ''; if (!on && !cur) return;
+    const v = JSON.stringify(on ? { e: c.em, n: bareName(u.name), rt: c.rt, rd: c.rd, i: calAgenda(u.id).map(x => [x.d, x.tm, x.t]) } : { off: 1 }); if (v !== cur) { crmPut('f', id, { kind: 'cal', note: v }); n++; } });
+  return n;
+}
+setInterval(() => { try { calPush(); } catch (e) { } }, 60000);
+function calIcs() {
+  const c = calEmp(ME.id), by = {}, td = today(), E = [], z = s => String(s).replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\n/g, '\\n'), L = calAgenda(ME.id); if (!L.length) return toast('مفيش مهام أو مواعيد مفتوحة عليك');
+  const fold = s => { const out = []; let b = '', n = 0; for (const ch of s) { const w = new TextEncoder().encode(ch).length; if (n + w > 72) { out.push(b); b = ' '; n = 1; } b += ch; n += w; } out.push(b); return out.join('\r\n'); };
+  const ev = (id, d, tm, t, desc) => { const s = d.replace(/-/g, '') + 'T' + tm.replace(':', '') + '00'; E.push('BEGIN:VEVENT', 'UID:' + id + '@yawmiya', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + s, 'DURATION:PT30M', 'SUMMARY:' + z(t), 'DESCRIPTION:' + z(desc), ...[0, c.rd].filter((x, i, a) => a.indexOf(x) === i).flatMap(n => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + z(t), 'TRIGGER:' + (n ? '-P' + n + 'D' : 'PT0S'), 'END:VALARM']), 'END:VEVENT'); };
+  L.forEach((x, i) => { const d = x.d < td ? td : x.d; if (x.tm) ev('a' + i + d, d, x.tm, '📅 ' + x.t, ''); else (by[d] = by[d] || []).push((x.d < td ? '⚠️ متأخرة: ' : '') + x.t); });
+  Object.entries(by).forEach(([d, a]) => ev('d' + ME.id + d, d, c.rt, a.length === 1 ? '📋 ' + a[0] : `📋 مهامك (${a.length})`, a.map(t => '• ' + t).join('\n')));
+  const f = new File([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//yawmiya//AR', 'CALSCALE:GREGORIAN', ...E, 'END:VCALENDAR'].map(fold).join('\r\n')], 'مهامي.ics', { type: 'text/calendar' }), a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('افتح الملف ودوس «إضافة الكل»');
+}
+Object.assign(ACT, {
+  'tx-sub': el => txSubForm(el.dataset.k), 'tx-pay': el => txPay(el.dataset.k), 'tx-ed': el => txForm(el.dataset.k), 'tx-imp': () => txImport(), 'cal-ics': () => calIcs(),
+  'tx-sf': el => { TXV.sf = el.dataset.v; render(); },
+  'tx-pick': el => { hrPut({ ['hr_txp_' + el.dataset.t]: { t: el.dataset.t, c: el.dataset.c } }); toast('اتحدد'); render(); },
+  'cal-now': () => { if (!crmCfg()) return toast('اربط قاعدة البيانات الأول', 'err'); const n = calPush(true); toast(CRM_ST.state !== 'ok' ? 'قاعدة البيانات لسه بتتزامن — جرّب بعد ثواني' : n ? `اتبعتت مهام ${n} — بتنزل على التقويم خلال ساعة` : 'المهام محدّثة'); }
 });
 </script>
 </body>
