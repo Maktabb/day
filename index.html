@@ -1499,6 +1499,10 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .sed.sjb{width:auto;padding:0 8px;font-size:12px;font-weight:700;color:var(--navy-3,#3556c0)}.sr.sold{opacity:.6;background:#8881}.cb-div{margin:8px 0;padding:10px 12px;border:2px dashed var(--navy-3,#3556c0);border-radius:10px;background:#3556c014;text-align:center;display:grid;gap:2px}.cb-div b{font-size:14px}.cb-div span{font-weight:700}.cb-div small{color:var(--muted,#666)}.cb-oldh{margin:6px 0;padding:6px 10px;font-size:12.5px;color:var(--muted,#666);text-align:center;background:#8881;border-radius:8px}
 .chip.ch-co.on{background:#e8f6ee;border-color:#2e9e5b;color:#1d7a43}
 
+.stbar{position:fixed;z-index:60;bottom:calc(92px + env(safe-area-inset-bottom));left:72px;right:12px;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:var(--card,#fff);color:var(--ink,#0b1f3a);box-shadow:0 8px 30px rgba(10,20,50,.35);border:1px solid rgba(201,162,39,.6)}
+@media screen{body:has(#stbar) #view,body:has(#stbar) main{padding-bottom:190px}}
+.stbar b{white-space:nowrap}
+@media(min-width:900px){.stbar{bottom:18px;left:90px;right:280px;max-width:620px;margin-inline:auto}}
 /* دايرة حالة البرنامج + ضوء الشاشة */
 .top .sync,.top .sync.ok,.top .sync.err{background:none!important;border:0!important;box-shadow:none!important;padding:8px!important;cursor:pointer;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
 .spot{width:26px;height:26px;border-radius:50%;display:block;border:2px solid rgba(255,255,255,.85);transition:background .3s,box-shadow .3s}
@@ -2114,7 +2118,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-130000';
+const BUILD = '20270101-140000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -2569,7 +2573,7 @@ function grpWrap(fn, r, vw) {
 function render() {
   if (!ME) return renderLogin();
   if (!$('#view')) renderShell();
-  paintNav();
+  paintNav(); setTimeout(pkBar, 0);
   const r = route();
   if (r.name === 'reports' || r.name === 'analytics') return go('office');
   if (r.name === 'work') return go('home');
@@ -9478,14 +9482,14 @@ function dvRender(el) {
     <div class="chips" style="margin-bottom:8px"><button class="chip ${DV.tab === 'a' ? 'on' : ''}" data-act="dv-tab" data-v="a">📒 عملاء اليومية</button>${hasC ? `<button class="chip ${DV.tab === 'c' ? 'on' : ''}" data-act="dv-tab" data-v="c">🗂️ قاعدة البيانات</button>` : ''}</div>
     <div class="chips" style="margin-bottom:10px"><button class="chip ${DV.mode === 'auto' ? 'on' : ''}" data-act="dv-mode" data-v="auto">🔎 المتشابهين تلقائي (${DV.mode === 'auto' ? pairs.length : (dvPairs(DV.tab).length)})</button><button class="chip ${DV.mode === 'man' ? 'on' : ''}" data-act="dv-mode" data-v="man">☑️ أختار بنفسي من القايمة</button></div>
     <div class="note info" style="margin-bottom:12px">${icon('info', 18)}<div>${DV.mode === 'auto' ? 'الأسماء المتشابهة (اختلاف كتابة، همزة، ترتيب الكلمات) ونفس رقم التليفون. اضغط على الاسم اللي <b>يفضل</b> (الأصل)، والتاني بيتدمج فيه بكل حركاته وبياناته.' : 'علّم على العملاء اللي هم نفس الشخص، وبعدين اختار مين الأصل واللي يفضل.'}</div></div>
-    ${DV.mode === 'auto' ? `<div class="grid">${pairs.slice(0, 100).map(d => `<div class="card pad"><div class="row wrap" style="align-items:stretch">${card(d.a)}<div style="align-self:center;color:var(--gold-ink)">${icon('swap', 20)}</div>${card(d.b)}</div>
+    ${DV.mode === 'auto' ? `<div class="grid">${pairs.slice(0, 100).map(d => ((DS_[DV.tab] || {})[dvPk2(d.a, d.b)]) ? `<div class="card pad" data-dst="1">${stDone(dvPk2(d.a, d.b), dvSum(DV.tab, DS_[DV.tab][dvPk2(d.a, d.b)]), 'dv')}</div>` : `<div class="card pad" data-dst="1"><div class="row wrap" style="align-items:stretch">${card(d.a)}<div style="align-self:center;color:var(--gold-ink)">${icon('swap', 20)}</div>${card(d.b)}</div>
       <div class="small muted" style="margin-top:6px">السبب: ${esc(d.why)}${d.sc < 1 ? ' (' + Math.round(d.sc * 100) + '%)' : ''}</div>
       <div class="row wrap" style="margin-top:8px"><button class="btn sm pri" data-act="dv-merge" data-k="${d.a}" data-d="${d.b}">الأصل «${esc(dvInfo(DV.tab, d.a).n)}» ← يتدمج فيه «${esc(dvInfo(DV.tab, d.b).n)}»</button>
       <button class="btn sm pri" data-act="dv-merge" data-k="${d.b}" data-d="${d.a}">الأصل «${esc(dvInfo(DV.tab, d.b).n)}» ← يتدمج فيه «${esc(dvInfo(DV.tab, d.a).n)}»</button>
       <button class="btn sm" data-act="dv-no" data-a="${d.a}" data-b="${d.b}">ليسا نفس العميل</button></div></div>`).join('') || '<div class="card empty">لا توجد حالات للمراجعة.</div>'}${pairs.length > 100 ? `<p class="small muted">معروض أول 100 من ${pairs.length}.</p>` : ''}</div>`
     : `<div class="search">${icon('search', 18)}<input id="dv-q" class="inp" style="width:100%" placeholder="بحث بالاسم أو الرقم" value="${esc(DV.q)}"></div>
       <div id="dv-sel" class="card pad" style="margin:8px 0"></div><div id="dv-list" class="card" style="max-height:60vh;overflow:auto"></div>`}`;
-  if (DV.mode === 'man') dvPaint();
+  if (DV.mode === 'man') dvPaint(); setTimeout(pkBar, 0);
 }
 function dvPaint() {
   const k = DV.tab, L = $('#dv-list'), S = $('#dv-sel'); if (!L || !S) return;
@@ -9507,13 +9511,9 @@ async function dvDoMerge(k, keepId, dropIds) {
 Object.assign(ACT, {
   'dv-tab': el => { DV.tab = el.dataset.v; DV.sel.clear(); DV.keep = ''; render(); },
   'dv-mode': el => { DV.mode = el.dataset.v; DV.sel.clear(); DV.keep = ''; render(); },
-  'dv-merge': el => dvDoMerge(DV.tab, el.dataset.k, [el.dataset.d]),
+  'dv-merge': el => dvStage(el, { k: el.dataset.k, d: el.dataset.d }),
   'dv-selmerge': () => { const s = [...DV.sel]; if (s.length > 1 && DV.keep) dvDoMerge(DV.tab, DV.keep, s.filter(x => x !== DV.keep)); },
-  'dv-no': el => {
-    const { a, b } = el.dataset, no = dvNoSet(); no.add(dvPk(DV.tab, a, b)); LS.set('dupNo2', [...no]);
-    if (DV.tab === 'a' && (D.dups || []).some(d => !d.status && ((d.a === a && d.b === b) || (d.a === b && d.b === a)))) { (D.dups || []).forEach(d => { if ((d.a === a && d.b === b) || (d.a === b && d.b === a)) d.status = 'dismissed'; }); queue('dismissDup', { a, b }); changed(); }
-    DV.pairs[DV.tab] = null; render();
-  }
+  'dv-no': el => dvStage(el, { no: 1, a: el.dataset.a, b: el.dataset.b })
 });
 document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('#dv-q'); if (!t) return; DV.q = t.value; dvPaint(); });
 document.addEventListener('change', e => {
@@ -11364,6 +11364,7 @@ function lnkAll() {
 /* تجميع التعديلات وحفظها مرة واحدة */
 const lkBag = () => ({ crm: [], hr: {}, cl: new Set() });
 function lkFlush(B) { crmPutMany(B.crm); const E = Object.entries(B.hr); for (let i = 0; i < E.length; i += 50) hrPut(Object.fromEntries(E.slice(i, i + 50))); B.cl.forEach(c => { c.updatedAt = nowIso(); queue('saveClient', { client: c }); }); changed(); }
+const lkMem = B => { for (; (B.n || 0) < B.crm.length; B.n = (B.n || 0) + 1) { const [k, id, set] = B.crm[B.n || 0]; CRM[k][id] = { ...(CRM[k][id] || { id }), ...set }; } VER++; };
 const lkHr = (B, k, set) => { const key = txRecKey(k); B.hr[key] = { ...(B.hr[key] || txX(k)), ...set, k, up: nowIso(), by: ME.id }; };
 function lkRename(B, c, name) { name = String(name || '').trim(); if (!name || c.name === name) return; c.aliases = String(c.aliases || '').split('|').concat([c.name]).filter((x, i, a) => x && x !== name && a.indexOf(x) === i).join('|'); c.name = name; B.cl.add(c); }
 /* name: 'a' اسم اليومية يفضل · 't' اسم الضرائب يفضل · '' ربط من غير تغيير أسماء */
@@ -11378,18 +11379,68 @@ function lnkDo(B, coId, cid, name) {
     if (name && crmCos(ex.id).every(z => z.id === 'AC-' + c.id)) set.name = nm; if (Object.keys(set).length) B.crm.push(['p', ex.id, set]); if (solo && p.id) B.crm.push(['p', p.id, { deleted: '1' }]);
     const ac = CRM.c['AC-' + c.id]; if (ac && ac.id !== coId && !yes(ac.deleted) && !dig(ac.tax) && !yes(ac.vat) && !yes(ac.wages) && !yes(ac.einv)) B.crm.push(['c', ac.id, { deleted: '1' }]);
   } else if (p.id) { if (!ph && cp) pset.phone = c.phone; if (name && solo && p.name !== nm) pset.name = nm; if (Object.keys(pset).length) B.crm.push(['p', p.id, pset]); }
-  return `ربط «${old}» بعميل اليومية «${c.name}»`;
+  lkMem(B); return `ربط «${old}» بعميل اليومية «${c.name}»`;
 }
-const lkOne = (coId, cid, name) => { const B = lkBag(), t = lnkDo(B, coId, cid, name); lkFlush(B); if (t) crmLogAdd((CRM.c[coId] || {}).pid, t); toast(name ? 'اتربط والاسم اتوحّد' : 'اتربط'); tmStay(); };
-/* دمج شركتين مكررتين في الضرائب */
-async function lnkMerge(kid, did, name) {
-  const k = CRM.c[kid], d = CRM.c[did]; if (!k || !d || kid === did) return; const B = lkBag(), set = {}, kx = txX(kid), dx = txX(did), xs = {};
-  if (canSec()) { try { const a = await crmSecrets(kid, true), b = await crmSecrets(did, true), s = {}; ['pUser', 'pPass', 'eEmail', 'ePass', 'tokNo', 'tokSer'].forEach(f => { if (!a[f] && b[f]) s[f] = b[f]; }); if (Object.keys(s).length) { await crmPost({ action: 'saveSecret', uid: ME.id, code: ME.code, id: kid, set: s }); delete CRM_ST.sec[kid]; } } catch (e) { if (!(await ask('ما قدرتش أنقل بيانات الدخول: ' + esc(e.message) + '<br>أكمّل الدمج من غيرها؟', 'دمج من غيرها'))) return; } }
+/* دمج شركتين مكررتين في الضرائب (من غير واجهة: بيرجع رسالة الخطأ لو فشل) */
+async function lnkMerge(B, kid, did, name) {
+  const k = CRM.c[kid], d = CRM.c[did]; if (!k || !d || kid === did || yes(k.deleted) || yes(d.deleted)) return ''; const set = {}, kx = B.hr[txRecKey(kid)] || txX(kid), dx = B.hr[txRecKey(did)] || txX(did), xs = {};
+  if (canSec()) { try { const [a, b] = await Promise.all([crmSecrets(kid, true), crmSecrets(did, true)]), q = {}; ['pUser', 'pPass', 'eEmail', 'ePass', 'tokNo', 'tokSer'].forEach(f => { if (!a[f] && b[f]) q[f] = b[f]; }); if (Object.keys(q).length) { await crmPost({ action: 'saveSecret', uid: ME.id, code: ME.code, id: kid, set: q }); delete CRM_ST.sec[kid]; } } catch (e) { return `«${d.name}»: بيانات الدخول ما اتنقلتش (${e.message})`; } }
   Object.keys(d).forEach(f => { if (!['id', 'pid', 'deleted', 'by', 'updatedAt', 'name'].includes(f) && String(d[f] || '') && !String(k[f] || '')) set[f] = d[f]; }); if (name && name !== k.name) set.name = name;
   Object.keys(dx).forEach(f => { if (!['k', 'up', 'by', 'no', 'nod', 'nmok', 'nolnk'].includes(f) && dx[f] && !(Array.isArray(kx[f]) ? kx[f].length : kx[f])) xs[f] = dx[f]; }); if (kx.pl) delete xs.noinc;
   const ok = set.tax || k.tax || kid, pre = [d.tax, did, k.tax, kid].filter(Boolean); Object.values(CRM.f).forEach(f => { const i = String(f.id).indexOf('|'), h = String(f.id).slice(0, i); if (i < 0 || h === 'CAL' || !pre.includes(h) || h === ok) return; const nid = ok + String(f.id).slice(i); if (f.st === 'done' && (CRM.f[nid] || {}).st !== 'done') B.crm.push(['f', nid, { cid: kid, tax: set.tax || k.tax || '', kind: f.kind, period: f.period, due: f.due, st: 'done', who: f.who || '', doneBy: f.doneBy || '', doneAt: f.doneAt || '', note: f.note || '' }]); });
-  const la = lnkOf(d); if (la && !lnkOf(k)) xs.acc = la; if (Object.keys(set).length) B.crm.push(['c', kid, set]); B.crm.push(['c', did, { deleted: '1' }]); if (Object.keys(xs).length) lkHr(B, kid, xs);
-  const moved = d.pid !== k.pid && crmCos(d.pid).length === 1; lkFlush(B); if (moved) crmMergePersons(k.pid, d.pid); crmLogAdd(k.pid, `دمج الشركة المكررة «${d.name}» في «${set.name || k.name}»`); toast('اتدمجوا'); tmStay();
+  const moved = d.pid !== k.pid && crmCos(d.pid).length === 1, dn = d.name; if (Object.keys(set).length) B.crm.push(['c', kid, set]); B.crm.push(['c', did, { deleted: '1' }]); if (Object.keys(xs).length) lkHr(B, kid, xs); lkMem(B);
+  if (moved) crmMergePersons(k.pid, d.pid); (B.log = B.log || []).push([k.pid, `دمج الشركة المكررة «${dn}» في «${set.name || k.name}»`]); return '';
+}
+/* ---------- اختيارات متجمّعة: تختار لكل الشركات وتحفظ مرة واحدة ---------- */
+const ST0 = () => ({ do: {}, no: {}, mg: {} }); let LS_ = LS.get('lkSt', null) || ST0(), DS_ = LS.get('dvSt', null) || { a: {}, c: {} }, _stBusy = '';
+const lkCnt = () => Object.keys(LS_.do).length + Object.keys(LS_.mg).length + Object.values(LS_.no).reduce((n, a) => n + a.length, 0), dvCnt = k => Object.keys(DS_[k] || {}).length;
+const stKeep = () => { LS.set('lkSt', LS_); LS.set('dvSt', DS_); };
+function pkBar() {
+  const r = route().name, k = r === 'taxes' && CV.tab === 'lnk' ? 'lk' : r === 'dups' && DV.mode === 'auto' ? 'dv' : '', n = k === 'lk' ? lkCnt() : k ? dvCnt(DV.tab) : 0; let b = $('#stbar'); if (!n && !_stBusy) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'stbar'; b.className = 'stbar no-print'; document.body.appendChild(b); }
+  b.innerHTML = _stBusy ? `<b class="grow">${esc(_stBusy)}</b>` : `<b class="grow">اخترت ${n}</b><button class="btn sm" data-act="st-clear" data-k="${k}">إلغاء</button><button class="btn pri" data-act="st-save" data-k="${k}">💾 حفظ الكل (${n})</button>`;
+}
+const stDone = (key, t, kind) => `<div class="row" style="gap:8px;align-items:center"><span class="pos" aria-hidden="true">✔</span><div class="grow small">${t}</div><button class="btn sm ghost" data-act="st-undo" data-k="${kind}" data-key="${esc(key)}">تراجع</button></div>`;
+function lkSum(key) {
+  const m = LS_.mg[key]; if (m) { const a = (CRM.c[m.a] || {}).name, b = (CRM.c[m.b] || {}).name; return m.nod ? `«${esc(a)}» و«${esc(b)}»: شركتين مختلفين` : `دمج «${esc(a)}» و«${esc(b)}» باسم <b>${esc(m.n === 'b' ? b : a)}</b>`; }
+  const d = LS_.do[key]; if (!d) return ''; const nm = (CRM.c[key] || {}).name; return d.skip ? `<b>${esc(nm)}</b>: مش موجود في اليومية` : d.un ? `<b>${esc(nm)}</b>: فك الربط` : `<b>${esc(nm)}</b> = <b>${esc(clientName(d.c))}</b> · ${d.n === 't' ? 'الاسم: ' + esc(nm) : d.n === 'a' ? 'الاسم: ' + esc(clientName(d.c)) : 'الاسمين زي ما هم'}`;
+}
+function lkStage(key, o, mg) { (mg ? LS_.mg : LS_.do)[key] = o; stKeep(); const c = [...document.querySelectorAll('[data-st]')].find(x => x.dataset.st === key); if (c) c.innerHTML = stDone(key, lkSum(key), 'lk'); pkBar(); }
+const stTick = () => new Promise(r => setTimeout(r, 0));
+async function lkSave() {
+  if (_stBusy || !lkCnt()) return; if (CRM_ST.state !== 'ok') { crmSync(true); return toast('قاعدة البيانات لسه بتتزامن. اختياراتك محفوظة، جرّب تاني بعد ثواني.', 'err'); }
+  const M = Object.entries(LS_.mg), mg = M.filter(x => !x[1].nod).length; if (mg && !(await ask(`اختياراتك فيها <b>${mg}</b> دمج، والدمج مالوش تراجع بعد الحفظ. أكمّل؟`, 'حفظ الكل'))) return;
+  const B = lkBag(), to = {}, bad = [], tot = lkCnt(); let n = 0; const step = async () => { _stBusy = `بيحفظ ${++n} من ${tot}…`; pkBar(); await stTick(); };
+  try {
+    for (const [key, m] of M) {
+      await step(); if (m.nod) { const x = B.hr[txRecKey(m.a)] || txX(m.a); lkHr(B, m.a, { nod: [...new Set([...(x.nod || []), m.b])] }); delete LS_.mg[key]; continue; }
+      const f = id => { while (to[id]) id = to[id]; return id; }, a = CRM.c[f(m.a)], b = CRM.c[f(m.b)]; if (!a || !b || a.id === b.id) { delete LS_.mg[key]; continue; }
+      const sc = c => (dig(c.tax) ? 100 : 0) + (txX(c.id).acc ? 10 : 0) + Object.values(c).filter(v => String(v || '')).length / 10, nm = m.n === 'b' ? b.name : a.name, [k, d] = sc(b) > sc(a) ? [b, a] : [a, b], e = await lnkMerge(B, k.id, d.id, nm); if (e) bad.push(e); else { to[d.id] = k.id; delete LS_.mg[key]; }
+    }
+    for (const [k, a] of Object.entries(LS_.no)) { const x = B.hr[txRecKey(k)] || txX(k); lkHr(B, k, { no: [...new Set([...(x.no || []), ...a])] }); n += a.length; delete LS_.no[k]; }
+    for (const [k0, d] of Object.entries(LS_.do)) {
+      await step(); let k = k0; while (to[k]) k = to[k]; if (d.skip) lkHr(B, k, { nolnk: 1 }); else if (d.un) lkHr(B, k, { acc: '', nmok: 0 }); else { const t = lnkDo(B, k, d.c, d.n); if (t) (B.log = B.log || []).push([(CRM.c[k] || {}).pid, t]); } delete LS_.do[k0];
+    }
+  } catch (e) { bad.push(e.message || 'خطأ'); }
+  lkFlush(B); if (B.log && B.log.length) { D.lists.crmLog = (D.lists.crmLog || []).concat(B.log.filter(x => x[0]).map(([p, x]) => JSON.stringify({ t: nowIso(), u: ME.id, p, x }))).slice(-500); queue('saveLists', { lists: { crmLog: D.lists.crmLog } }); }
+  _stBusy = ''; stKeep(); render(); pkBar(); toast(bad.length ? `اتحفظ الباقي، وفيه ${bad.length} ما اتحفظش: ${bad[0]}` : `اتحفظ ${tot} اختيار ✓`, bad.length ? 'err' : 'ok');
+}
+const dvPk2 = (a, b) => [a, b].sort().join('|');
+function dvStage(el, o) { const key = dvPk2(o.a || o.k, o.b || o.d); (DS_[DV.tab] = DS_[DV.tab] || {})[key] = o; stKeep(); const c = el.closest('[data-dst]'); if (c) c.innerHTML = stDone(key, dvSum(DV.tab, o), 'dv'); pkBar(); }
+const dvSum = (t, o) => { const n = id => { const x = t === 'a' ? D.clients[id] : CRM.p[id]; return esc((x || {}).name || ''); }; return o.no ? `«${n(o.a)}» و«${n(o.b)}»: مش نفس العميل` : `«${n(o.d)}» يتدمج في <b>«${n(o.k)}»</b>`; };
+async function dvSave() {
+  const t = DV.tab, L = Object.entries(DS_[t] || {}), mg = L.filter(x => !x[1].no); if (_stBusy || !L.length) return; if (mg.length && !(await ask(`هيتدمج <b>${mg.length}</b> عميل بكل حركاتهم، والدمج مالوش تراجع بعد الحفظ. أكمّل؟`, 'حفظ الكل'))) return; if (t === 'c' && mg.length && !(await crmGate())) return;
+  const to = {}, f = id => { while (to[id]) id = to[id]; return id; }, no = dvNoSet(), gone = new Set(), P = A.pending; let n = 0, err = ''; A.pending = 1;
+  try {
+    for (const [key, o] of L) {
+      _stBusy = `بيحفظ ${++n} من ${L.length}…`; pkBar(); await stTick();
+      if (o.no) { no.add(dvPk(t, o.a, o.b)); if (t === 'a' && (D.dups || []).some(d => !d.status && dvPk2(d.a, d.b) === key)) { D.dups.forEach(d => { if (dvPk2(d.a, d.b) === key) d.status = 'dismissed'; }); queue('dismissDup', { a: o.a, b: o.b }); } }
+      else { const k = f(o.k), d = f(o.d); if (k !== d && (t === 'c' ? CRM.p[k] && CRM.p[d] : D.clients[k] && D.clients[d])) { if (t === 'c') crmMergePersons(k, d); else mergeClientsCore(k, d); to[d] = k; gone.add(d); } }
+      delete DS_[t][key];
+    }
+  } catch (e) { err = e.message || 'خطأ'; }
+  if (P) A.pending = P; else delete A.pending; if (gone.size && t === 'a') persistArchive(); LS.set('dupNo2', [...no]); const pr = DV.pairs[t]; DV.pairs = { a: null, c: null }; if (pr && !err) DV.pairs[t] = pr.filter(x => !gone.has(x.a) && !gone.has(x.b) && !no.has(dvPk(t, x.a, x.b)));
+  _stBusy = ''; stKeep(); changed(); render(); pkBar(); toast(err ? 'وقف عند خطأ: ' + err : `اتحفظ ${L.length} اختيار ✓`, err ? 'err' : 'ok');
 }
 function lnkView() {
   const o = lnkAll(), dj = DV.pairs.a ? DV.pairs.a.length : -1, q = nkey(LK.q), hit = r => !q || nkey(r.nm).includes(q) || String(r.co.tax).includes(LK.q) || (r.c && nkey(clientName(r.c)).includes(q));
@@ -11397,16 +11448,16 @@ function lnkView() {
   const ci = id => { const c = D.clients[id], n = (calc().cli[id] || {}); return `${c.phone ? esc(c.phone) : 'بدون رقم'}${n.bal ? ' · رصيده ' + fmt(n.bal) : ''}`; }, used = id => o.ok.filter(r => r.c === id).map(r => r.nm);
   const co = r => `<div><span class="badge">الضرائب</span> <b>${esc(r.nm)}</b> <span class="small muted num">${esc(r.co.tax || 'بدون رقم ضريبي')}${txPhone(r.co) ? ' · ' + esc(txPhone(r.co)) : ''}</span></div>`;
   const nmB = (r, id) => String(D.clients[id].name).trim() === String(r.nm).trim() ? `<button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="a">🔗 نفس العميل</button>` : `<button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="t">🔗 خلّي الاسم «${esc(r.nm)}»</button><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="a">🔗 خلّي الاسم «${esc(D.clients[id].name)}»</button><button class="btn sm" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="">ربط وسيب الاسمين</button>`;
-  const cr = (r, id) => `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ddd)"><div><span class="badge warn">اليومية</span> <b>${esc(clientName(id))}</b> <span class="small muted num">${ci(id)}</span>${used(id).length ? ` <span class="small neg">مربوط بـ ${used(id).slice(0, 2).map(esc).join('، ')}</span>` : ''}</div><div class="row wrap" style="gap:6px;margin-top:6px">${nmB(r, id)}<button class="btn sm ghost" data-act="lk-no" data-k="${esc(r.k)}" data-c="${esc(id)}">مش هو</button></div></div>`;
-  const man = r => `<button class="btn sm" data-act="lk-man" data-k="${esc(r.k)}">🔍 اختار من اليومية</button><button class="btn sm ghost" data-act="lk-skip" data-k="${esc(r.k)}">مش موجود في اليومية</button>`, box = h => `<div class="card pad" style="margin-top:8px">${h}</div>`;
+  const cr = (r, id) => (LS_.no[r.k] || []).includes(id) ? '' : `<div data-cand="1" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ddd)"><div><span class="badge warn">اليومية</span> <b>${esc(clientName(id))}</b> <span class="small muted num">${ci(id)}</span>${used(id).length ? ` <span class="small neg">مربوط بـ ${used(id).slice(0, 2).map(esc).join('، ')}</span>` : ''}</div><div class="row wrap" style="gap:6px;margin-top:6px">${nmB(r, id)}<button class="btn sm ghost" data-act="lk-no" data-k="${esc(r.k)}" data-c="${esc(id)}">مش هو</button></div></div>`;
+  const man = r => `<button class="btn sm" data-act="lk-man" data-k="${esc(r.k)}">🔍 اختار من اليومية</button><button class="btn sm ghost" data-act="lk-skip" data-k="${esc(r.k)}">مش موجود في اليومية</button>`, box = (key, h) => { const t = lkSum(key); return `<div class="card pad" style="margin-top:8px" data-st="${esc(key)}">${t ? stDone(key, t, 'lk') : h}</div>`; };
   let L = [], head = '';
-  if (f === 'sure') { L = o.sure.filter(x => hit(x[0])).map(([r, id]) => box(co(r) + cr(r, id))); head = o.sure.length ? `<div class="note info"><div class="grow">دول نفس الاسم في الناحيتين (ممكن باختلاف همزة أو ترتيب). تقدر تربطهم مرة واحدة.</div><button class="btn sm pri" data-act="lk-all">🔗 ربط الكل (${o.sure.length})</button></div>` : ''; }
-  else if (f === 'may') L = o.may.filter(x => hit(x[0])).map(([r, C]) => box(co(r) + C.map(x => cr(r, x[0])).join('') + `<div class="row wrap" style="gap:6px;margin-top:8px">${man(r)}</div>`));
-  else if (f === 'none') L = o.none.filter(hit).map(r => box(`<div class="row wrap" style="gap:6px;align-items:center"><div class="grow">${co(r)}</div>${man(r)}</div>`));
-  else if (f === 'names') { L = o.names.filter(hit).map(r => box(co(r) + `<div style="margin-top:6px"><span class="badge warn">اليومية</span> <b>${esc(clientName(r.c))}</b> <span class="small muted num">${ci(r.c)}</span></div><div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="t">خلّي الاسم «${esc(r.nm)}»</button><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="a">خلّي الاسم «${esc(clientName(r.c))}»</button><button class="btn sm" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="">سيب الاسمين</button><button class="btn sm ghost" data-act="lk-man" data-k="${esc(r.k)}">الربط غلط</button></div>`)); head = o.names.length ? '<p class="small muted" style="margin:6px 2px">دول مربوطين فعلًا (بالتليفون أو يدوي) بس الاسم مختلف. الاسم القديم بيتحفظ في «أسماء أخرى» فالبحث بيه يفضل شغال.</p>' : ''; }
-  else if (f === 'dup') L = o.dup.filter(x => hit(x[0]) || hit(x[1])).map(([a, b]) => box(co(a) + `<div style="margin-top:6px">${co(b)}</div><div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="lk-mg" data-a="${esc(a.k)}" data-b="${esc(b.k)}" data-n="a">دمج باسم «${esc(a.nm)}»</button>${a.nm === b.nm ? '' : `<button class="btn sm pri" data-act="lk-mg" data-a="${esc(a.k)}" data-b="${esc(b.k)}" data-n="b">دمج باسم «${esc(b.nm)}»</button>`}<button class="btn sm ghost" data-act="lk-nod" data-a="${esc(a.k)}" data-b="${esc(b.k)}">شركتين مختلفين</button></div>`));
-  else L = o.ok.filter(hit).map(r => `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow"><b>${esc(r.nm)}</b> <span class="small muted num">${esc(r.co.tax || '')}</span><div class="small">🔗 <a href="#client/${esc(r.c)}">${esc(clientName(r.c))}</a> <span class="muted">${r.x.acc ? 'ربط يدوي' : 'بالتليفون'}</span></div></div><button class="btn sm ghost" data-act="lk-man" data-k="${esc(r.k)}">تغيير</button>${r.x.acc ? `<button class="btn sm ghost" data-act="lk-un" data-k="${esc(r.k)}">فك الربط</button>` : ''}</div>`);
-  const tot = o.ok.length + o.sure.length + o.may.length + o.none.length;
+  if (f === 'sure') { L = o.sure.filter(x => hit(x[0])).map(([r, id]) => box(r.k, co(r) + cr(r, id))); head = o.sure.length ? `<div class="note info"><div class="grow">دول نفس الاسم في الناحيتين (ممكن باختلاف همزة أو ترتيب). تقدر تربطهم مرة واحدة.</div><button class="btn sm pri" data-act="lk-all">🔗 ربط الكل (${o.sure.length})</button></div>` : ''; }
+  else if (f === 'may') L = o.may.filter(x => hit(x[0])).map(([r, C]) => box(r.k, co(r) + C.map(x => cr(r, x[0])).join('') + `<div class="row wrap" style="gap:6px;margin-top:8px">${man(r)}</div>`));
+  else if (f === 'none') L = o.none.filter(hit).map(r => box(r.k, `<div class="row wrap" style="gap:6px;align-items:center"><div class="grow">${co(r)}</div>${man(r)}</div>`));
+  else if (f === 'names') { L = o.names.filter(hit).map(r => box(r.k, co(r) + `<div style="margin-top:6px"><span class="badge warn">اليومية</span> <b>${esc(clientName(r.c))}</b> <span class="small muted num">${ci(r.c)}</span></div><div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="t">خلّي الاسم «${esc(r.nm)}»</button><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="a">خلّي الاسم «${esc(clientName(r.c))}»</button><button class="btn sm" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="">سيب الاسمين</button><button class="btn sm ghost" data-act="lk-man" data-k="${esc(r.k)}">الربط غلط</button></div>`)); head = o.names.length ? '<p class="small muted" style="margin:6px 2px">دول مربوطين فعلًا (بالتليفون أو يدوي) بس الاسم مختلف. الاسم القديم بيتحفظ في «أسماء أخرى» فالبحث بيه يفضل شغال.</p>' : ''; }
+  else if (f === 'dup') L = o.dup.filter(x => hit(x[0]) || hit(x[1])).map(([a, b]) => box('D|' + a.k + '|' + b.k, co(a) + `<div style="margin-top:6px">${co(b)}</div><div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="lk-mg" data-a="${esc(a.k)}" data-b="${esc(b.k)}" data-n="a">دمج باسم «${esc(a.nm)}»</button>${a.nm === b.nm ? '' : `<button class="btn sm pri" data-act="lk-mg" data-a="${esc(a.k)}" data-b="${esc(b.k)}" data-n="b">دمج باسم «${esc(b.nm)}»</button>`}<button class="btn sm ghost" data-act="lk-nod" data-a="${esc(a.k)}" data-b="${esc(b.k)}">شركتين مختلفين</button></div>`));
+  else L = o.ok.filter(hit).map(r => LS_.do[r.k] ? `<div class="lrow" style="display:block;cursor:default" data-st="${esc(r.k)}">${stDone(r.k, lkSum(r.k), 'lk')}</div>` : `<div class="lrow" data-st="${esc(r.k)}" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow"><b>${esc(r.nm)}</b> <span class="small muted num">${esc(r.co.tax || '')}</span><div class="small">🔗 <a href="#client/${esc(r.c)}">${esc(clientName(r.c))}</a> <span class="muted">${r.x.acc ? 'ربط يدوي' : 'بالتليفون'}</span></div></div><button class="btn sm ghost" data-act="lk-man" data-k="${esc(r.k)}">تغيير</button>${r.x.acc ? `<button class="btn sm ghost" data-act="lk-un" data-k="${esc(r.k)}">فك الربط</button>` : ''}</div>`);
+  setTimeout(pkBar, 0); const tot = o.ok.length + o.sure.length + o.may.length + o.none.length;
   return `<div class="card sumrow"><div><small>شركات الضرائب</small><b>${tot}</b></div><div><small>مربوطة</small><b class="pos">${o.ok.length}</b></div><div><small>محتاجة ربط</small><b class="${o.sure.length + o.may.length ? 'neg' : ''}">${o.sure.length + o.may.length + o.none.length}</b></div><div><small>مكررين</small><b>${o.dup.length}</b></div></div>
     ${dj ? `<div class="note warn" style="margin-top:8px"><div class="grow">${dj > 0 ? `فيه <b>${dj}</b> حالة تشابه جوه عملاء اليومية نفسها. يفضّل تخلّصها الأول.` : 'ابدأ بمراجعة المكررين جوه عملاء اليومية نفسها، وبعدها اربط هنا.'}</div><a class="btn sm" href="#dups">مراجعة التكرار</a></div>` : ''}
     <div class="chips scroll" style="margin:10px 0">${T.map(([k, l, n]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="lk-f" data-v="${k}">${l} (${n})</button>`).join('')}</div>${head}
@@ -11416,18 +11467,20 @@ function lkManual(k) {
   const r = txRow1(k); if (!r) return; const m = modal(`<h3>🔗 ربط «${esc(r.nm)}» بعميل في اليومية</h3><div class="search">${icon('search', 18)}<input id="lm-q" class="inp" style="width:100%" placeholder="ابحث باسم العميل أو تليفونه" autocomplete="off"></div><div id="lm-l" class="card" style="margin-top:8px;max-height:46vh;overflow:auto"></div><div class="acts"><button class="btn" data-act="mclose">إلغاء</button></div>`);
   const L = m.querySelector('#lm-l'), pt = v => { const C = v ? clientSearch(v, 15) : lkCand(r.co).map(x => D.clients[x[0]]); L.innerHTML = C.map(c => `<div class="lrow" data-lm="${esc(c.id)}"><b class="grow">${esc(c.name)}</b><span class="small muted num">${esc(c.phone || '')}</span></div>`).join('') || '<div class="empty">اكتب اسم العميل</div>'; };
   pt(''); m.querySelector('#lm-q').oninput = e => pt(e.target.value.trim());
-  L.onclick = e => { const x = e.target.closest('[data-lm]'); if (!x) return; const c = D.clients[x.dataset.lm]; if (!c) return; if (c.name.trim() === r.nm.trim()) { closeModal(); return lkOne(k, c.id, 'a'); }
-    m.querySelector('.search').remove(); L.innerHTML = `<div class="pad" style="padding:12px"><b>الاسم اللي يفضل في الناحيتين؟</b><div style="display:grid;gap:8px;margin-top:10px"><button class="btn pri" data-ln="t">${esc(r.nm)} <small>(الضرائب)</small></button><button class="btn pri" data-ln="a">${esc(c.name)} <small>(اليومية)</small></button><button class="btn" data-ln="">ربط وسيب الاسمين</button></div></div>`; L.onclick = e2 => { const b = e2.target.closest('[data-ln]'); if (!b) return; closeModal(); lkOne(k, c.id, b.dataset.ln); }; };
+  L.onclick = e => { const x = e.target.closest('[data-lm]'); if (!x) return; const c = D.clients[x.dataset.lm]; if (!c) return; if (c.name.trim() === r.nm.trim()) { closeModal(); return lkStage(k, { c: c.id, n: 'a' }); }
+    m.querySelector('.search').remove(); L.innerHTML = `<div class="pad" style="padding:12px"><b>الاسم اللي يفضل في الناحيتين؟</b><div style="display:grid;gap:8px;margin-top:10px"><button class="btn pri" data-ln="t">${esc(r.nm)} <small>(الضرائب)</small></button><button class="btn pri" data-ln="a">${esc(c.name)} <small>(اليومية)</small></button><button class="btn" data-ln="">ربط وسيب الاسمين</button></div></div>`; L.onclick = e2 => { const b = e2.target.closest('[data-ln]'); if (!b) return; closeModal(); lkStage(k, { c: c.id, n: b.dataset.ln }); }; };
 }
 document.addEventListener('input', e => { if (e.target.id !== 'lk-q') return; LK.q = e.target.value; clearTimeout(window._lkT); window._lkT = setTimeout(() => { const b = $('#lk-body'); if (b) b.innerHTML = lnkView(); }, 200); });
 Object.assign(ACT, {
   'lk-f': el => { LK.f = el.dataset.v; LK.lim = 60; render(); }, 'lk-more': () => { LK.lim += 100; tmStay(); }, 'lk-man': el => lkManual(el.dataset.k),
-  'lk-do': el => lkOne(el.dataset.k, el.dataset.c, el.dataset.n), 'lk-no': el => { txPut(el.dataset.k, { no: [...(txX(el.dataset.k).no || []), el.dataset.c] }); tmStay(); },
-  'lk-skip': el => { txPut(el.dataset.k, { nolnk: 1 }); tmStay(); }, 'lk-un': async el => { if (await ask('فك الربط بين الشركة وعميل اليومية؟ الأسماء هتفضل زي ما هي.', 'فك الربط')) { txPut(el.dataset.k, { acc: '', nmok: 0 }); tmStay(); } },
-  'lk-nod': el => { txPut(el.dataset.a, { nod: [...(txX(el.dataset.a).nod || []), el.dataset.b] }); tmStay(); },
-  'lk-mg': async el => { const a = txRow1(el.dataset.a), b = txRow1(el.dataset.b); if (!a || !b) return; const sc = r => (dig(r.co.tax) ? 100 : 0) + (r.c ? 10 : 0) + Object.values(r.co).filter(v => String(v || '')).length / 10, [k, d] = sc(b) > sc(a) ? [b, a] : [a, b], nm = el.dataset.n === 'b' ? b.nm : a.nm; if (!(await ask(`هتتدمج الشركتين في تسجيل واحد باسم <b>«${esc(nm)}»</b>، وبيانات الاتنين وإقراراتهم بتتجمع. أكمّل؟`, 'دمج'))) return; lnkMerge(k.k, d.k, nm); },
+  'lk-do': el => lkStage(el.dataset.k, { c: el.dataset.c, n: el.dataset.n }), 'lk-skip': el => lkStage(el.dataset.k, { skip: 1 }), 'lk-un': el => lkStage(el.dataset.k, { un: 1 }),
+  'lk-no': el => { const k = el.dataset.k; (LS_.no[k] = LS_.no[k] || []).push(el.dataset.c); stKeep(); const c = el.closest('[data-cand]'); if (c) c.remove(); pkBar(); },
+  'lk-mg': el => lkStage('D|' + el.dataset.a + '|' + el.dataset.b, { a: el.dataset.a, b: el.dataset.b, n: el.dataset.n }, 1), 'lk-nod': el => lkStage('D|' + el.dataset.a + '|' + el.dataset.b, { a: el.dataset.a, b: el.dataset.b, nod: 1 }, 1),
+  'st-save': el => el.dataset.k === 'lk' ? lkSave() : dvSave(),
+  'st-clear': async el => { if (!(await ask('إلغاء كل الاختيارات اللي لسه ما اتحفظتش؟', 'إلغاء الاختيارات'))) return; if (el.dataset.k === 'lk') LS_ = ST0(); else DS_[DV.tab] = {}; stKeep(); tmStay(); pkBar(); },
+  'st-undo': el => { const key = el.dataset.key; if (el.dataset.k === 'lk') { delete LS_.do[key]; delete LS_.mg[key]; } else delete DS_[DV.tab][key]; stKeep(); tmStay(); pkBar(); },
   'lk-all': () => {
-    const L = lnkAll().sure, df = L.filter(([r, id]) => clientName(id).trim() !== r.nm.trim()), m = modal(`<h3>🔗 ربط ${L.length} شركة</h3>${df.length ? `<p>منهم <b>${df.length}</b> الاسم مكتوب بشكل مختلف شوية. أنهي كتابة تفضل؟</p><div class="card" style="max-height:30vh;overflow:auto">${df.slice(0, 60).map(([r, id]) => `<div class="lrow small" style="cursor:default"><span class="grow">${esc(r.nm)}</span><span class="grow muted">${esc(clientName(id))}</span></div>`).join('')}</div><div class="small muted" style="margin-top:4px">يمين: الضرائب · شمال: اليومية</div>` : ''}<div class="acts"><button class="btn pri" data-la="t">${df.length ? 'اسم الضرائب' : 'ربط الكل'}</button>${df.length ? '<button class="btn pri" data-la="a">اسم اليومية</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
+    const L = lnkAll().sure.filter(x => !LS_.do[x[0].k]), df = L.filter(([r, id]) => clientName(id).trim() !== r.nm.trim()), m = modal(`<h3>🔗 ربط ${L.length} شركة</h3>${df.length ? `<p>منهم <b>${df.length}</b> الاسم مكتوب بشكل مختلف شوية. أنهي كتابة تفضل؟</p><div class="card" style="max-height:30vh;overflow:auto">${df.slice(0, 60).map(([r, id]) => `<div class="lrow small" style="cursor:default"><span class="grow">${esc(r.nm)}</span><span class="grow muted">${esc(clientName(id))}</span></div>`).join('')}</div><div class="small muted" style="margin-top:4px">يمين: الضرائب · شمال: اليومية</div>` : ''}<div class="acts"><button class="btn pri" data-la="t">${df.length ? 'اسم الضرائب' : 'ربط الكل'}</button>${df.length ? '<button class="btn pri" data-la="a">اسم اليومية</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
     m.addEventListener('click', e => { const b = e.target.closest('[data-la]'); if (!b) return; const B = lkBag(); L.forEach(([r, id]) => lnkDo(B, r.k, id, b.dataset.la)); closeModal(); lkFlush(B); toast(`اتربط ${L.length} شركة`); render(); });
   }
 });
