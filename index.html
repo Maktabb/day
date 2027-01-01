@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20261231-193500';
+const BUILD = '20270101-084500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3279,7 +3279,11 @@ function formHTML() {
   const m = TYPES[F.type];
   const t = F.type;
   const parts = [];
-  // التاريخ: لصاحب الصلاحية الكاملة فقط. الزملاء بيتسجل عندهم بتاريخ اليوم تلقائي
+  // التاريخ: صاحب الصلاحية الكاملة مفتوح. الزملاء: النهارده أو لحد يومين قبله، وفي الحركات الجديدة بس
+  if (!isFull() && !F.editId) {
+    const lo = addDays(today(), -2); if (!F.date || F.date < lo || F.date > today()) F.date = today();
+    parts.push(fld('التاريخ', `<div class="row wrap">${[[0, 'اليوم'], [-1, 'أمس'], [-2, 'أول أمس']].map(([n, l]) => `<button class="chip ${F.date === addDays(today(), n) ? 'on' : ''}" data-act="f-set" data-k="date" data-v="${addDays(today(), n)}">${l}</button>`).join('')}<span class="small muted num" data-f="date">${dA(F.date)}</span></div>`, { req: 1 }));
+  }
   if (isFull()) parts.push(fld('التاريخ', `<div class="row wrap"><input type="date" class="inp" style="flex:1 1 140px;min-width:0;max-width:190px" data-f="date" value="${F.date}" max="${addDays(today(), 1)}">
     <button class="chip ${F.date === today() ? 'on' : ''}" data-act="f-set" data-k="date" data-v="${today()}">اليوم</button>
     <button class="chip ${F.date === addDays(today(), -1) ? 'on' : ''}" data-act="f-set" data-k="date" data-v="${addDays(today(), -1)}">أمس</button></div>`, { req: 1 }));
@@ -3531,7 +3535,7 @@ async function saveEntry(again) {
   const t = F.type, m = TYPES[t];
   $$('.inp.bad').forEach(x => x.classList.remove('bad'));
   const bad = (sel, msg) => { const e = $(sel); if (e) { e.classList.add('bad'); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } toast(msg, 'err'); return false; };
-  if (!isFull() && !F.editId) F.date = today();   // الزملاء: تاريخ اليوم دايمًا (والتعديل بيحتفظ بتاريخ الحركة الأصلي)
+  if (!isFull() && !F.editId && (!F.date || F.date < addDays(today(), -2) || F.date > today())) F.date = today();   // الزملاء: لحد يومين ورا بس (والتعديل بيحتفظ بتاريخ الحركة الأصلي)
   if (!F.date) return bad('[data-f="date"]', 'حدد التاريخ');
   const needClient = m.client || (t === 'OPENING' && F.openTarget === 'client');
   if (needClient && !F.clientId) { const q = $('#cp-q'); q && q.focus(); return bad('#cp-q', 'اختر العميل أو أضفه'); }
@@ -8071,7 +8075,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20261231-193500'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-084500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
