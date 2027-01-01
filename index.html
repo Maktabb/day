@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-113000';
+const BUILD = '20270101-114500';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -8081,7 +8081,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-113000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-114500'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -9017,7 +9017,6 @@ function crmOblig(c, from, td) {
     let y = y0, m = m0 + k; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; }
     const per = `${y}-${pad2(m)}`, q = Math.ceil(m / 3);
     if (yes(c.vat) && !simpl) add('vat', per, endOfM(y, m + 1));
-    if (yes(c.wages) && simpl) add('wm', per, `${m === 12 ? y + 1 : y}-${pad2(m === 12 ? 1 : m + 1)}-15`);
     if (m % 3 === 0) { if (yes(c.vat) && simpl) add('vatq', `${y}-Q${q}`, endOfM(y, m + 1)); if (yes(c.wages) && !simpl) add('wq', `${y}-Q${q}`, endOfM(y, m + 1)); }
     if (m % 3 === 0 && !simpl && txX(c.id).wht) add('wht', `${y}-Q${q}`, endOfM(y, m + 1));
     if (m === 12 && yes(c.wages) && simpl) add('wy', String(y), `${y + 1}-01-31`);
@@ -9186,7 +9185,7 @@ function crmSetupCard() {
 function crmCoCard(c, ex) {
   const cfg = crmCfg() || {}, F = crmFilings().filter(f => f.c.id === c.id), open = F.filter(f => f.st === 'open'), late = open.filter(f => f.due < today()), cr = crExpOf(c, ex), ow = crmOwner(c);
   const row = (l, v) => v ? `<div><small class="muted">${l}</small><div class="num">${esc(v)}</div></div>` : '';
-  const ob = [yes(c.vat) && (yes(c.simpl) ? 'قيمة مضافة ربع سنوي' : 'قيمة مضافة شهري'), yes(c.wages) && (yes(c.simpl) ? 'أجور سنوي + سداد شهري' : 'أجور ربع سنوي'), 'إقرار دخل', yes(c.simpl) && 'تسهيلات', yes(c.einv) && 'فواتير إلكترونية'].filter(Boolean);
+  const ob = [yes(c.vat) && (yes(c.simpl) ? 'قيمة مضافة ربع سنوي' : 'قيمة مضافة شهري'), yes(c.wages) && (yes(c.simpl) ? 'أجور سنوي' : 'أجور ربع سنوي'), 'إقرار دخل', yes(c.simpl) && 'تسهيلات', yes(c.einv) && 'فواتير إلكترونية'].filter(Boolean);
   const link = c.portal === 'old' ? cfg.old : c.portal === 'new' ? cfg.neu : '';
   return `<div class="card pad" style="margin-top:10px">
     <div class="row wrap" style="gap:6px;align-items:center"><b class="grow" style="font-size:17px">🏢 ${esc(c.name)}</b>${c.kind ? `<span class="badge">${esc(c.kind)}</span>` : ''}${c.status ? `<span class="badge ${c.status === 'صفري' ? '' : 'warn'}">${esc(c.status)}</span>` : ''}</div>
@@ -9561,7 +9560,7 @@ async function crmRepPrint(p, cos, opt, onlyCo) {
   const kv = arr => { arr = arr.filter(([, v]) => v != null && String(v).trim() !== ''); if (!arr.length) return '<div class="small" style="padding:4px 8px;color:#666">لا توجد بيانات مسجلة</div>'; let h = '<table class="pd-info">'; for (let i = 0; i < arr.length; i += 2) { const a = arr[i], b = arr[i + 1]; h += `<tr><th>${esc(a[0])}</th><td>${esc(a[1])}</td>${b ? `<th>${esc(b[0])}</th><td>${esc(b[1])}</td>` : '<th></th><td></td>'}</tr>`; } return h + '</table>'; };
   const ex = crmExtracts(), td = today(); let body = '';
   for (const c of cos) {
-    const ow = crmOwner(c), cr = crExpOf(c, ex), ob = [yes(c.vat) && (yes(c.simpl) ? 'قيمة مضافة ربع سنوي' : 'قيمة مضافة شهري'), yes(c.wages) && (yes(c.simpl) ? 'أجور سنوي + سداد شهري' : 'أجور ربع سنوي'), 'إقرار دخل' + (c.inc ? ' (' + c.inc + ')' : ''), yes(c.simpl) && 'مسجلة تسهيلات', yes(c.einv) && 'فواتير إلكترونية'].filter(Boolean);
+    const ow = crmOwner(c), cr = crExpOf(c, ex), ob = [yes(c.vat) && (yes(c.simpl) ? 'قيمة مضافة ربع سنوي' : 'قيمة مضافة شهري'), yes(c.wages) && (yes(c.simpl) ? 'أجور سنوي' : 'أجور ربع سنوي'), 'إقرار دخل' + (c.inc ? ' (' + c.inc + ')' : ''), yes(c.simpl) && 'مسجلة تسهيلات', yes(c.einv) && 'فواتير إلكترونية'].filter(Boolean);
     body += `<div style="break-inside:avoid-page"><div style="font-size:15px;font-weight:800;color:#0f2747;margin:14px 0 2px;border-bottom:2px solid #c9a24a;padding-bottom:3px">🏢 ${esc(c.name)}</div>`;
     if (opt.cos) body += sec('بيانات الشركة', kv([['النوع', c.kind], ['الحالة', c.status], ['المحافظة', c.gov], ['الحي', c.district], ['العنوان', c.addr], ['المسؤول', ow ? bareName(ow.name) : '']])) + sec('التسجيل والتراخيص', kv([['الرقم الضريبي', c.tax], ['السجل التجاري', c.cr], ['انتهاء مستخرج السجل', cr || ''], ['الرقم التأميني', c.ins], ['اتحاد التشييد', c.constr], ['البطاقة التصديرية', c.exportCard], ['تاريخ التأسيس', c.founded], ['بدء النشاط', c.start], ['انتهاء الختم', c.sealExp], ['المنظومة', c.portal === 'old' ? 'القديمة' : c.portal === 'new' ? 'الجديدة (SAP)' : '']]));
     if (opt.tax) {
@@ -11113,7 +11112,7 @@ function txDueIn(c, s) {
   if (s.startsWith('inc-')) { if (hasInc(c)) inc(+s.slice(4)); return o; }
   const Y = +s.slice(0, 4), M = +s.slice(5, 7), p = ymAdd(s, -1), q = +p.slice(5, 7) % 3 === 0 ? `${p.slice(0, 4)}-Q${+p.slice(5, 7) / 3}` : '', end = endOfM(Y, M);
   if (yes(c.vat)) { if (!simp) add('vat', p, end); else if (q) add('vatq', q, end); }
-  if (yes(c.wages)) { if (simp) { add('wm', p, s + '-15'); if (M === 1) add('wy', String(Y - 1), s + '-31'); } else if (q) add('wq', q, end); }
+  if (yes(c.wages)) { if (simp) { if (M === 1) add('wy', String(Y - 1), s + '-31'); } else if (q) add('wq', q, end); }
   if (x.wht && !simp && q) add('wht', q, end);
   if (hasInc(c) && M === (isNatural(c) ? 3 : 4)) inc(Y - 1);
   return o;
@@ -11167,7 +11166,7 @@ function tmPdf() {
     cols: T.head.map((h, i) => ({ h, c: i !== 1 && i !== 4, ...(i ? {} : { w: '30px' }) })), rows: T.rows.map(r => r.map(v => esc(v))) });
 }
 /* ---------- التخطيط: التزامات كل شركة ---------- */
-const txOb = (c, x = txX(c.id)) => { const s = yes(c.simpl); return [hasInc(c) && 'إقرار دخل سنوي', yes(c.vat) && (s ? 'قيمة مضافة ربع سنوي' : 'قيمة مضافة شهري'), yes(c.wages) && (s ? 'أجور: سداد شهري وإقرار سنوي' : 'أجور ربع سنوي'), x.wht && !s && 'خصم وإضافة ربع سنوي'].filter(Boolean); };
+const txOb = (c, x = txX(c.id)) => { const s = yes(c.simpl); return [hasInc(c) && 'إقرار دخل سنوي', yes(c.vat) && (s ? 'قيمة مضافة ربع سنوي' : 'قيمة مضافة شهري'), yes(c.wages) && (s ? 'أجور سنوي' : 'أجور ربع سنوي'), x.wht && !s && 'خصم وإضافة ربع سنوي'].filter(Boolean); };
 const txPhone = c => (CRM.p[c.pid] || {}).phone || '';
 const OBF = [['', 'الكل', () => 1], ['new', 'محتاجة تأكيد', r => !r.x.pl], ['v', 'قيمة مضافة شهري', r => yes(r.co.vat) && !yes(r.co.simpl)], ['s', 'تسهيلات', r => yes(r.co.simpl)], ['w', 'أجور', r => yes(r.co.wages)], ['i', 'إقرار دخل', r => hasInc(r.co)], ['e', 'فواتير إلكترونية', r => yes(r.co.einv)], ['ne', 'بدون فواتير (صفري)', r => !yes(r.co.einv)]];
 const obRows = () => { const q = nkey(TXV.q), F0 = (OBF.find(x => x[0] === TM.mf) || OBF[0])[2]; return txAll().rows.filter(r => r.co && (isPriv() || r.co.owner === ME.id) && F0(r) && (!q || nkey(r.nm).includes(q) || String(r.co.tax).includes(TXV.q) || txPhone(r.co).includes(TXV.q))).sort((a, b) => String(a.nm).localeCompare(String(b.nm), 'ar')); };
@@ -11178,7 +11177,7 @@ function txMap() {
     <div class="card tblwrap" style="overflow-x:auto"><table class="tbl sm"><thead><tr><th>الشركة</th><th class="c">التليفون</th><th class="c">النظام</th><th class="c">دخل</th><th class="c">قيمة مضافة</th><th class="c">أجور</th><th class="c">خصم وإضافة</th><th class="c">فواتير</th><th>القائم عليها</th></tr></thead><tbody>
     ${L.slice(0, TM.lim).map(r => { const c = r.co; return `<tr><td style="min-width:150px"><a href="#crm/p/${esc(c.pid)}"><b>${esc(c.name)}</b></a>${r.x.pl ? '' : ' <span class="badge warn">جديدة</span>'}<div class="small muted num" style="display:block">${esc(c.tax || 'بدون رقم ضريبي')}</div></td><td class="c num">${esc(txPhone(c) || '—')}</td><td class="c"><select class="inp" data-ob="simpl" data-k="${esc(r.k)}" ${ed ? '' : 'disabled'} aria-label="النظام — ${esc(r.nm)}" style="width:auto;min-width:92px;padding:6px"><option value="">عام</option><option value="1" ${yes(c.simpl) ? 'selected' : ''}>تسهيلات</option></select></td>${ck(r, 'inc', hasInc(c), 'إقرار دخل')}${ck(r, 'vat', yes(c.vat), 'قيمة مضافة')}${ck(r, 'wages', yes(c.wages), 'أجور')}${ck(r, 'wht', r.x.wht, 'خصم وإضافة')}${ck(r, 'einv', yes(c.einv), 'فواتير إلكترونية')}<td><select class="inp" data-ob="owner" data-k="${esc(r.k)}" ${ed ? '' : 'disabled'} aria-label="القائم على ${esc(r.nm)}" style="width:auto;min-width:110px;padding:6px"><option value="">— بدون —</option>${us.map(u => `<option value="${u.id}" ${c.owner === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select></td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">لا نتائج. ضيف الشركات من «استيراد شيت».</td></tr>'}</tbody></table></div>
     ${L.length > TM.lim ? `<div class="totbar"><button class="btn sm" data-act="ob-more">عرض المزيد (${L.length - TM.lim})</button></div>` : ''}
-    <p class="small muted" style="margin:8px 2px">عام: قيمة مضافة شهري وأجور ربع سنوي. تسهيلات: قيمة مضافة ربع سنوي. أي علامة بتتحفظ على طول وبتظهر في مخطط الشهر.</p>`;
+    <p class="small muted" style="margin:8px 2px">عام: قيمة مضافة شهري وأجور ربع سنوي. تسهيلات: قيمة مضافة ربع سنوي وأجور مرة في السنة (يناير). أي علامة بتتحفظ على طول وبتظهر في مخطط الشهر.</p>`;
 }
 function obSet(k, f, v) {
   const r = txRow1(k); if (!r || !r.co) return; const sn = { inc: 0, vat: 1, wages: 2, wht: 3 }[f];
@@ -11192,7 +11191,7 @@ function obForm(k, isNew) {
     ${fld('القائم عليها', `<select id="of-o" class="inp"><option value="">— بدون —</option>${liveUsers().filter(u => +u.active !== 0).map(u => `<option value="${u.id}" ${c.owner === u.id ? 'selected' : ''}>${esc(bareName(u.name))}</option>`).join('')}</select>`)}
     <div class="note info"><div class="grow small" id="of-x"></div></div><div class="acts"><button class="btn pri" id="of-ok">تأكيد الالتزامات</button><button class="btn" data-act="mclose">بعدين</button></div>`);
   const v = () => ({ s: m.querySelector('#of-s').value, ...Object.fromEntries(['i', 'v', 'w', 'h', 'e'].map(q => [q, m.querySelector('#of-' + q).checked])) });
-  const show = () => { const o = v(), L = [o.i && 'إقرار دخل سنوي', o.v && (o.s ? 'قيمة مضافة كل 3 شهور' : 'قيمة مضافة كل شهر'), o.w && (o.s ? 'سداد أجور شهري وإقرار سنوي' : 'أجور كل 3 شهور'), o.h && !o.s && 'خصم وإضافة كل 3 شهور'].filter(Boolean); m.querySelector('#of-x').innerHTML = (L.length ? 'المطلوب من العميل ده: <b>' + L.join(' · ') + '</b>' : 'مفيش التزامات مختارة') + '<br>' + (o.e ? 'مسجل فواتير: بيتراجع كل فترة صفري ولا أعمال.' : 'مش مسجل فواتير: بيتحسب صفري لوحده.'); };
+  const show = () => { const o = v(), L = [o.i && 'إقرار دخل سنوي', o.v && (o.s ? 'قيمة مضافة كل 3 شهور' : 'قيمة مضافة كل شهر'), o.w && (o.s ? 'أجور مرة في السنة (يناير)' : 'أجور كل 3 شهور'), o.h && !o.s && 'خصم وإضافة كل 3 شهور'].filter(Boolean); m.querySelector('#of-x').innerHTML = (L.length ? 'المطلوب من العميل ده: <b>' + L.join(' · ') + '</b>' : 'مفيش التزامات مختارة') + '<br>' + (o.e ? 'مسجل فواتير: بيتراجع كل فترة صفري ولا أعمال.' : 'مش مسجل فواتير: بيتحسب صفري لوحده.'); };
   show(); m.addEventListener('change', show);
   m.querySelector('#of-ok').onclick = () => { const o = v(); crmPut('c', k, { simpl: o.s, vat: o.v ? '1' : '', wages: o.w ? '1' : '', einv: o.e ? '1' : '', owner: m.querySelector('#of-o').value }); txPut(k, { noinc: o.i ? 0 : 1, wht: o.h ? 1 : 0, pl: 1 }); closeModal(); toast('اتحددت الالتزامات'); render(); };
 }
