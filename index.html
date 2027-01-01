@@ -2114,7 +2114,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-121500';
+const BUILD = '20270101-130000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -8932,8 +8932,8 @@ const yes = v => v === '1' || v === 1 || v === true || v === 'true';
 const crmP = () => Object.values(CRM.p).filter(x => !yes(x.deleted)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
 const crmCos = pid => Object.values(CRM.c).filter(x => !yes(x.deleted) && (!pid || x.pid === pid)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
 const crmPByPhone = ph => { const n = normPhone(ph || ''); return n ? crmP().find(p => normPhone(p.phone) === n || normPhone(p.wa) === n) : null; };
-const crmAccOf = p => { if (!p) return []; const n = normPhone(p.phone || ''), own = String(p.id).startsWith('A-') ? D.clients[resCid(p.id.slice(2))] : null; const L = n ? activeClients().filter(c => normPhone(c.phone) === n) : []; if (own && !own.deleted && !L.includes(own)) L.unshift(own); return L; };
-const crmAccPending = () => activeClients().filter(c => { const n = normPhone(c.phone); return !(CRM.p['A-' + c.id] || (n && crmPByPhone(c.phone))); });
+const crmAccOf = p => { if (!p) return []; const n = normPhone(p.phone || ''), own = String(p.id).startsWith('A-') ? D.clients[resCid(p.id.slice(2))] : null; const L = n ? activeClients().filter(c => normPhone(c.phone) === n) : []; if (own && !own.deleted && !L.includes(own)) L.unshift(own); lnkClients(p.id).forEach(c => { if (!L.includes(c)) L.push(c); }); return L; };
+const crmAccPending = () => { const lk = new Set(Object.values(lnkPid()).flatMap(x => [...x])); return activeClients().filter(c => { if (lk.has(c.id)) return false; const n = normPhone(c.phone); return !(CRM.p['A-' + c.id] || (n && crmPByPhone(c.phone))); }); };
 const crmAccDupPh = () => { const by = {}; crmAccPending().forEach(c => { const n = normPhone(c.phone); if (n) (by[n] = by[n] || []).push(c); }); return by; };
 const crmAccMissing = () => { const by = crmAccDupPh(); return crmAccPending().filter(c => { const n = normPhone(c.phone); return !(n && by[n].length > 1); }); };
 const crmAccDupList = () => Object.entries(crmAccDupPh()).filter(([, a]) => a.length > 1).sort((a, b) => a[0].localeCompare(b[0])).flatMap(([, a]) => a.sort((x, y) => String(x.name).localeCompare(String(y.name), 'ar')));
@@ -9281,11 +9281,12 @@ function vTaxes(r, el) {
   if (!canTab('taxes')) { el.innerHTML = '<div class="card pad empty">مالكيش صلاحية على الضرائب.</div>'; return; }
   if (Date.now() - CRM_ST.last > 30000) crmSync();
   if (!crmCfg()) { el.innerHTML = `<h1 class="pg">🏛️ الضرائب</h1><div class="card pad empty">الضرائب بتتبني من قاعدة بيانات العملاء — ${isFull() ? '<a href="#crm/setup">اربطها الأول</a>' : 'الإدارة لازم تربطها الأول'}.</div>`; return; }
-  const td = today(), me = !isPriv(), T = ['cos', 'sub', 'ren', 'map'].includes(CV.tab) ? CV.tab : 'm';
-  const tabs = [['m', '📋 مخطط الشهر'], ['map', '🗂️ التخطيط'], ['cos', 'ملفات الشركات'], ['sub', 'اشتراكات الموقع'], ['ren', 'التجديدات']];
+  const td = today(), me = !isPriv(), T = ['cos', 'sub', 'ren', 'map', ...(isFull() ? ['lnk'] : [])].includes(CV.tab) ? CV.tab : 'm';
+  const tabs = [['m', '📋 مخطط الشهر'], ['map', '🗂️ التخطيط'], ...(isFull() ? [['lnk', `🔗 ربط العملاء${(n => n ? ` (${n})` : '')(T === 'lnk' ? (o => o.sure.length + o.may.length + o.names.length + o.dup.length)(lnkAll()) : 0)}`]] : []), ['cos', 'ملفات الشركات'], ['sub', 'اشتراكات الموقع'], ['ren', 'التجديدات']];
   let body = '';
   if (T === 'm') body = txSearch('tm-q', TM.q) + `<div id="tm-body">${txPlanView()}</div>`;
   else if (T === 'map') body = `<div class="row wrap no-print" style="gap:6px;margin-bottom:4px">${isFull() ? `<button class="btn sm pri" data-act="ob-imp">📥 استيراد شيت</button><button class="btn sm" data-act="ob-sheet">📊 Excel</button>` : ''}<button class="btn sm" data-act="ob-pdf">🖨️ PDF</button><span class="sp"></span>${isFull() ? '<button class="btn sm ghost" data-act="tx-imp">سحب من المنصة القديمة</button>' : ''}</div>` + txSearch() + `<div id="tx-body">${txMap()}</div>`;
+  else if (T === 'lnk') body = txSearch('lk-q', LK.q) + `<div id="lk-body">${lnkView()}</div>`;
   else if (T !== 'ren') body = txSearch() + `<div id="tx-body">${T === 'sub' ? txSubs() : txCos()}</div>`;
   else {
     const R = crmRenewals(), TR = txRenewals().filter(x => !x.id.startsWith('TX|seal|') && (isPriv() || x.w.includes(ME.id))).sort((a, b) => a.due.localeCompare(b.due));
@@ -9453,6 +9454,7 @@ function nameSyncAcc(c) {
   const bp = crmPByPhone(c.phone); if (bp && crmAccOf(bp).length === 1) pids.add(bp.id);
   pids.forEach(pid => { const p = CRM.p[pid]; if (p && p.name !== c.name) crmPut('p', pid, { name: c.name }); });
   const co = CRM.c['AC-' + c.id]; if (co && !yes(co.deleted) && co.name !== c.name) crmPut('c', co.id, { name: c.name });
+  const lk = crmCos().filter(z => lnkOf(z) === c.id); if (lk.length === 1 && !txX(lk[0].id).nmok && lk[0].name !== c.name) crmPut('c', lk[0].id, { name: c.name });   // المربوط يدوي اسمه بيتوحّد مع اليومية
 }
 function crmNameToAcc(p) {
   if (!p || typeof CRM === 'undefined') return;
@@ -9777,6 +9779,7 @@ function fuPids(c) {
   const s = new Set(); if (typeof CRM === 'undefined' || !crmCfg()) return s;
   const own = CRM.p['A-' + c.id]; if (own && !yes(own.deleted)) s.add(own.id);
   [c.phone, c.phone2].filter(Boolean).forEach(ph => { const p = crmPByPhone(ph); if (p && !yes(p.deleted) && crmAccOf(p).some(a => a.id === c.id)) s.add(p.id); });
+  Object.entries(lnkPid()).forEach(([pid, a]) => { if (a.has(c.id)) s.add(pid); });
   return s;
 }
 function fuData(c) {
@@ -10907,7 +10910,7 @@ function txAll() {
     rows.push({ k, nm, co, c: cid, x, plan, est, pays: P, last, due });
   };
   const seen = new Set(), grp = {};
-  crmCos().forEach(c => { const cid = cliOf(CRM.p[c.pid]); (grp[cid || '?' + c.id] = grp[cid || '?' + c.id] || []).push(c); });
+  crmCos().forEach(c => { const cid = lnkOf(c) || cliOf(CRM.p[c.pid]); (grp[cid || '?' + c.id] = grp[cid || '?' + c.id] || []).push(c); });
   Object.entries(grp).forEach(([cid, cos]) => {
     const has = cid[0] !== '?', L = has ? pay[cid] || [] : [], to = {}; if (has) seen.add(cid);
     L.forEach(p => { const d = nkey(p.s), h = cos.length === 1 ? cos[0] : cos.find(c => c.id === picked[p.id]) || cos.find(c => nkey(c.name).length > 3 && d.includes(nkey(c.name))); if (h) (to[h.id] = to[h.id] || []).push(p); else if (p.id) pend.push({ p, cid, cos }); });
@@ -11319,6 +11322,114 @@ Object.assign(ACT, {
   'ob-pdf': () => { const L = obRows(), t = v => v ? '✓' : ''; printDoc({ title: 'التخطيط الضريبي — التزامات الشركات', file: 'التخطيط_الضريبي_' + today(), land: true, info: [['عدد الشركات', String(L.length)]], cols: ['م', 'الشركة', 'التليفون', 'الرقم الضريبي', 'النظام', 'دخل', 'قيمة مضافة', 'أجور', 'خصم وإضافة', 'فواتير', 'القائم عليها'].map((h, i) => ({ h, c: i !== 1 })), rows: L.map((r, i) => [i + 1, esc(r.nm), esc(txPhone(r.co)), esc(r.co.tax || ''), yes(r.co.simpl) ? 'تسهيلات' : 'عام', t(hasInc(r.co)), yes(r.co.vat) ? (yes(r.co.simpl) ? 'ربع سنوي' : 'شهري') : '', t(yes(r.co.wages)), t(r.x.wht), t(yes(r.co.einv)), esc(crmOwner(r.co) ? bareName(crmOwner(r.co).name) : '')]) }); },
   'ob-no': el => { hrPut({ ['hr_txn_' + el.dataset.id]: { no: 1, by: ME.id, d: today() } }); render(); },
   'ob-cli': el => { const c = D.clients[el.dataset.id]; if (!c) return; const p = crmPByPhone(c.phone), pid = p ? p.id : 'A-' + c.id, id = 'AC-' + c.id; if (!p && !CRM.p[pid]) crmPut('p', pid, { name: c.name, phone: c.phone || '', wa: '', note: '', deleted: '' }); if (!CRM.c[id] || yes(CRM.c[id].deleted)) crmPut('c', id, { pid, name: c.name, deleted: '' }); obForm(id, 1); }
+});
+/* ================= ربط عملاء الضرائب بعملاء اليومية وتوحيد الأسماء ================= */
+const LK = { f: '', q: '', lim: 60 };
+let _lkP = null, _lkPk = '';
+/* الربط اليدوي محفوظ على الشركة (hr_tx_<شركة>.acc) وله الأولوية على مطابقة التليفون */
+const lnkOf = c => { const a = txX(c.id).acc, d = a && D.clients[resCid(a)]; return d && +d.active !== 0 ? d.id : ''; };
+function lnkPid() { const k = [VER, CRM.rev, CRM.q.length].join('|'); if (_lkP && _lkPk === k) return _lkP; const m = {}; crmCos().forEach(c => { const a = lnkOf(c); if (a) (m[c.pid] = m[c.pid] || new Set()).add(a); }); _lkPk = k; return (_lkP = m); }
+const lnkClients = pid => [...(lnkPid()[pid] || [])].map(id => D.clients[id]).filter(Boolean);
+const LKW = new Set(['للتجاره', 'التجاره', 'تجاره', 'والتجاره', 'للتوريدات', 'والتوريدات', 'توريدات', 'للمقاولات', 'والمقاولات', 'مقاولات', 'للاستيراد', 'والتصدير', 'العامه', 'العموميه', 'للخدمات', 'والخدمات', 'خدمات', 'جروب', 'group', 'co', 'company', 'for', 'محدوده', 'ذمم', 'شذمم', 'مؤسسه', 'موسسه', 'موءسسه']);
+const lkTok = s => dvTok(s).map(w => w.replace(/^ال(?=.{3})/, '')).filter(w => !LKW.has(w) && w.length > 1);
+const _lkM = new Map();
+function lkPre(n) { let o = _lkM.get(n); if (o) return o; const k = dvKey(n), t = lkTok(n), bag = {}; for (const h of k) bag[h] = (bag[h] || 0) + 1; o = { k, t, s: new Set(t), c: t.slice().sort().join(''), bag }; if (_lkM.size > 6000) _lkM.clear(); _lkM.set(n, o); return o; }
+function lkScore(a, b) {   // 1 = نفس الاسم باختلاف كتابة أو ترتيب، والأقل = احتمال
+  const A1 = lkPre(a), B1 = lkPre(b); if (!A1.k || !B1.k) return 0; if (A1.k === B1.k) return 1; if (A1.c && A1.c === B1.c) return 0.95;
+  let n = 0, big = 0; if (A1.t.length && B1.t.length) A1.t.forEach(w => { if (B1.s.has(w)) { n++; big += w.length; } });
+  let r = n ? (n === Math.min(A1.t.length, B1.t.length) && big >= 4 ? 0.82 : n / Math.max(A1.t.length, B1.t.length)) : 0;
+  const mx = Math.max(A1.k.length, B1.k.length); if (Math.abs(A1.k.length - B1.k.length) <= 0.2 * mx) { let m = 0; for (const h in A1.bag) m += Math.min(A1.bag[h], B1.bag[h] || 0); if (m / mx > Math.max(r, 0.7)) r = Math.max(r, 1 - lev(A1.k, B1.k) / mx); }
+  return r;
+}
+const lkNames = c => [c.name, ...String(c.aliases || '').split('|').filter(Boolean)];
+let _lkC = {}, _lkCk = '';
+function lkCand(co) {
+  const cl = activeClients(), k = cl.length + '|' + cl.reduce((m, c) => (c.updatedAt || '') > m ? c.updatedAt : m, ''); if (_lkCk !== k) { _lkC = {}; _lkCk = k; }
+  const id = co.id + '|' + co.name; if (!_lkC[id]) _lkC[id] = cl.map(c => [c.id, Math.max(...lkNames(c).map(n => lkScore(co.name, n)))]).filter(x => x[1] >= 0.62).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const no = new Set(txX(co.id).no || []); return _lkC[id].filter(x => D.clients[x[0]] && !no.has(x[0]));
+}
+let _lkA = null, _lkAk = null;
+function lnkAll() {
+  const X = txAll(); if (_lkA && _lkAk === X) return _lkA; const R = X.rows.filter(r => r.co), by = {}, o = { sure: [], may: [], none: [], names: [], dup: [], ok: [] };
+  R.forEach(r => { if (r.c) (by[r.c] = by[r.c] || []).push(r); });
+  R.forEach(r => {
+    if (r.c) { const c = D.clients[r.c]; o.ok.push(r); if (by[r.c].length === 1 && !r.x.nmok && String(c.name).trim() !== String(r.co.name).trim()) o.names.push(r); return; }
+    if (r.x.nolnk) return; const L = lkCand(r.co), top = L.filter(x => x[1] === 1);
+    if (top.length === 1 && !by[top[0][0]]) o.sure.push([r, top[0][0]]); else if (L.length) o.may.push([r, L.slice(0, 3)]); else o.none.push(r);
+  });
+  const sc = {}; o.sure.forEach(x => { sc[x[1]] = (sc[x[1]] || 0) + 1; }); o.sure = o.sure.filter(x => sc[x[1]] === 1 || (o.may.push([x[0], [[x[1], 1]]]), false));
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j], ta = dig(a.co.tax), tb = dig(b.co.tax); if (ta && tb && ta !== tb) continue; if ((a.x.nod || []).includes(b.k) || (b.x.nod || []).includes(a.k)) continue; if ((ta && ta === tb) || lkScore(a.nm, b.nm) >= 0.9) o.dup.push([a, b]); }
+  _lkAk = X; return (_lkA = o);
+}
+/* تجميع التعديلات وحفظها مرة واحدة */
+const lkBag = () => ({ crm: [], hr: {}, cl: new Set() });
+function lkFlush(B) { crmPutMany(B.crm); const E = Object.entries(B.hr); for (let i = 0; i < E.length; i += 50) hrPut(Object.fromEntries(E.slice(i, i + 50))); B.cl.forEach(c => { c.updatedAt = nowIso(); queue('saveClient', { client: c }); }); changed(); }
+const lkHr = (B, k, set) => { const key = txRecKey(k); B.hr[key] = { ...(B.hr[key] || txX(k)), ...set, k, up: nowIso(), by: ME.id }; };
+function lkRename(B, c, name) { name = String(name || '').trim(); if (!name || c.name === name) return; c.aliases = String(c.aliases || '').split('|').concat([c.name]).filter((x, i, a) => x && x !== name && a.indexOf(x) === i).join('|'); c.name = name; B.cl.add(c); }
+/* name: 'a' اسم اليومية يفضل · 't' اسم الضرائب يفضل · '' ربط من غير تغيير أسماء */
+function lnkDo(B, coId, cid, name) {
+  const co = CRM.c[coId], c = D.clients[resCid(cid)]; if (!co || !c) return; const p = CRM.p[co.pid] || {}, old = co.name, nm = name === 't' ? co.name : c.name;
+  lkHr(B, coId, { acc: c.id, nolnk: 0, nmok: name ? 0 : 1 });
+  if (name === 't') lkRename(B, c, nm); else if (name === 'a' && co.name !== nm) B.crm.push(['c', coId, { name: nm }]);
+  const ph = normPhone(p.phone), cp = normPhone(c.phone); if (ph && !cp && phoneOk(p.phone) && !activeClients().some(x => x.id !== c.id && normPhone(x.phone) === ph)) { c.phone = ph; B.cl.add(c); }
+  const own = CRM.p['A-' + c.id], ex = own && !yes(own.deleted) ? own : cp && crmPByPhone(c.phone), solo = crmCos(co.pid).length === 1, pset = {};
+  if (ex && ex.id !== co.pid) {   // نفس العميل متسجّل مرتين في القاعدة: الشركة تتنقل لتسجيله الأصلي
+    B.crm.push(['c', coId, { ...(name === 'a' ? { name: nm } : {}), pid: ex.id }]); const set = {}; ['phone', 'wa'].forEach(f => { if (!ex[f] && p[f]) set[f] = p[f]; }); if (yes(p.poa) && !yes(ex.poa)) set.poa = '1'; if (yes(p.poaCap) && !yes(ex.poaCap)) set.poaCap = '1'; if (p.note && p.note !== ex.note) set.note = [ex.note, p.note].filter(Boolean).join(' | ');
+    if (name && crmCos(ex.id).every(z => z.id === 'AC-' + c.id)) set.name = nm; if (Object.keys(set).length) B.crm.push(['p', ex.id, set]); if (solo && p.id) B.crm.push(['p', p.id, { deleted: '1' }]);
+    const ac = CRM.c['AC-' + c.id]; if (ac && ac.id !== coId && !yes(ac.deleted) && !dig(ac.tax) && !yes(ac.vat) && !yes(ac.wages) && !yes(ac.einv)) B.crm.push(['c', ac.id, { deleted: '1' }]);
+  } else if (p.id) { if (!ph && cp) pset.phone = c.phone; if (name && solo && p.name !== nm) pset.name = nm; if (Object.keys(pset).length) B.crm.push(['p', p.id, pset]); }
+  return `ربط «${old}» بعميل اليومية «${c.name}»`;
+}
+const lkOne = (coId, cid, name) => { const B = lkBag(), t = lnkDo(B, coId, cid, name); lkFlush(B); if (t) crmLogAdd((CRM.c[coId] || {}).pid, t); toast(name ? 'اتربط والاسم اتوحّد' : 'اتربط'); tmStay(); };
+/* دمج شركتين مكررتين في الضرائب */
+async function lnkMerge(kid, did, name) {
+  const k = CRM.c[kid], d = CRM.c[did]; if (!k || !d || kid === did) return; const B = lkBag(), set = {}, kx = txX(kid), dx = txX(did), xs = {};
+  if (canSec()) { try { const a = await crmSecrets(kid, true), b = await crmSecrets(did, true), s = {}; ['pUser', 'pPass', 'eEmail', 'ePass', 'tokNo', 'tokSer'].forEach(f => { if (!a[f] && b[f]) s[f] = b[f]; }); if (Object.keys(s).length) { await crmPost({ action: 'saveSecret', uid: ME.id, code: ME.code, id: kid, set: s }); delete CRM_ST.sec[kid]; } } catch (e) { if (!(await ask('ما قدرتش أنقل بيانات الدخول: ' + esc(e.message) + '<br>أكمّل الدمج من غيرها؟', 'دمج من غيرها'))) return; } }
+  Object.keys(d).forEach(f => { if (!['id', 'pid', 'deleted', 'by', 'updatedAt', 'name'].includes(f) && String(d[f] || '') && !String(k[f] || '')) set[f] = d[f]; }); if (name && name !== k.name) set.name = name;
+  Object.keys(dx).forEach(f => { if (!['k', 'up', 'by', 'no', 'nod', 'nmok', 'nolnk'].includes(f) && dx[f] && !(Array.isArray(kx[f]) ? kx[f].length : kx[f])) xs[f] = dx[f]; }); if (kx.pl) delete xs.noinc;
+  const ok = set.tax || k.tax || kid, pre = [d.tax, did, k.tax, kid].filter(Boolean); Object.values(CRM.f).forEach(f => { const i = String(f.id).indexOf('|'), h = String(f.id).slice(0, i); if (i < 0 || h === 'CAL' || !pre.includes(h) || h === ok) return; const nid = ok + String(f.id).slice(i); if (f.st === 'done' && (CRM.f[nid] || {}).st !== 'done') B.crm.push(['f', nid, { cid: kid, tax: set.tax || k.tax || '', kind: f.kind, period: f.period, due: f.due, st: 'done', who: f.who || '', doneBy: f.doneBy || '', doneAt: f.doneAt || '', note: f.note || '' }]); });
+  const la = lnkOf(d); if (la && !lnkOf(k)) xs.acc = la; if (Object.keys(set).length) B.crm.push(['c', kid, set]); B.crm.push(['c', did, { deleted: '1' }]); if (Object.keys(xs).length) lkHr(B, kid, xs);
+  const moved = d.pid !== k.pid && crmCos(d.pid).length === 1; lkFlush(B); if (moved) crmMergePersons(k.pid, d.pid); crmLogAdd(k.pid, `دمج الشركة المكررة «${d.name}» في «${set.name || k.name}»`); toast('اتدمجوا'); tmStay();
+}
+function lnkView() {
+  const o = lnkAll(), dj = DV.pairs.a ? DV.pairs.a.length : -1, q = nkey(LK.q), hit = r => !q || nkey(r.nm).includes(q) || String(r.co.tax).includes(LK.q) || (r.c && nkey(clientName(r.c)).includes(q));
+  const T = [['sure', '⚡ نفس الاسم', o.sure.length], ['may', '🤔 محتمل نفس العميل', o.may.length], ['names', '✏️ مربوط باسمين', o.names.length], ['dup', '👥 مكرر في الضرائب', o.dup.length], ['none', '❓ مالوش مقابل', o.none.length], ['ok', '✅ مربوط', o.ok.length]], f = T.some(x => x[0] === LK.f) ? LK.f : (T.find(x => x[2]) || T[0])[0];
+  const ci = id => { const c = D.clients[id], n = (calc().cli[id] || {}); return `${c.phone ? esc(c.phone) : 'بدون رقم'}${n.bal ? ' · رصيده ' + fmt(n.bal) : ''}`; }, used = id => o.ok.filter(r => r.c === id).map(r => r.nm);
+  const co = r => `<div><span class="badge">الضرائب</span> <b>${esc(r.nm)}</b> <span class="small muted num">${esc(r.co.tax || 'بدون رقم ضريبي')}${txPhone(r.co) ? ' · ' + esc(txPhone(r.co)) : ''}</span></div>`;
+  const nmB = (r, id) => String(D.clients[id].name).trim() === String(r.nm).trim() ? `<button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="a">🔗 نفس العميل</button>` : `<button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="t">🔗 خلّي الاسم «${esc(r.nm)}»</button><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="a">🔗 خلّي الاسم «${esc(D.clients[id].name)}»</button><button class="btn sm" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(id)}" data-n="">ربط وسيب الاسمين</button>`;
+  const cr = (r, id) => `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ddd)"><div><span class="badge warn">اليومية</span> <b>${esc(clientName(id))}</b> <span class="small muted num">${ci(id)}</span>${used(id).length ? ` <span class="small neg">مربوط بـ ${used(id).slice(0, 2).map(esc).join('، ')}</span>` : ''}</div><div class="row wrap" style="gap:6px;margin-top:6px">${nmB(r, id)}<button class="btn sm ghost" data-act="lk-no" data-k="${esc(r.k)}" data-c="${esc(id)}">مش هو</button></div></div>`;
+  const man = r => `<button class="btn sm" data-act="lk-man" data-k="${esc(r.k)}">🔍 اختار من اليومية</button><button class="btn sm ghost" data-act="lk-skip" data-k="${esc(r.k)}">مش موجود في اليومية</button>`, box = h => `<div class="card pad" style="margin-top:8px">${h}</div>`;
+  let L = [], head = '';
+  if (f === 'sure') { L = o.sure.filter(x => hit(x[0])).map(([r, id]) => box(co(r) + cr(r, id))); head = o.sure.length ? `<div class="note info"><div class="grow">دول نفس الاسم في الناحيتين (ممكن باختلاف همزة أو ترتيب). تقدر تربطهم مرة واحدة.</div><button class="btn sm pri" data-act="lk-all">🔗 ربط الكل (${o.sure.length})</button></div>` : ''; }
+  else if (f === 'may') L = o.may.filter(x => hit(x[0])).map(([r, C]) => box(co(r) + C.map(x => cr(r, x[0])).join('') + `<div class="row wrap" style="gap:6px;margin-top:8px">${man(r)}</div>`));
+  else if (f === 'none') L = o.none.filter(hit).map(r => box(`<div class="row wrap" style="gap:6px;align-items:center"><div class="grow">${co(r)}</div>${man(r)}</div>`));
+  else if (f === 'names') { L = o.names.filter(hit).map(r => box(co(r) + `<div style="margin-top:6px"><span class="badge warn">اليومية</span> <b>${esc(clientName(r.c))}</b> <span class="small muted num">${ci(r.c)}</span></div><div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="t">خلّي الاسم «${esc(r.nm)}»</button><button class="btn sm pri" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="a">خلّي الاسم «${esc(clientName(r.c))}»</button><button class="btn sm" data-act="lk-do" data-k="${esc(r.k)}" data-c="${esc(r.c)}" data-n="">سيب الاسمين</button><button class="btn sm ghost" data-act="lk-man" data-k="${esc(r.k)}">الربط غلط</button></div>`)); head = o.names.length ? '<p class="small muted" style="margin:6px 2px">دول مربوطين فعلًا (بالتليفون أو يدوي) بس الاسم مختلف. الاسم القديم بيتحفظ في «أسماء أخرى» فالبحث بيه يفضل شغال.</p>' : ''; }
+  else if (f === 'dup') L = o.dup.filter(x => hit(x[0]) || hit(x[1])).map(([a, b]) => box(co(a) + `<div style="margin-top:6px">${co(b)}</div><div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="lk-mg" data-a="${esc(a.k)}" data-b="${esc(b.k)}" data-n="a">دمج باسم «${esc(a.nm)}»</button>${a.nm === b.nm ? '' : `<button class="btn sm pri" data-act="lk-mg" data-a="${esc(a.k)}" data-b="${esc(b.k)}" data-n="b">دمج باسم «${esc(b.nm)}»</button>`}<button class="btn sm ghost" data-act="lk-nod" data-a="${esc(a.k)}" data-b="${esc(b.k)}">شركتين مختلفين</button></div>`));
+  else L = o.ok.filter(hit).map(r => `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow"><b>${esc(r.nm)}</b> <span class="small muted num">${esc(r.co.tax || '')}</span><div class="small">🔗 <a href="#client/${esc(r.c)}">${esc(clientName(r.c))}</a> <span class="muted">${r.x.acc ? 'ربط يدوي' : 'بالتليفون'}</span></div></div><button class="btn sm ghost" data-act="lk-man" data-k="${esc(r.k)}">تغيير</button>${r.x.acc ? `<button class="btn sm ghost" data-act="lk-un" data-k="${esc(r.k)}">فك الربط</button>` : ''}</div>`);
+  const tot = o.ok.length + o.sure.length + o.may.length + o.none.length;
+  return `<div class="card sumrow"><div><small>شركات الضرائب</small><b>${tot}</b></div><div><small>مربوطة</small><b class="pos">${o.ok.length}</b></div><div><small>محتاجة ربط</small><b class="${o.sure.length + o.may.length ? 'neg' : ''}">${o.sure.length + o.may.length + o.none.length}</b></div><div><small>مكررين</small><b>${o.dup.length}</b></div></div>
+    ${dj ? `<div class="note warn" style="margin-top:8px"><div class="grow">${dj > 0 ? `فيه <b>${dj}</b> حالة تشابه جوه عملاء اليومية نفسها. يفضّل تخلّصها الأول.` : 'ابدأ بمراجعة المكررين جوه عملاء اليومية نفسها، وبعدها اربط هنا.'}</div><a class="btn sm" href="#dups">مراجعة التكرار</a></div>` : ''}
+    <div class="chips scroll" style="margin:10px 0">${T.map(([k, l, n]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="lk-f" data-v="${k}">${l} (${n})</button>`).join('')}</div>${head}
+    ${L.length ? (f === 'ok' ? `<div class="card">${L.slice(0, LK.lim).join('')}</div>` : L.slice(0, LK.lim).join('')) : '<div class="card pad empty">مفيش حاجة هنا ✅</div>'}${L.length > LK.lim ? `<div class="totbar"><button class="btn sm" data-act="lk-more">عرض المزيد (${L.length - LK.lim})</button></div>` : ''}`;
+}
+function lkManual(k) {
+  const r = txRow1(k); if (!r) return; const m = modal(`<h3>🔗 ربط «${esc(r.nm)}» بعميل في اليومية</h3><div class="search">${icon('search', 18)}<input id="lm-q" class="inp" style="width:100%" placeholder="ابحث باسم العميل أو تليفونه" autocomplete="off"></div><div id="lm-l" class="card" style="margin-top:8px;max-height:46vh;overflow:auto"></div><div class="acts"><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const L = m.querySelector('#lm-l'), pt = v => { const C = v ? clientSearch(v, 15) : lkCand(r.co).map(x => D.clients[x[0]]); L.innerHTML = C.map(c => `<div class="lrow" data-lm="${esc(c.id)}"><b class="grow">${esc(c.name)}</b><span class="small muted num">${esc(c.phone || '')}</span></div>`).join('') || '<div class="empty">اكتب اسم العميل</div>'; };
+  pt(''); m.querySelector('#lm-q').oninput = e => pt(e.target.value.trim());
+  L.onclick = e => { const x = e.target.closest('[data-lm]'); if (!x) return; const c = D.clients[x.dataset.lm]; if (!c) return; if (c.name.trim() === r.nm.trim()) { closeModal(); return lkOne(k, c.id, 'a'); }
+    m.querySelector('.search').remove(); L.innerHTML = `<div class="pad" style="padding:12px"><b>الاسم اللي يفضل في الناحيتين؟</b><div style="display:grid;gap:8px;margin-top:10px"><button class="btn pri" data-ln="t">${esc(r.nm)} <small>(الضرائب)</small></button><button class="btn pri" data-ln="a">${esc(c.name)} <small>(اليومية)</small></button><button class="btn" data-ln="">ربط وسيب الاسمين</button></div></div>`; L.onclick = e2 => { const b = e2.target.closest('[data-ln]'); if (!b) return; closeModal(); lkOne(k, c.id, b.dataset.ln); }; };
+}
+document.addEventListener('input', e => { if (e.target.id !== 'lk-q') return; LK.q = e.target.value; clearTimeout(window._lkT); window._lkT = setTimeout(() => { const b = $('#lk-body'); if (b) b.innerHTML = lnkView(); }, 200); });
+Object.assign(ACT, {
+  'lk-f': el => { LK.f = el.dataset.v; LK.lim = 60; render(); }, 'lk-more': () => { LK.lim += 100; tmStay(); }, 'lk-man': el => lkManual(el.dataset.k),
+  'lk-do': el => lkOne(el.dataset.k, el.dataset.c, el.dataset.n), 'lk-no': el => { txPut(el.dataset.k, { no: [...(txX(el.dataset.k).no || []), el.dataset.c] }); tmStay(); },
+  'lk-skip': el => { txPut(el.dataset.k, { nolnk: 1 }); tmStay(); }, 'lk-un': async el => { if (await ask('فك الربط بين الشركة وعميل اليومية؟ الأسماء هتفضل زي ما هي.', 'فك الربط')) { txPut(el.dataset.k, { acc: '', nmok: 0 }); tmStay(); } },
+  'lk-nod': el => { txPut(el.dataset.a, { nod: [...(txX(el.dataset.a).nod || []), el.dataset.b] }); tmStay(); },
+  'lk-mg': async el => { const a = txRow1(el.dataset.a), b = txRow1(el.dataset.b); if (!a || !b) return; const sc = r => (dig(r.co.tax) ? 100 : 0) + (r.c ? 10 : 0) + Object.values(r.co).filter(v => String(v || '')).length / 10, [k, d] = sc(b) > sc(a) ? [b, a] : [a, b], nm = el.dataset.n === 'b' ? b.nm : a.nm; if (!(await ask(`هتتدمج الشركتين في تسجيل واحد باسم <b>«${esc(nm)}»</b>، وبيانات الاتنين وإقراراتهم بتتجمع. أكمّل؟`, 'دمج'))) return; lnkMerge(k.k, d.k, nm); },
+  'lk-all': () => {
+    const L = lnkAll().sure, df = L.filter(([r, id]) => clientName(id).trim() !== r.nm.trim()), m = modal(`<h3>🔗 ربط ${L.length} شركة</h3>${df.length ? `<p>منهم <b>${df.length}</b> الاسم مكتوب بشكل مختلف شوية. أنهي كتابة تفضل؟</p><div class="card" style="max-height:30vh;overflow:auto">${df.slice(0, 60).map(([r, id]) => `<div class="lrow small" style="cursor:default"><span class="grow">${esc(r.nm)}</span><span class="grow muted">${esc(clientName(id))}</span></div>`).join('')}</div><div class="small muted" style="margin-top:4px">يمين: الضرائب · شمال: اليومية</div>` : ''}<div class="acts"><button class="btn pri" data-la="t">${df.length ? 'اسم الضرائب' : 'ربط الكل'}</button>${df.length ? '<button class="btn pri" data-la="a">اسم اليومية</button>' : ''}<button class="btn" data-act="mclose">إلغاء</button></div>`);
+    m.addEventListener('click', e => { const b = e.target.closest('[data-la]'); if (!b) return; const B = lkBag(); L.forEach(([r, id]) => lnkDo(B, r.k, id, b.dataset.la)); closeModal(); lkFlush(B); toast(`اتربط ${L.length} شركة`); render(); });
+  }
 });
 </script>
 </body>
