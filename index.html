@@ -2102,7 +2102,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-093000';
+const BUILD = '20270101-103000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -4873,7 +4873,7 @@ function taxSection() {
       ${L.map(({ t, c, done }) => `<tr style="${done ? 'opacity:.55' : ''}"><td><a href="#client/${c.id}"><b>${esc(c.name)}</b></a>${t.description ? `<div class="small muted">${esc(t.description)}</div>` : ''}</td>
         <td class="num">${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '—'}</td>
         <td class="n"><b>${fmt(+t.amount || 0)}</b></td><td><span class="stk">${esc(t.category || 'أخرى')}</span></td><td class="num">${esc(dA(t.date))}</td>
-        <td class="no-print" style="white-space:nowrap"><button class="btn sm ${done ? '' : 'pri'}" data-act="tax-done" data-id="${t.id}">${done ? 'إعادة فتح' : '✔ تمت المتابعة'}</button></td></tr>`).join('')}</tbody></table></div>`
+        <td class="no-print" style="white-space:nowrap">${done ? '' : `<button class="btn sm" data-act="tx-msg" data-c="${esc(c.id)}">💬 رسالة</button> `}<button class="btn sm ${done ? '' : 'pri'}" data-act="tax-done" data-id="${t.id}">${done ? 'إعادة فتح' : '✔ تمت المتابعة'}</button></td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card pad empty" style="margin-top:10px">لا توجد مطالبات ضرائب. سجّل مطالبة من «حركة جديدة ← مطالبة ← مطالبة ضرائب».</div>`}`;
 }
 function printTaxc() {
@@ -8081,7 +8081,7 @@ async function checkVersion(daily) {
     const tr = LS.get('updTry', null);
     if (tr && tr.v === v && Date.now() - tr.at < 1800000) return;
     const h = await fetchT('index.html?t=' + Date.now(), { cache: 'no-store' }, 30000);
-    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-093000'") < 0) return;   // الملف الجديد لم يصل بعد
+    if (!h.ok || (await h.text()).indexOf("const BUILD = '20270101-103000'") < 0) return;   // الملف الجديد لم يصل بعد
     _newVer = v;
     if (daily) { try { toast('⬇️ فيه نسخة جديدة، جاري التحديث…'); } catch (e) { } }
     applyUpdate();
@@ -10968,7 +10968,7 @@ const dueCls = d => !d ? 'muted' : d < today() ? 'neg' : d <= addDays(today(), 3
 function txSubRow(r) {
   return `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow" style="min-width:170px"><b>${r.co ? esc(r.nm) : `<a href="#client/${esc(r.c)}">${esc(r.nm)}</a>`}</b> <span class="badge">${planTxt(r)}${r.est ? ' ؟' : ''}</span>${r.co ? '' : ' <span class="badge warn">بدون شركة في القاعدة</span>'}
     <div class="small ${dueCls(r.due)}">${r.due ? (r.due < today() ? 'انتهى ' : 'ساري حتى ') + `<span class="num">${esc(dF(r.due))}</span>` : r.plan === 'n' ? '' : 'ميعاد التجديد مش متسجّل'}${r.last ? ` <span class="muted">· آخر سداد ${esc(dF(r.last.d))}${r.last.a ? ' (' + fmt(r.last.a) + ')' : ''}</span>` : ''}</div></div>
-    ${r.c && r.plan !== 'n' ? `<button class="btn sm pri" data-act="tx-pay" data-k="${esc(r.k)}">💳 سداد</button>` : ''}<button class="btn sm" data-act="tx-sub" data-k="${esc(r.k)}">تعديل</button></div>`;
+    ${r.c && r.plan !== 'n' ? `<button class="btn sm pri" data-act="tx-pay" data-k="${esc(r.k)}">💳 سداد</button>` : ''}${r.plan !== 'n' ? `<button class="btn sm" data-act="tx-msg" data-c="${esc(r.c)}" data-k="${esc(r.k)}">💬 رسالة</button>` : ''}<button class="btn sm" data-act="tx-sub" data-k="${esc(r.k)}">تعديل</button></div>`;
 }
 function txSubs() {
   const X = txAll(), td = today(), lim = addDays(td, 30), q = nkey(TXV.q), mine = r => isPriv() || (r.co && r.co.owner === ME.id);
@@ -10988,7 +10988,7 @@ function txCos() {
     const ob = [yes(c.simpl) && 'تسهيلات', yes(c.vat) && 'قيمة مضافة', yes(c.wages) && 'أجور', x.wht && 'خصم وإضافة', yes(c.einv) && 'فواتير إلكترونية', x.aud && '🔎 فحص'].filter(Boolean), url = c.portal === 'old' ? cfg.old || 'https://eservice.incometax.gov.eg' : cfg.neu || 'https://workspace.eta.gov.eg/';
     return `<div class="lrow" style="flex-wrap:wrap;gap:6px;cursor:default"><div class="grow" style="min-width:190px"><a href="#crm/p/${esc(c.pid)}"><b>${esc(c.name)}</b></a> <span class="small muted num">${esc(c.tax || 'بدون رقم ضريبي')}</span>
       <div class="small">${ob.map(esc).join(' · ') || '<span class="muted">الالتزامات مش متحددة</span>'}</div><div class="small muted">${[x.of && 'مأمورية ' + esc(x.of), ow && '👤 ' + esc(bareName(ow.name)), o.length ? `إقرارات مفتوحة ${o.length}${late ? ` <span class="neg">(${late} متأخرة)</span>` : ''}` : '', r.due ? `الاشتراك <span class="${dueCls(r.due)}">${esc(dF(r.due))}</span>` : '', +x.bal ? `رصيد الضرائب ${fmt(+x.bal)}` : ''].filter(Boolean).join(' · ')}</div>${x.nt ? `<div class="small">📝 ${esc(x.nt)}</div>` : ''}</div>
-      <a class="btn sm" href="${esc(/^https:\/\//.test(url) ? url : '#taxes')}" target="_blank" rel="noopener">🌐 المنظومة</a>${/^https:\/\//.test(x.wa || '') ? `<a class="btn sm" href="${esc(x.wa)}" target="_blank" rel="noopener">💬 الجروب</a>` : ''}<button class="btn sm" data-act="tx-ed" data-k="${esc(r.k)}">ملف الضرائب</button></div>`; }).join('') || '<div class="empty">لا نتائج.</div>'}</div>${L.length > 150 ? '<p class="small muted">معروض أول 150 — استخدم البحث.</p>' : ''}`;
+      <a class="btn sm" href="${esc(/^https:\/\//.test(url) ? url : '#taxes')}" target="_blank" rel="noopener">🌐 المنظومة</a>${/^https:\/\//.test(x.wa || '') ? `<a class="btn sm" href="${esc(x.wa)}" target="_blank" rel="noopener">💬 الجروب</a>` : ''}<button class="btn sm" data-act="tx-msg" data-c="${esc(r.c)}" data-k="${esc(r.k)}">💬 رسالة</button><button class="btn sm" data-act="tx-ed" data-k="${esc(r.k)}">ملف الضرائب</button></div>`; }).join('') || '<div class="empty">لا نتائج.</div>'}</div>${L.length > 150 ? '<p class="small muted">معروض أول 150 — استخدم البحث.</p>' : ''}`;
 }
 const txSearch = () => `<div class="search" style="margin:10px 0">${icon('search', 18)}<input class="inp" id="tx-q" style="width:100%" value="${esc(TXV.q)}" placeholder="بحث باسم الشركة أو الرقم الضريبي"></div>`;
 document.addEventListener('input', e => { if (e.target.id !== 'tx-q') return; TXV.q = e.target.value; clearTimeout(window._txqT); window._txqT = setTimeout(() => { const b = $('#tx-body'); if (b) b.innerHTML = CV.tab === 'sub' ? txSubs() : txCos(); }, 180); });
@@ -11083,6 +11083,41 @@ Object.assign(ACT, {
   'tx-pick': el => { hrPut({ ['hr_txp_' + el.dataset.t]: { t: el.dataset.t, c: el.dataset.c } }); toast('اتحدد'); render(); },
   'cal-now': () => { if (!crmCfg()) return toast('اربط قاعدة البيانات الأول', 'err'); const n = calPush(true); toast(CRM_ST.state !== 'ok' ? 'قاعدة البيانات لسه بتتزامن — جرّب بعد ثواني' : n ? `اتبعتت مهام ${n} — بتنزل على التقويم خلال ساعة` : 'المهام محدّثة'); }
 });
+/* ---------- رسالة للعميل بسداد الضرائب والمستحقات (واتساب نص أو PDF) ---------- */
+function txMsgLines(cid, k) {
+  const o = [], r = k && txRow1(k), subs = r ? [r] : txAll().rows.filter(x => x.c && x.c === cid);
+  if (cid) taxRows().filter(x => !x.done && x.c.id === cid).forEach(({ t }) => o.push({ g: 't', t: [t.category || 'ضرائب مستحقة', t.description].filter(Boolean).join(' — '), a: +t.amount || 0, on: 1 }));
+  subs.forEach(x => { if (x.plan === 'n' || !x.due) return; const near = x.due <= addDays(today(), 30); if (near || r) o.push({ g: 't', t: `تجديد اشتراك موقع الضرائب (${x.plan === 'm' ? 'شهري' : 'سنوي'})${x.co ? ' — ' + x.nm : ''} — ${x.due < today() ? 'انتهى' : 'ينتهي'} في ${dA(x.due)}`, a: (x.last && x.last.a) || 0, on: near && !(x.est && x.plan === 'm') ? 1 : 0 }); });
+  subs.forEach(x => { if (+x.x.bal) o.push({ g: 't', t: `رصيد مستحق لمصلحة الضرائب${x.co ? ' — ' + x.nm : ''}${x.x.balD ? ' حتى ' + dA(x.x.balD) : ''}`, a: +x.x.bal, on: 0 }); });
+  if (cid && (isPriv() || canTab('bal'))) { const b = r2(-(cliStat(cid).bal || 0)); if (b > 0.004) o.push({ g: 'o', t: 'مستحقات المكتب عن خدمات ومصروفات سابقة', a: b, on: 1 }); }
+  return o;
+}
+function txMsg(cid, k) {
+  cid = cid && D.clients[resCid(cid)] ? resCid(cid) : ''; const r = k && txRow1(k), c = cid && D.clients[cid], p = r && r.co && CRM.p[r.co.pid], nm = r && r.co ? r.nm : c ? c.name : r ? r.nm : '', ph = (p && (p.wa || p.phone)) || (c && c.phone) || '', L = txMsgLines(cid, k), last = hrGet('hr_txm_' + (cid || k));
+  const row = (x, i) => `<div class="lrow" style="gap:8px;cursor:default"><input type="checkbox" data-mi="${i}" ${x.on ? 'checked' : ''} aria-label="إضافة البند"><input class="inp grow" data-mt="${i}" value="${esc(x.t)}" placeholder="البيان"><input class="inp num" data-ma="${i}" type="number" step="0.01" inputmode="decimal" style="width:105px;flex:none" value="${x.a || ''}" placeholder="المبلغ"></div>`;
+  const m = modal(`<h3>💬 رسالة سداد الضرائب والمستحقات — ${esc(nm)}</h3>${last ? `<div class="small muted">آخر رسالة ${esc(dA(last.d))} — ${esc(hrName(last.by))}</div>` : ''}${ph ? '' : '<div class="small neg">مفيش رقم تليفون متسجّل للعميل.</div>'}
+    <div id="mg-l" class="card" style="margin-top:8px"></div><button class="btn sm" id="mg-add" style="margin-top:6px">➕ بند</button>
+    ${fld('آخر موعد للسداد', `<input id="mg-d" type="date" class="inp" value="${addDays(today(), 3)}">`)}
+    <div class="note info" style="margin-top:6px"><div class="grow">الإجمالي <b id="mg-t" class="num"></b> ج.م</div></div>
+    <div class="acts"><button class="btn pri" id="mg-w" ${ph ? '' : 'disabled'}>💬 رسالة واتساب</button><button class="btn" id="mg-p">📄 PDF</button><button class="btn" data-act="mclose">إلغاء</button></div>`);
+  const read = () => L.forEach((x, i) => { const q = s => m.querySelector(`[data-${s}="${i}"]`); if (!q('mi')) return; x.on = q('mi').checked ? 1 : 0; x.t = q('mt').value.trim(); x.a = r2(+q('ma').value || 0); });
+  const pick = () => { read(); return L.filter(x => x.on && x.t && x.a > 0); }, tot = A => r2(A.reduce((s, x) => s + x.a, 0)), paintT = () => { m.querySelector('#mg-t').textContent = fmt(tot(pick())); };
+  const paint = () => { m.querySelector('#mg-l').innerHTML = L.map(row).join('') || '<div class="empty">مفيش مطالبات أو مستحقات متسجّلة — دوس «➕ بند» واكتبها.</div>'; paintT(); };
+  paint(); m.querySelector('#mg-l').addEventListener('input', paintT); m.querySelector('#mg-add').onclick = () => { read(); L.push({ g: 't', t: '', a: 0, on: 1 }); paint(); };
+  const G = [['t', 'الضرائب والرسوم'], ['o', 'مستحقات المكتب']], ok = () => { const A = pick(); if (L.some(x => x.on && x.t && !(x.a > 0))) { toast('فيه بند متعلّم من غير مبلغ', 'err'); return null; } if (!A.length) { toast('علّم على بند واحد على الأقل', 'err'); return null; } return A; };
+  const mark = () => hrPut({ ['hr_txm_' + (cid || k)]: { d: today(), by: ME.id } });
+  m.querySelector('#mg-w').onclick = () => {
+    const A = ok(); if (!A) return; const d = m.querySelector('#mg-d').value, one = A.length === 1;
+    const txt = ['السادة / ' + nm, 'تحية طيبة وبعد،', '', 'نود إحاطة سيادتكم بالمبالغ المطلوب سدادها:', ...G.flatMap(([g, h]) => { const B = A.filter(x => x.g === g); return B.length ? ['', `*${h}*`, ...B.map(x => `• ${x.t}: ${fmt(x.a)} ج.م`)] : []; }), ...(one ? [] : ['', `*الإجمالي: ${fmt(tot(A))} ج.م*`]), '', ...(d ? [`برجاء السداد في موعد أقصاه ${dA(d)}${A.some(x => x.g === 't') ? ' حتى نتمكن من السداد في الميعاد وتجنب غرامات التأخير' : ''}.`] : []), 'شاكرين حسن تعاونكم.', '', 'مكتب محمود سالم للمحاسبة والمراجعة وتأسيس الشركات'].join('\n');
+    window.open('https://wa.me/' + waNumber(ph) + '?text=' + encodeURIComponent(txt), '_blank'); mark(); closeModal(); toast('افتح الواتساب ودوس إرسال'); render();
+  };
+  m.querySelector('#mg-p').onclick = () => {
+    const A = ok(); if (!A) return; const d = m.querySelector('#mg-d').value; mark(); closeModal(); render();
+    sendPdf(ph, { title: 'إخطار بسداد الضرائب والمستحقات', file: `اخطار سداد - ${nm} - ${today()}`, info: [['العميل', `<b>${esc(nm)}</b>`], ...(r && r.co && r.co.tax ? [['الرقم الضريبي', `<span class="num">${esc(r.co.tax)}</span>`]] : []), ...(d ? [['آخر موعد للسداد', `<span class="num">${esc(dLong(d))}</span>`]] : [])],
+      body: `${G.map(([g, h]) => { const B = A.filter(x => x.g === g); return B.length ? `<table class="pd-t" style="margin-bottom:10px"><thead><tr><th>${h}</th><th style="width:130px">المبلغ (ج.م)</th></tr></thead><tbody>${B.map(x => `<tr><td>${esc(x.t)}</td><td class="n">${fmt(x.a)}</td></tr>`).join('')}</tbody></table>` : ''; }).join('')}<div class="pd-sum"><div class="big neg"><span>إجمالي المطلوب سداده</span><b class="num">${fmt(tot(A))}</b></div></div>${tqLine(tot(A))}<div class="pd-note" style="margin-top:6px">برجاء التكرم بالسداد في الموعد المحدد${A.some(x => x.g === 't') ? ' تجنبًا لغرامات التأخير' : ''}. شاكرين تعاونكم.</div>${payBox()}` });
+  };
+}
+Object.assign(ACT, { 'tx-msg': el => txMsg(el.dataset.c || '', el.dataset.k || '') });
 </script>
 </body>
 </html>
