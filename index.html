@@ -163,6 +163,7 @@ h2.sec::before{content:"";width:4px;height:16px;border-radius:2px;background:var
 .chips.scroll::-webkit-scrollbar{display:none}
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
+#mr-body .badge.bad{background:rgba(200,40,40,.12);color:#b3261e}#mr-body .badge.ok,#tm-body .badge.ok{background:rgba(31,138,76,.14);color:#1f7a45}[data-theme=dark] #mr-body .badge.bad{color:#ff9b94}[data-theme=dark] #mr-body .badge.ok,[data-theme=dark] #tm-body .badge.ok{color:#7fdca4}
 .badge.mut{background:var(--line-2);color:var(--muted)}
 .tdot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .tbadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
@@ -2118,7 +2119,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-140000';
+const BUILD = '20270101-160000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -9285,10 +9286,11 @@ function vTaxes(r, el) {
   if (!canTab('taxes')) { el.innerHTML = '<div class="card pad empty">مالكيش صلاحية على الضرائب.</div>'; return; }
   if (Date.now() - CRM_ST.last > 30000) crmSync();
   if (!crmCfg()) { el.innerHTML = `<h1 class="pg">🏛️ الضرائب</h1><div class="card pad empty">الضرائب بتتبني من قاعدة بيانات العملاء — ${isFull() ? '<a href="#crm/setup">اربطها الأول</a>' : 'الإدارة لازم تربطها الأول'}.</div>`; return; }
-  const td = today(), me = !isPriv(), T = ['cos', 'sub', 'ren', 'map', ...(isFull() ? ['lnk'] : [])].includes(CV.tab) ? CV.tab : 'm';
-  const tabs = [['m', '📋 مخطط الشهر'], ['map', '🗂️ التخطيط'], ...(isFull() ? [['lnk', `🔗 ربط العملاء${(n => n ? ` (${n})` : '')(T === 'lnk' ? (o => o.sure.length + o.may.length + o.names.length + o.dup.length)(lnkAll()) : 0)}`]] : []), ['cos', 'ملفات الشركات'], ['sub', 'اشتراكات الموقع'], ['ren', 'التجديدات']];
+  const td = today(), me = !isPriv(), T = ['mir', 'cos', 'sub', 'ren', 'map', ...(isFull() ? ['lnk'] : [])].includes(CV.tab) ? CV.tab : 'm';
+  const tabs = [['m', '📋 مخطط الشهر'], ['mir', '🪞 الموقف'], ['map', '🗂️ التخطيط'], ...(isFull() ? [['lnk', `🔗 ربط العملاء${(n => n ? ` (${n})` : '')(T === 'lnk' ? (o => o.sure.length + o.may.length + o.names.length + o.dup.length)(lnkAll()) : 0)}`]] : []), ['cos', 'ملفات الشركات'], ['sub', 'اشتراكات الموقع'], ['ren', 'التجديدات']];
   let body = '';
   if (T === 'm') body = txSearch('tm-q', TM.q) + `<div id="tm-body">${txPlanView()}</div>`;
+  else if (T === 'mir') body = txSearch('mr-q', MRV.q) + `<div id="mr-body">${mirView()}</div>`;
   else if (T === 'map') body = `<div class="row wrap no-print" style="gap:6px;margin-bottom:4px">${isFull() ? `<button class="btn sm pri" data-act="ob-imp">📥 استيراد شيت</button><button class="btn sm" data-act="ob-sheet">📊 Excel</button>` : ''}<button class="btn sm" data-act="ob-pdf">🖨️ PDF</button><span class="sp"></span>${isFull() ? '<button class="btn sm ghost" data-act="tx-imp">سحب من المنصة القديمة</button>' : ''}</div>` + txSearch() + `<div id="tx-body">${txMap()}</div>`;
   else if (T === 'lnk') body = txSearch('lk-q', LK.q) + `<div id="lk-body">${lnkView()}</div>`;
   else if (T !== 'ren') body = txSearch() + `<div id="tx-body">${T === 'sub' ? txSubs() : txCos()}</div>`;
@@ -11156,7 +11158,7 @@ function txMonth(s) {
   const G = {}, out = [];
   crmCos().forEach(c => txDueIn(c, s).forEach(x => {
     const g = G[x.kind + x.period] || (G[x.kind + x.period] = txg(x.kind, x.period)), id = `${c.tax || c.id}|${x.kind}|${x.period}`, f = CRM.f[id] || (c.tax && CRM.f[`${c.id}|${x.kind}|${x.period}`]) || {}, w = f.who || g.w || c.owner || '', u = w && userById(w);
-    out.push({ ...x, id, c, st: f.st === 'done' ? 'done' : 'open', who: u ? u.id : '', whoN: u ? bareName(u.name) : '', doneAt: f.doneAt || '', doneBy: f.doneBy || '', note: f.note || '', z: TXZ.has(x.kind) ? (g.z || {})[c.id] || (yes(c.einv) ? '' : 'z') : '-' });
+    out.push({ ...x, id, c, st: f.st === 'done' ? 'done' : 'open', who: u ? u.id : '', whoN: u ? bareName(u.name) : '', doneAt: f.doneAt || '', doneBy: f.doneBy || '', note: f.note || '', z: TXZ.has(x.kind) ? (g.z || {})[c.id] || (yes(c.einv) ? mirZ(c, x.period) : 'z') : '-' });
   }));
   return (_tmC[s] = out.sort((a, b) => TXO.indexOf(a.kind) - TXO.indexOf(b.kind) || a.period.localeCompare(b.period) || String(a.c.name).localeCompare(String(b.c.name), 'ar')));
 }
@@ -11180,8 +11182,8 @@ function txPlanView() {
     ${Object.entries(g).map(([k, a]) => { const [kind, per] = k.split('|'), A = all.filter(f => f.kind === kind && f.period === per), d = A.filter(f => f.st === 'done').length, op = TM.op[k] !== undefined ? TM.op[k] : d < A.length, late = d < A.length && A[0].due < td, gw = txg(kind, per).w || '';
       return `<div class="card" style="margin-top:12px"><div class="pad" style="padding:12px 14px"><div class="row wrap" style="gap:8px;align-items:center"><button class="btn sm ghost" data-act="tm-op" data-k="${k}" data-v="${op ? 0 : 1}" aria-label="فتح أو قفل القسم">${op ? '▾' : '◂'}</button><div class="grow" style="min-width:170px"><b>${TXK[kind]}</b> <span class="small muted">عن ${esc(perLabel(per))}</span><div class="small ${late ? 'neg' : 'muted'}">آخر ميعاد ${esc(dF(A[0].due))}${kind === 'inc' && A.some(f => f.due !== A[0].due) ? ' (أفراد 31 مارس · شركات 30 أبريل)' : ''}</div></div><b class="num ${d === A.length ? 'pos' : ''}">${d} / ${A.length}</b></div>
         <div style="height:6px;border-radius:4px;background:var(--line,#e5e7ef);margin:8px 0;overflow:hidden"><div style="height:100%;width:${Math.round(d / A.length * 100)}%;background:#1f8a4c"></div></div>
-        <div class="row wrap no-print" style="gap:6px">${isPriv() ? `<select class="inp" data-tmw="${k}" aria-label="القائم على القسم" style="width:auto;min-width:150px"><option value="">👤 مسؤول كل شركة</option>${us.map(u => `<option value="${u.id}" ${gw === u.id ? 'selected' : ''}>👤 ${esc(bareName(u.name))}</option>`).join('')}</select>` : ''}<span class="sp"></span>${d < A.length ? `<button class="btn sm pri" data-act="tm-all" data-k="${k}">✅ تم تسليم الكل</button>` : isPriv() ? `<button class="btn sm" data-act="tm-un" data-k="${k}">إعادة فتح</button>` : ''}</div></div>
-        ${op ? a.map(f => `<div class="lrow" style="gap:10px;cursor:default"><button class="ap-ck${f.st === 'done' ? ' on' : ''}" data-act="tm-t" data-id="${esc(f.id)}" aria-label="تم تقديم إقرار ${esc(f.c.name)}">${f.st === 'done' ? '✓' : ''}</button><div class="grow" style="min-width:0"><b>${esc(f.c.name)}</b> <span class="small muted num">${esc(f.c.tax || '')}</span><div class="small muted">${[f.whoN && '👤 ' + esc(f.whoN), f.st === 'done' ? 'اتقدم ' + esc(dF(String(f.doneAt).slice(0, 10))) + (f.doneBy ? ' — ' + esc(f.doneBy) : '') : '', f.note && '📝 ' + esc(f.note)].filter(Boolean).join(' · ')}</div></div>${f.z === '-' ? '' : `<button class="btn sm ${f.z === '' ? '' : 'ghost'}" data-act="tm-z" data-id="${esc(f.id)}" title="دوس للتبديل بين صفري وأعمال">${f.z === '' ? '🧾 ' : ''}${zTxt(f.z)}</button>`}</div>`).join('') : ''}</div>`; }).join('') || `<div class="card pad empty" style="margin-top:12px">${all.length ? 'لا نتائج بالفلتر ده.' : 'مفيش إقرارات مخططة هنا. حدّد التزامات الشركات من «التخطيط».'}</div>`}
+        <div class="row wrap no-print" style="gap:6px">${isPriv() ? `<select class="inp" data-tmw="${k}" aria-label="القائم على القسم" style="width:auto;min-width:150px"><option value="">👤 مسؤول كل شركة</option>${us.map(u => `<option value="${u.id}" ${gw === u.id ? 'selected' : ''}>👤 ${esc(bareName(u.name))}</option>`).join('')}</select>` : ''}<span class="sp"></span>${(n => n ? `<button class="btn sm" data-act="mr-zero" data-k="${k}">اللي مفيش عندهم فواتير ← صفري (${n})</button>` : '')(mirZeros(A).length)}${d < A.length ? `<button class="btn sm pri" data-act="tm-all" data-k="${k}">✅ تم تسليم الكل</button>` : isPriv() ? `<button class="btn sm" data-act="tm-un" data-k="${k}">إعادة فتح</button>` : ''}</div></div>
+        ${op ? a.map(f => `<div class="lrow" style="gap:10px;cursor:default"><button class="ap-ck${f.st === 'done' ? ' on' : ''}" data-act="tm-t" data-id="${esc(f.id)}" aria-label="تم تقديم إقرار ${esc(f.c.name)}">${f.st === 'done' ? '✓' : ''}</button><div class="grow" style="min-width:0"><b>${esc(f.c.name)}</b> <span class="small muted num">${esc(f.c.tax || '')}</span>${mirBdg(f)}<div class="small muted">${[f.whoN && '👤 ' + esc(f.whoN), f.st === 'done' ? 'اتقدم ' + esc(dF(String(f.doneAt).slice(0, 10))) + (f.doneBy ? ' — ' + esc(f.doneBy) : '') : '', f.note && '📝 ' + esc(f.note)].filter(Boolean).join(' · ')}</div></div>${f.z === '-' ? '' : `<button class="btn sm ${f.z === '' ? '' : 'ghost'}" data-act="tm-z" data-id="${esc(f.id)}" title="دوس للتبديل بين صفري وأعمال">${f.z === '' ? '🧾 ' : ''}${zTxt(f.z)}</button>`}</div>`).join('') : ''}</div>`; }).join('') || `<div class="card pad empty" style="margin-top:12px">${all.length ? 'لا نتائج بالفلتر ده.' : 'مفيش إقرارات مخططة هنا. حدّد التزامات الشركات من «التخطيط».'}</div>`}
     <p class="small muted" style="margin:12px 2px">كل شهر ليه مخطط لوحده واللي ما اتقفلش بيفضل في شهره، مش بيترحّل ولا بينزل في المهام. الشركة اللي مش مسجلة فواتير إلكترونية بتتحسب صفري لوحدها، والمسجلة بتستنى المراجعة.</p>`;
 }
 function tmClose(k) {
@@ -11324,6 +11326,49 @@ Object.assign(ACT, {
   'ob-cli': el => { const c = D.clients[el.dataset.id]; if (!c) return; const p = crmPByPhone(c.phone), pid = p ? p.id : 'A-' + c.id, id = 'AC-' + c.id; if (!p && !CRM.p[pid]) crmPut('p', pid, { name: c.name, phone: c.phone || '', wa: '', note: '', deleted: '' }); if (!CRM.c[id] || yes(CRM.c[id].deleted)) crmPut('c', id, { pid, name: c.name, deleted: '' }); obForm(id, 1); }
 });
 /* ================= ربط عملاء الضرائب بعملاء اليومية وتوحيد الأسماء ================= */
+/* ---------- 🪞 مرآة البوابة: عنده فواتير ولا لأ (بتتكتب كل ليلة من Mirror.gs) ---------- */
+const MRV = { f: '', q: '', lim: 60 }, _mirC = new Map();
+function mirOf(c) { const n = (CRM.f['MIR|' + c.id] || {}).note; if (!n) return null; let o = _mirC.get(n); if (o === undefined) { try { o = JSON.parse(n); } catch (e) { o = null; } if (_mirC.size > 3000) _mirC.clear(); _mirC.set(n, o); } return o; }
+const mirMs = per => /^\d{4}-\d{2}$/.test(per) ? [per] : /^\d{4}-Q\d$/.test(per) ? [1, 2, 3].map(i => per.slice(0, 4) + '-' + String((+per.slice(6) - 1) * 3 + i).padStart(2, '0')) : Array.from({ length: 12 }, (_, i) => per + '-' + String(i + 1).padStart(2, '0'));
+function mirSum(c, per) {   // ok = الفحص غطّى الفترة كلها بعد ما خلصت
+  const o = mirOf(c); if (!o || !o.m) return null; const ms = mirMs(per), h = ms.filter(m => o.m[m]); if (!h.length) return null; const last = ymAdd(ms[ms.length - 1], 1) + '-01';
+  return { s: h.reduce((n, m) => n + (+o.m[m].s || 0), 0), p: h.reduce((n, m) => n + (+o.m[m].p || 0), 0), ok: !o.x && h.length === ms.length && String(o.at || '').slice(0, 10) >= last, at: o.at };
+}
+const mirZ = (c, per) => { const r = mirSum(c, per); return r && r.s + r.p > 0 ? 'a' : ''; };
+const mirDot = (n, l) => `<span class="badge ${n ? 'ok' : ''}" style="white-space:nowrap">${l} ${n ? '<b class="num">' + n + '</b>' : 'مفيش'}</span>`;
+const mirBdg = f => { if (!TXZ.has(f.kind) || f.kind === 'inc') return ''; const r = mirSum(f.c, f.period); return r ? ` ${mirDot(r.s, 'بيع')} ${mirDot(r.p, 'شراء')}${f.z === 'z' && r.s + r.p ? ' <span class="badge warn">متعلّم صفري وعنده فواتير</span>' : ''}` : ''; };
+const mirZeros = L => L.filter(f => f.st === 'open' && f.z === '' && ['vat', 'vatq'].includes(f.kind)).filter(f => { const r = mirSum(f.c, f.period); return r && r.ok && !(r.s + r.p); });
+function mirRows() {
+  const cur = today().slice(0, 7), pm = ymAdd(cur, -1), by = {}, old = {}, st0 = ((crmCfg() || {}).start || '2026-11-01').slice(0, 7);
+  txMonth(cur).filter(tmMine).forEach(f => (by[f.c.id] = by[f.c.id] || []).push(f)); for (let m = pm, i = 0; i < 3 && m >= st0; i++, m = ymAdd(m, -1)) txMonth(m).filter(f => tmMine(f) && f.st === 'open').forEach(f => (old[f.c.id] = old[f.c.id] || []).push(f));
+  return crmCos().filter(c => isPriv() || by[c.id] || old[c.id]).map(c => {
+    const F = by[c.id] || [], O = old[c.id] || [], op = F.filter(f => f.st === 'open'), o = mirOf(c), a = o && o.m && o.m[pm], b = o && o.m && o.m[cur], ei = yes(c.einv), w = [];
+    const inv = op.concat(O).filter(f => ['vat', 'vatq'].includes(f.kind)).some(f => { const r = mirSum(f.c, f.period); return r && r.s + r.p > 0; });
+    if (inv) w.push('عنده فواتير والإقرار لسه'); if (F.concat(O).some(f => { const r = f.z === 'z' && f.kind !== 'inc' && mirSum(f.c, f.period); return r && r.s + r.p > 0; })) w.push('متعلّم صفري وعنده فواتير'); if (a && a.s && !yes(c.vat)) w.push('عنده فواتير بيع ومش متسجّل قيمة مضافة');
+    return { c, F, O, op, a, b, ei, w, at: o && o.at || '', e: o && o.e || '', due: op.length + O.length };
+  }).sort((x, y) => y.w.length - x.w.length || y.due - x.due || String(x.c.name).localeCompare(String(y.c.name), 'ar'));
+}
+const MRF = { '': ['الكل', () => true], due: ['⏳ عليه التزامات', r => r.due], none: ['✅ مفيش عليه حاجة', r => !r.due], warn: ['⚠️ محتاج انتباه', r => r.w.length], wage: ['👥 عليه مرتبات', r => r.op.concat(r.O).some(f => ['wq', 'wy', 'wm'].includes(f.kind))], nos: ['❔ فواتيره ما اتفحصتش', r => r.ei && !r.at] };
+const mirPick = A => { const q = nkey(MRV.q); return A.filter(MRF[MRV.f][1]).filter(r => !q || nkey(r.c.name).includes(q) || String(r.c.tax || '').includes(MRV.q)); };
+const mirCell = (r, x) => !r.ei ? '<span class="small muted">مش مسجّل فواتير</span>' : !x ? '<span class="small muted">ما اتفحصش</span>' : `${mirDot(x.s, 'بيع')} ${mirDot(x.p, 'شراء')}`;
+const mirDue = r => r.O.map(f => `<span class="badge bad">${TXK[f.kind].replace(/^\S+ /, '')} — ${esc(perLabel(f.period))} فات ميعاده ومش متعلّم «تم»</span>`).concat(r.op.map(f => `<span class="badge warn">${TXK[f.kind].replace(/^\S+ /, '')} — لحد ${esc(dF(f.due))}</span>`)).join(' ') || (r.F.length ? '<span class="badge ok">كله اتقدم ✓</span>' : '<span class="small muted">مفيش التزام الشهر ده</span>');
+function mirView() {
+  const A = mirRows(), L = mirPick(A), cur = today().slice(0, 7), pm = ymAdd(cur, -1), last = A.reduce((m, r) => r.at > m ? r.at : m, ''), er = A.filter(r => r.e).length, n = k => A.filter(MRF[k][1]).length;
+  return `<div class="card sumrow" style="margin-top:8px"><div><small>عليه التزامات</small><b class="${n('due') ? 'neg' : ''}">${n('due')}</b></div><div><small>مفيش عليه حاجة</small><b class="pos">${n('none')}</b></div><div><small>محتاج انتباه</small><b class="${n('warn') ? 'neg' : ''}">${n('warn')}</b></div><div><small>فواتيره اتفحصت</small><b>${A.filter(r => r.at).length}</b></div></div>
+    <p class="small muted" style="margin:8px 2px">${last ? `آخر فحص للفواتير: ${esc(new Date(last).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }))}.` : 'فحص الفواتير لسه ما اشتغلش. الالتزامات هنا محسوبة من تخطيط كل شركة.'}${er ? ` <span class="neg">${er} شركة أكوادها محتاجة مراجعة.</span>` : ''}</p>
+    <div class="chips scroll">${Object.entries(MRF).map(([k, v]) => `<button class="chip ${MRV.f === k ? 'on' : ''}" data-act="mr-f" data-v="${k}">${v[0]} (${n(k)})</button>`).join('')}</div>
+    <div class="row no-print" style="gap:6px;margin:8px 0"><button class="btn sm" data-act="mr-pdf">🖨️ PDF</button><button class="btn sm" data-act="mr-xl">📊 Excel</button></div>
+    <div class="card">${L.slice(0, MRV.lim).map(r => `<div class="lrow" style="display:block;cursor:default"><div class="row wrap" style="gap:6px;align-items:center"><a class="grow" style="min-width:160px" href="#crm/p/${esc(r.c.pid)}"><b>${esc(r.c.name)}</b> <span class="small muted num">${esc(r.c.tax || '')}</span></a>${r.w.map(t => `<span class="badge bad">⚠️ ${t}</span>`).join(' ')}</div>
+      <div class="row wrap small" style="gap:6px 18px;margin-top:6px"><div><span class="muted">${esc(ymAr(pm))}:</span> ${mirCell(r, r.a)}</div>${r.ei ? `<div><span class="muted">${esc(ymAr(cur))}:</span> ${mirCell(r, r.b)}</div>` : ''}</div>
+      <div class="row wrap small" style="gap:6px;margin-top:6px"><span class="muted">المطلوب:</span> ${mirDue(r)}</div>${r.e ? `<div class="small neg" style="margin-top:4px">${esc(r.e)}</div>` : ''}</div>`).join('') || '<div class="pad empty">مفيش شركات هنا.</div>'}</div>${L.length > MRV.lim ? `<button class="btn" style="margin-top:8px" data-act="mr-more">عرض الباقي (${L.length - MRV.lim})</button>` : ''}`;
+}
+const mirTable = () => { const L = mirPick(mirRows()), n = (r, x, k) => !r.ei ? 'غير مسجل' : !x ? 'لم يفحص' : +x[k] || 0; return { L, head: ['م', 'الشركة', 'الرقم الضريبي', 'فواتير بيع', 'فواتير شراء', 'المطلوب', 'متأخر', 'ملاحظات'], rows: L.map((r, i) => [i + 1, r.c.name, r.c.tax || '', n(r, r.a, 's'), n(r, r.a, 'p'), r.op.map(f => TXK[f.kind].replace(/^\S+ /, '')).join('، ') || 'لا يوجد', r.O.map(f => TXK[f.kind].replace(/^\S+ /, '') + ' ' + perLabel(f.period)).join('، '), r.w.join('، ')]) }; };
+Object.assign(ACT, {
+  'mr-f': el => { MRV.f = el.dataset.v; MRV.lim = 60; tmStay(); }, 'mr-more': () => { MRV.lim += 200; tmStay(); },
+  'mr-xl': () => { const T = mirTable(); if (!T.L.length) return toast('مفيش بيانات', 'err'); xlsxDown('موقف_الشركات_' + today(), [T.head, ...T.rows], { sheet: 'الموقف' }); },
+  'mr-pdf': () => { const T = mirTable(); if (!T.L.length) return toast('مفيش بيانات للطباعة', 'err'); printDoc({ title: 'موقف الشركات الضريبي — ' + ymAr(today().slice(0, 7)), file: 'موقف_الشركات_' + today(), land: true, info: [['الفواتير عن شهر', ymAr(ymAdd(today().slice(0, 7), -1))], ['القائمة', MRF[MRV.f][0].replace(/^[^\u0600-\u06FF]+/, '')]], cols: T.head.map((h, i) => ({ h, c: ![1, 5, 6, 7].includes(i), ...(i ? {} : { w: '30px' }) })), rows: T.rows.map(r => r.map(v => esc(String(v)))) }); },
+  'mr-zero': el => { const L = mirZeros(txMonth(tmScope()).filter(f => tmMine(f) && f.kind + '|' + f.period === el.dataset.k)); if (!L.length) return; const [k, per] = el.dataset.k.split('|'), g = txg(k, per); hrPut({ [txgKey(k, per)]: { ...g, z: { ...(g.z || {}), ...Object.fromEntries(L.map(f => [f.c.id, 'z'])) } } }); tmStay(); toast(`اتعلّم ${L.length} صفري`); }
+});
 const LK = { f: '', q: '', lim: 60 };
 let _lkP = null, _lkPk = '';
 /* الربط اليدوي محفوظ على الشركة (hr_tx_<شركة>.acc) وله الأولوية على مطابقة التليفون */
@@ -11470,6 +11515,7 @@ function lkManual(k) {
   L.onclick = e => { const x = e.target.closest('[data-lm]'); if (!x) return; const c = D.clients[x.dataset.lm]; if (!c) return; if (c.name.trim() === r.nm.trim()) { closeModal(); return lkStage(k, { c: c.id, n: 'a' }); }
     m.querySelector('.search').remove(); L.innerHTML = `<div class="pad" style="padding:12px"><b>الاسم اللي يفضل في الناحيتين؟</b><div style="display:grid;gap:8px;margin-top:10px"><button class="btn pri" data-ln="t">${esc(r.nm)} <small>(الضرائب)</small></button><button class="btn pri" data-ln="a">${esc(c.name)} <small>(اليومية)</small></button><button class="btn" data-ln="">ربط وسيب الاسمين</button></div></div>`; L.onclick = e2 => { const b = e2.target.closest('[data-ln]'); if (!b) return; closeModal(); lkStage(k, { c: c.id, n: b.dataset.ln }); }; };
 }
+document.addEventListener('input', e => { if (e.target.id !== 'mr-q') return; MRV.q = e.target.value; clearTimeout(window._mrT); window._mrT = setTimeout(() => { const b = $('#mr-body'); if (b) b.innerHTML = mirView(); }, 200); });
 document.addEventListener('input', e => { if (e.target.id !== 'lk-q') return; LK.q = e.target.value; clearTimeout(window._lkT); window._lkT = setTimeout(() => { const b = $('#lk-body'); if (b) b.innerHTML = lnkView(); }, 200); });
 Object.assign(ACT, {
   'lk-f': el => { LK.f = el.dataset.v; LK.lim = 60; render(); }, 'lk-more': () => { LK.lim += 100; tmStay(); }, 'lk-man': el => lkManual(el.dataset.k),
