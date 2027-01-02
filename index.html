@@ -804,6 +804,8 @@ html{overflow-x:hidden}
   .pd-t tbody tr:nth-child(even) td{background:#f6f8fb;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pd-t tr{page-break-inside:avoid}
   .pd-t tfoot td{font-weight:700;background:#e3e8f1;border-top:2px solid #0f2747;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.yr{break-after:avoid;page-break-after:avoid}
+  .pd-t tbody tr.yr td.yr,.tbl.stmt tbody tr.yr td.yr{background:#cfd9ea!important;color:#0f2747!important;font-weight:700;border-top:2px solid #b8975a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pd-t tr.pd-open td{background:#eef1f6;font-weight:600}
   .pd .neg{color:#b91c1c}.pd .muted{color:#666}.pd .num{direction:ltr;unicode-bidi:embed}
   .pd-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:26px;text-align:center;font-size:12px}
@@ -1149,6 +1151,8 @@ html{overscroll-behavior-y:none}
   .tbl.stmt td{border:1px solid #9aa3b2;padding:5px 6px;text-align:center;vertical-align:middle}
   .tbl.stmt td:nth-child(3){text-align:right}
   .tbl.stmt td.n{text-align:center;white-space:nowrap}
+  tr.yr{break-after:avoid;page-break-after:avoid}
+  .pd-t tbody tr.yr td.yr,.tbl.stmt tbody tr.yr td.yr{background:#cfd9ea!important;color:#0f2747!important;font-weight:700;border-top:2px solid #b8975a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .tbl.stmt tbody tr:nth-child(even) td{background:#f6f8fb;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .tbl.stmt tfoot td{font-weight:700;background:#e3e8f1!important;border-top:2px solid #0f2747;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .tbl.stmt tr{page-break-inside:avoid}
@@ -1500,6 +1504,8 @@ body{background:radial-gradient(60vmax 50vmax at 85% -5%,rgba(120,170,255,.55),t
 .sed.sjb{width:auto;padding:0 8px;font-size:12px;font-weight:700;color:var(--navy-3,#3556c0)}.sr.sold{opacity:.6;background:#8881}.cb-div{margin:8px 0;padding:10px 12px;border:2px dashed var(--navy-3,#3556c0);border-radius:10px;background:#3556c014;text-align:center;display:grid;gap:2px}.cb-div b{font-size:14px}.cb-div span{font-weight:700}.cb-div small{color:var(--muted,#666)}.cb-oldh{margin:6px 0;padding:6px 10px;font-size:12.5px;color:var(--muted,#666);text-align:center;background:#8881;border-radius:8px}
 .chip.ch-co.on{background:#e8f6ee;border-color:#2e9e5b;color:#1d7a43}
 
+.yr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:18px 0 6px;padding:9px 14px;border-radius:10px;background:#1d3557;color:#fff;font-size:13px;border-inline-start:5px solid #c9a227}
+.yr-bar:first-child{margin-top:0}.yr-bar>b{font-size:18px;letter-spacing:.5px}.yr-bar i{flex:1}.yr-bar span{opacity:.95}.yr-bar .neg{color:#ffb4ab}
 .stbar{position:fixed;z-index:60;bottom:calc(92px + env(safe-area-inset-bottom));left:72px;right:12px;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:var(--card,#fff);color:var(--ink,#0b1f3a);box-shadow:0 8px 30px rgba(10,20,50,.35);border:1px solid rgba(201,162,39,.6)}
 @media screen{body:has(#stbar) #view,body:has(#stbar) main{padding-bottom:190px}}
 .stbar b{white-space:nowrap}
@@ -2119,7 +2125,7 @@ function ranked(listName, type) {
 const cfgOk = () => !!(CFG.url && CFG.key);
 function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; paintSync(); }
 const HEAVY = { importTx: 1, saveReceipt: 1, init: 1 };
-const BUILD = '20270101-160000';
+const BUILD = '20270102-160000';
 async function apiGet(action, params = {}) {
   const u = new URL(CFG.url);
   u.searchParams.set('action', action);
@@ -3815,7 +3821,7 @@ async function docPdf(d) {
     const pd = pa.querySelector('.pd'); if (pd) pd.style.zoom = '';
     const cv = await html2canvas(host, { scale: 2, backgroundColor: '#eceff3', useCORS: true, logging: false, windowWidth: W });
     const k = cv.width / host.offsetWidth, hr = host.getBoundingClientRect();
-    const rowsB = [...host.querySelectorAll('tr,.pd-sum,.pd-note,.pd-kpis,.pd-sign,h2,.card')].map(e => Math.round((e.getBoundingClientRect().bottom - hr.top) * k)).sort((a, b) => a - b);
+    const rowsB = [...host.querySelectorAll('tr:not(.yr),.pd-sum,.pd-note,.pd-kpis,.pd-sign,h2,.card')].map(e => Math.round((e.getBoundingClientRect().bottom - hr.top) * k)).sort((a, b) => a - b);
     const PH = Math.round(cv.width * (277 / 210)), pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const wm = await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = WM_URL; });
     let y = 0, pg = 0;
@@ -5076,6 +5082,15 @@ function stMerge(rows) {
   }).filter(r => !(r.t && fee[r.t.id] && used.has(r)));
 }
 const stMgTxt = m => `رسوم ${fmt(m.g)} + أتعاب ${fmt(m.f)} = ${fmt(m.g + m.f)}`;
+/* فاصل السنوات في كشف الحساب: بيظهر لو الكشف فيه أكتر من سنة */
+const yrOf = x => String(x.t.date || '').slice(0, 4);
+function yrMap(rows) { const m = {}; rows.forEach(x => { const o = m[yrOf(x)] = m[yrOf(x)] || { n: 0, dr: 0, cr: 0, bal: 0 }; if (x.x) return; o.n++; o.dr = r2(o.dr + x.dr); o.cr = r2(o.cr + x.cr); o.bal = x.bal; }); return m; }
+/* بيحط الفاصل قبل أول حركة في كل سنة حسب ترتيب العرض. html[i] مقابل rows[i] (بالترتيب الزمني) */
+function yrSplit(rows, html, desc, bar) {
+  const m = yrMap(rows), many = Object.keys(m).length > 1, ix = rows.map((_, i) => i); if (desc) ix.reverse(); let last = null;
+  return ix.map(i => { const y = yrOf(rows[i]), b = many && y !== last ? bar(y, m[y]) : ''; last = y; return b + html[i]; }).join('');
+}
+const yrRow = (y, span, tds) => `<tr class="yr"><td class="yr" colspan="${span}"><b>سنة ${y}</b></td>${tds}</tr>`;
 function stList(rows, nInc, openBal, showBal, P, endBal, oldRows, cbp) {
   const priv = isPriv(), cj = v => `${fmt(v)} <i>ج</i>`, cell = (l, cls, v) => `<div class="cl ${cls}"><small>${l}</small><b>${v}</b></div>`;
   const mk = (x, i, isOld) => {
@@ -5088,14 +5103,16 @@ function stList(rows, nInc, openBal, showBal, P, endBal, oldRows, cbp) {
   const L = rows.map((x, i) => mk(x, i, false)), LO = (oldRows || []).map((x, i) => mk(x, i, true));
   const open = openBal == null ? '' : `<div class="sr st-open"><div class="sr1"><span class="sb"><b>رصيد ما قبل الفترة</b></span><b class="${openBal < 0 ? 'neg' : ''}">${cj(openBal)}</b></div></div>`;
   const tot = `<div class="sr st-tot"><div class="sr1"><span class="sb"><b>الإجمالي (${nInc} حركة)</b></span></div><div class="sr2 ${showBal ? '' : 'nb'}">${cell('عليه', 'dr', cj(P.dr))}${cell('له', 'cr', cj(P.cr))}${showBal ? cell('الرصيد', 'bl' + (endBal < 0 ? ' neg' : ''), cj(endBal)) : ''}<span></span></div></div>`;
+  const all = (oldRows || []).concat(rows), yb = (y, o) => `<div class="yr-bar"><b>${y}</b><span>${o.n} حركة</span><i></i><span>عليه <b class="num">${fmt(o.dr)}</b></span><span>له <b class="num">${fmt(o.cr)}</b></span>${showBal ? `<span>${y < today().slice(0, 4) ? 'رصيد آخر السنة' : 'الرصيد'} <b class="num${o.bal < 0 ? ' neg' : ''}">${fmt(o.bal)}</b></span>` : ''}</div>`;
+  const many = new Set(all.map(yrOf)).size > 1, yj = (R, H) => { const d = CST.ord === 'desc', m = yrMap(R); if (!many) return (d ? H.slice().reverse() : H).join(''); return Object.keys(m).length > 1 ? yrSplit(R, H, d, yb) : R.length ? yb(yrOf(R[0]), m[yrOf(R[0])]) + (d ? H.slice().reverse() : H).join('') : ''; };
   let oldH = '', div = '';
   if (cbp && (oldRows || []).length >= 0 && cbp) {
     const v = +cbp.bal || 0;
     div = `<div class="cb-div"><b>📍 بداية الحساب السليم — ${esc(dF(cbp.d))}</b><span>رصيد مرحَّل ${fmt(Math.abs(v))} ج ${v < 0 ? 'عليه' : v > 0 ? 'له' : ''}</span><small>من هنا بيتحسب الكشف المُرسل للعميل والتحصيل</small></div>`;
     oldH = `<div class="cb-oldh">🗂️ الحساب القديم — للاطلاع بس، مش بيتبعت للعميل ولا بيدخل التحصيل · ${LO.length} حركة</div>`;
   }
-  const oldBlk = LO.length ? (CST.ord === 'desc' ? LO.slice().reverse().join('') + oldH : oldH + LO.join('')) : '';
-  return (CST.ord === 'desc' ? L.reverse().join('') + open + div + oldBlk : oldBlk + div + open + L.join('')) + tot;
+  const oldBlk = LO.length ? (CST.ord === 'desc' ? yj(oldRows, LO) + oldH : oldH + yj(oldRows, LO)) : '';
+  return (CST.ord === 'desc' ? yj(rows, L) + open + div + oldBlk : oldBlk + div + open + yj(rows, L)) + tot;
 }
 
 function stPm(g, cid) {
@@ -5155,7 +5172,7 @@ function vClient(r, el) {
         <td><span class="stk">${esc((TYPES[t.type] || {}).s || '')}</span> ${esc(t.category || t.description || '')}${mg ? `<div class="st-mg"><div>رسوم: <b class="num">${fmt(mg.g)}</b></div><div>أتعاب: <b class="num">${fmt(mg.f)}</b></div><div class="t">إجمالي: <b class="num">${fmt(mg.g + mg.f)}</b></div></div>` : ''}${t.type === 'TAXC' ? ` — <b class="num">${fmt(+t.amount || 0)}</b> <span class="small muted">(مطالبة للمتابعة — لا تؤثر على الرصيد)</span>` : ''}${t.receiptNo ? ` <span class="small muted">إيصال ${esc(t.receiptNo)}</span>` : ''}${(d => d && d !== t.category ? `<div class="small muted">${esc(d)}</div>` : '')(t.category ? stDesc(t, c) : '')}</td>
         <td class="small src">${esc(accName(t.fromAcc || t.toAcc).replace('عهدة ', ''))}</td>
         <td class="n neg">${dr ? fmt(dr) : '<span class="z">—</span>'}</td><td class="n pos">${cr ? fmt(cr) : '<span class="z">—</span>'}</td>${showBal ? `<td class="n"><b class="${bal < 0 ? 'neg' : ''}">${fmt(bal)}</b></td>` : ''}${isPriv() ? `<td class="no-print" style="white-space:nowrap">${feeOn(D.txs[t.id]) ? `<button class="btn sm" data-act="sj-one" data-id="${t.id}" title="إضافة أتعاب للمستخرج">＋ أتعاب</button>` : ''}${t.type !== 'OPENING' ? `<button class="btn sm" data-act="tx-retype" data-id="${t.id}" title="تغيير التصنيف">${icon('edit', 15)}</button>` : ''}</td>` : ''}</tr>`;
-  const stBody = pr => { const o = pr ? CST.pord : CST.ord, L = rowsM.map((x, i) => rowH(x, i)); return `<tbody class="${pr ? 'st-p' : 'st-v'}">${o === 'desc' ? L.reverse().join('') + openR : openR + L.join('')}</tbody>`; };
+  const stBody = pr => { const o = pr ? CST.pord : CST.ord, L = rowsM.map((x, i) => rowH(x, i)); return `<tbody class="${pr ? 'st-p' : 'st-v'}">${(h => o === 'desc' ? h + openR : openR + h)(yrSplit(rowsM, L, o === 'desc', (y, q) => yrRow(y, 3, `<td class="yr src"></td><td class="n yr">${fmt(q.dr)}</td><td class="n yr">${fmt(q.cr)}</td>${showBal ? `<td class="n yr">${fmt(q.bal)}</td>` : ''}${isPriv() ? '<td class="no-print"></td>' : ''}`)))}</tbody>`; };
   el.innerHTML = `<div class="print-only st-head">
       <div class="st-top"><div class="st-org">${LOGO ? `<img src="${LOGO}" alt="">` : '<div class="mono">م س</div>'}<div><b>مكتب محمود سالم</b><span>للمحاسبة والمراجعة وتأسيس الشركات</span></div></div>
         <div class="st-title"><b>كشف حساب عميل</b><span>${dLong(today())}</span></div></div>
@@ -10283,7 +10300,7 @@ function docBuild(cid, k, o) {
   } else if (k === 'st') {
     body = `<table class="pd-t"><thead><tr><th style="width:36px">م</th><th style="width:112px">التاريخ</th><th>البيان</th><th style="width:96px">عليه</th><th style="width:96px">له</th></tr></thead><tbody>
       ${op.length ? `<tr class="tot"><td class="c">—</td><td></td><td>رصيد مرحّل</td><td class="n">${opn < 0 ? nm(-opn) : ''}</td><td class="n">${opn > 0 ? nm(opn) : ''}</td></tr>` : ''}
-      ${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c" style="white-space:nowrap"><span class="num">${esc(dA(r.t.date))}</span></td><td>${esc(docDesc(r))}</td><td class="n">${r.dr ? nm(r.dr) : ''}</td><td class="n">${r.cr ? nm(r.cr) : ''}</td></tr>`).join('')}</tbody>
+      ${yrSplit(rows, rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c" style="white-space:nowrap"><span class="num">${esc(dA(r.t.date))}</span></td><td>${esc(docDesc(r))}</td><td class="n">${r.dr ? nm(r.dr) : ''}</td><td class="n">${r.cr ? nm(r.cr) : ''}</td></tr>`), false, (y, q) => yrRow(y, 3, `<td class="n yr">${nm(q.dr)}</td><td class="n yr">${nm(q.cr)}</td>`))}</tbody>
       <tfoot><tr><td colspan="3">الإجمالي (${rows.length} حركة)</td><td class="n">${nm(r2(dr + (opn < 0 ? -opn : 0)))}</td><td class="n">${nm(r2(cr + (opn > 0 ? opn : 0)))}</td></tr></tfoot></table>
       <div class="pd-sum"><div class="big ${due ? 'neg' : ''}"><span>${due ? 'المستحق على العميل' : net > 0.004 ? 'رصيد دائن للعميل' : 'الصافي'}</span><b class="num">${fmt(Math.abs(net))}</b></div></div>${Math.abs(net) > 0.004 ? tqLine(net) : ''}${note}
       ${clientStatement(cid).filter(r => !r.x && !CST.sel.has(r.t.id)).length ? '<div class="pd-note" style="margin-top:6px">كشف جزئي: يشمل الحركات المذكورة فقط، وليس الرصيد الكلي للحساب.</div>' : ''}`;
